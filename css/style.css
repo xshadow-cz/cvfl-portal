@@ -200,7 +200,7 @@ html.dark #app-header.page-over-black {
         to bottom,
         rgba(5, 6, 8, 1) 0%,
         rgba(5, 6, 8, 1) 55%,
-        rgba(5, 6, 8, 0.825) 100%
+        rgba(5, 6, 8, 0) 100%
     );
 }
 
@@ -209,15 +209,41 @@ html.dark #app-header.page-over-black.page-scrolled {
         to bottom,
         rgba(5, 6, 8, 1) 0%,
         rgba(5, 6, 8, 1) 65%,
-        rgba(5, 6, 8, 0.75) 100%
+        rgba(5, 6, 8, 0) 100%
     );
 }
 
 html.dark #header-content {
     width: 100%;
-    max-width: none;
+    max-width: 98rem;
     padding-left: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-left));
     padding-right: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right));
+}
+
+html.dark #header-search #global-search,
+html.dark #header-tools > .relative > button,
+html.dark #header-discord-logout-button {
+    height: 2.25rem;
+}
+
+html.dark #header-search #global-search {
+    min-height: 2.25rem;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+html.dark #header-tools > .relative > button {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+html.dark #header-search > i {
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+html.dark #header-search #search-results {
+    top: calc(100% + 0.5rem);
 }
 
 html.dark #header-brand img {
@@ -231,7 +257,10 @@ html.dark #header-brand img {
 }
 
 html.dark main {
-    max-width: none;
+    width: 100%;
+    max-width: 98rem;
+    margin-left: auto;
+    margin-right: auto;
     padding-left: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-left));
     padding-right: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right));
 }
@@ -239,6 +268,89 @@ html.dark main {
 html.dark main h1 {
     font-size: clamp(1.15rem, 2vw, 1.5rem);
     line-height: 1.2;
+}
+
+#tab-matches,
+#tab-teams,
+#tab-referees,
+#tab-disciplinary,
+#tab-competitions {
+    position: relative;
+    isolation: isolate;
+}
+
+#tab-matches {
+    --tab-page-background: url('/assets/zapasy-bg.webp');
+}
+
+#tab-teams {
+    --tab-page-background: url('/assets/tymy-bg.webp');
+}
+
+#tab-referees {
+    --tab-page-background: url('/assets/referee-bg.webp');
+}
+
+#tab-disciplinary {
+    --tab-page-background: url('/assets/committee-bg.webp');
+}
+
+#tab-competitions {
+    --tab-page-background: url('/assets/comp-bg.webp');
+}
+
+#tab-matches::before,
+#tab-teams::before,
+#tab-referees::before,
+#tab-disciplinary::before,
+#tab-competitions::before {
+    position: absolute;
+    z-index: -1;
+    top: -1.5rem;
+    left: calc(50% - 50vw);
+    width: 100vw;
+    height: 16rem;
+    background-image:
+        linear-gradient(to bottom, rgba(5, 6, 8, 0.25) 0%, rgba(5, 6, 8, 0.45) 42%, #050608 100%),
+        var(--tab-page-background);
+    background-position: center top;
+    background-repeat: no-repeat;
+    background-size: cover;
+    content: '';
+    pointer-events: none;
+}
+
+#tab-disciplinary > div:first-child {
+    background: transparent;
+    border-color: transparent;
+    padding: 0;
+}
+
+#tab-matches #matches-full-list {
+    position: relative;
+}
+
+.league-standings-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.league-standings-table th:first-child,
+.league-standings-table td:first-child,
+.league-standings-table th:nth-child(2),
+.league-standings-table td:nth-child(2) {
+    text-align: left;
+}
+
+.league-standings-table th:nth-child(n+3),
+.league-standings-table td:nth-child(n+3) {
+    text-align: right;
+}
+
+.league-standings-table td:nth-child(2) > div {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 html.dark #auth-gate-overlay,
@@ -695,6 +807,20 @@ html.dark main .divide-y > :not(:first-child) {
     .involvement-grid {
         grid-template-columns: minmax(0, 1fr);
         gap: 1.25rem;
+    }
+}
+
+@media (min-width: 768px) {
+    #matches-full-list::before {
+        position: absolute;
+        top: 0.75rem;
+        bottom: 0.75rem;
+        left: 50%;
+        width: 1px;
+        background: linear-gradient(to bottom, transparent, #30343b 8%, #30343b 92%, transparent);
+        content: '';
+        pointer-events: none;
+        transform: translateX(-50%);
     }
 }
 

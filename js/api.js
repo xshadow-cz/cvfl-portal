@@ -426,6 +426,10 @@ export async function apiCreateStadium(stadium) {
     return result;
 }
 
+export async function apiDeleteStadium(stadiumId) {
+    return await requestJSON(`/stadiums/${stadiumId}`, { method: 'DELETE' });
+}
+
 export async function apiCreateTrainer(trainer) {
     const result = await requestJSON('/trainers', {
         method: 'POST',
@@ -451,6 +455,17 @@ export async function apiSaveMatch(match) {
         method: 'PUT',
         body: JSON.stringify(match)
     });
+}
+
+export async function apiForfeitMatch(matchId, winner, reason) {
+    return await requestJSON(`/matches/${matchId}/forfeit`, {
+        method: 'POST',
+        body: JSON.stringify({ winner, reason })
+    });
+}
+
+export async function apiCancelMatchForfeit(matchId) {
+    return await requestJSON(`/matches/${matchId}/forfeit`, { method: 'DELETE' });
 }
 
 /**

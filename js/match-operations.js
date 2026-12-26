@@ -7,29 +7,22 @@ import { openModal, closeSpecificModal, showToast, openConfirmModal } from './ui
 import { logDKAction } from './disciplinary.js';
 import { renderMatches } from './matches.js';
 import { renderDashboard } from './dashboard.js';
+import { renderCompetitions } from './competitions.js';
+import { renderTeams } from './teams.js';
+import { apiForfeitMatch, apiCancelMatchForfeit } from './api.js';
 import { getTeamShortName, escapeTeamName } from './team-logo.js';
+import { getRoundFilterOptions, matchesRoundFilter } from './match-rounds.js';
 
 function getRoundOptions(comp) {
-    if (comp === 'MOL Cup') {
-        return `
-            <option value="Osmifinále">Osmifinále</option>
-            <option value="Čtvrtfinále">Čtvrtfinále</option>
-            <option value="Semifinále">Semifinále</option>
-            <option value="Finále">Finále</option>
-        `;
-    }
-    if (comp === 'Baráž o 1. Ligu') {
-        return '<option value="1">Baráž — 1. zápas</option><option value="2">Baráž — odveta</option>';
-    }
-    return Array.from({ length: 14 }, (_, index) => `<option value="${index + 1}">${index + 1}. Kolo</option>`).join('');
+    return getRoundFilterOptions(comp, { includeAll: false })
+        .map(option => `<option value="${escapeTeamName(option.value)}">${escapeTeamName(option.label)}</option>`)
+        .join('');
 }
 
 function matchesForRound(comp, round) {
-    return matchesData.filter(match => {
-        if (match.competition !== comp) return false;
-        if (comp === 'MOL Cup') return match.cupStage === round;
-        return Number(match.round) === Number(round);
-    });
+    return matchesData.filter(match =>
+        match.competition === comp && matchesRoundFilter(match, round)
+    );
 }
 
 export function openForfeitModal() {
@@ -86,33 +79,41 @@ export function updateForfeitTeamsOptions() {
     }
 }
 
-export function executeForfeit() {
-    const matchId = parseInt(document.getElementById('forfeit-match-select').value);
+export async function executeForfeit() {
+    const matchId = Number(document.getElementById('forfeit-match-select').value);
     const winner = document.getElementById('forfeit-winner-team').value;
     const reason = document.getElementById('forfeit-reason-input').value.trim();
 
+    if (!Number.isSafeInteger(matchId) || matchId < 1 || !['home', 'away'].includes(winner)) {
+        showToast('Vyberte platný zápas a vítězný tým.', true);
+        return;
+    }
     if (!reason) {
         showToast("Pro kontumaci zápasu musíte zadat odůvodnění!", true);
         return;
     }
 
     const match = matchesData.find(m => m.id === matchId);
-
-    if (match) {
-        match.status = 'Completed';
-        match.isForfeited = true;
-        match.forfeitWinner = winner;
-        match.forfeitReason = reason;
-        match.homeScore = winner === 'home' ? 3 : 0;
-        match.awayScore = winner === 'away' ? 3 : 0;
-        match.isLocked = true; // Automatické uzamčení kontumovaného zápasu
-
-        logDKAction("KONTUMACE_UTKÁNÍ", `Zápas #${matchId}`, `Kontumováno (3:0 pro ${winner === 'home' ? 'domácí' : 'hosty'}). Zápis byl automaticky uzamčen. Důvod: ${reason}`);
-        showToast("Utkání úspěšně skontumováno (3:0) a zápis uzamčen.");
-        closeSpecificModal('modal-forfeit');
-        renderMatches();
-        renderDashboard();
+    if (!match) {
+        showToast('Vybraný zápas už není dostupný.', true);
+        return;
     }
+
+    let result;
+    try {
+        result = await apiForfeitMatch(matchId, winner, reason);
+    } catch (error) {
+        showToast(`Kontumaci se nepodařilo uložit: ${error.message}`, true);
+        return;
+    }
+    Object.assign(match, result.match);
+    logDKAction("KONTUMACE_UTKÁNÍ", `Zápas #${matchId}`, `Kontumováno (3:0 pro ${winner === 'home' ? 'domácí' : 'hosty'}). Zápis byl automaticky uzamčen. Důvod: ${reason}`);
+    showToast("Utkání úspěšně skontumováno (3:0); soupiska a statistiky zůstaly zachovány.");
+    closeSpecificModal('modal-forfeit');
+    renderMatches();
+    renderDashboard();
+    renderCompetitions();
+    renderTeams();
 }
 
 export function cancelForfeitWithConfirm(matchId) {
@@ -123,19 +124,21 @@ export function cancelForfeitWithConfirm(matchId) {
     const away = teamsData.find(t => t.id === match.awayTeamId);
     const matchName = `${getTeamShortName(home)} vs ${getTeamShortName(away)}`;
 
-    openConfirmModal("Zrušit Kontumaci Utkání?", `Opravdu chcete zrušit kontumaci utkání ${escapeTeamName(matchName)} a vrátit jej do plánovaného stavu?`, (reason) => {
-        match.status = 'Scheduled';
-        match.isForfeited = false;
-        match.forfeitWinner = null;
-        match.forfeitReason = null;
-        match.homeScore = 0;
-        match.awayScore = 0;
-        match.isLocked = false;
-
+    openConfirmModal("Zrušit Kontumaci Utkání?", `Opravdu chcete zrušit kontumaci utkání ${escapeTeamName(matchName)} a obnovit původní výsledek?`, async (reason) => {
+        let result;
+        try {
+            result = await apiCancelMatchForfeit(matchId);
+        } catch (error) {
+            showToast(`Kontumaci se nepodařilo zrušit: ${error.message}`, true);
+            return;
+        }
+        Object.assign(match, result.match);
         logDKAction("ZRUŠENÍ_KONTUMACE", matchName, `Kontumace utkání byla zrušena. Důvod: ${reason}`);
-        showToast(`Kontumace utkání ${matchName} byla zrušena.`);
+        showToast(`Kontumace utkání ${matchName} byla zrušena a původní výsledek obnoven.`);
         renderMatches();
         renderDashboard();
+        renderCompetitions();
+        renderTeams();
     }, true);
 }
 

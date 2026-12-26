@@ -16,7 +16,7 @@ import { getMatchRoundLabel, getRoundFilterOptions, matchesRoundFilter } from '.
 import { getTeamLogoMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import {
     apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTrainer, apiCreateTeam,
-    apiUpdateTeam, apiDeleteTeam, apiCreateStadium, getStadiumImageUrl, apiGetDiscordUsers, apiSetDiscordUserRoles,
+    apiUpdateTeam, apiDeleteTeam, apiCreateStadium, apiDeleteStadium, getStadiumImageUrl, apiGetDiscordUsers, apiSetDiscordUserRoles,
     apiCreateDiscordInvite, apiRevokeDiscordUserAccess, apiGetDiscordInvites, apiRevokeDiscordInvite,
     apiGetDiscordUser, apiGetAdminAuditLogs,
     apiSetCompetitionVisibility
@@ -211,6 +211,38 @@ export function prepareStadiumImageUpload(stadiumId) {
     imageInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+export function deleteAdminStadiumWithConfirm(stadiumId) {
+    const stadium = stadiumsData.find(item => Number(item.id) === Number(stadiumId));
+    if (!stadium) return;
+    openConfirmModal(
+        'Smazat stadion?',
+        `Stadion ${stadium.name} bude odstraněn a u všech jeho utkání se stadion změní na „TBD“.`,
+        async () => {
+            let result;
+            try {
+                result = await apiDeleteStadium(stadium.id);
+            } catch (error) {
+                showToast(`Stadion se nepodařilo smazat: ${error.message}`, true);
+                return;
+            }
+            const deletedName = result.name || stadium.name;
+            const index = stadiumsData.findIndex(item => Number(item.id) === Number(stadium.id));
+            if (index !== -1) stadiumsData.splice(index, 1);
+            matchesData.forEach(match => {
+                if (String(match.stadium || '').trim() === deletedName) match.stadium = 'TBD';
+            });
+            renderAdminStadiumsList();
+            updateCreateMatchStadiumSelect();
+            renderMatches();
+            renderDashboard();
+            renderCompetitions();
+            logDKAction('ODSTRANĚNÍ_STADIONU', deletedName, 'Stadion byl odstraněn; přiřazená utkání byla nastavena na TBD.');
+            showToast(`Stadion ${deletedName} byl smazán.`);
+        },
+        false
+    );
+}
+
 export function renderAdminStadiumsList() {
     const list = document.getElementById('admin-stadiums-list');
     if (!list) return;
@@ -229,9 +261,14 @@ export function renderAdminStadiumsList() {
                     <p class="text-xs ${stadium.hasImage ? 'text-[#05fda3]' : 'text-amber-300'}">${stadium.hasImage ? 'WebP nahrán' : 'Doplňte obrázek WebP'}</p>
                 </div>
             </div>
-            <button type="button" onclick="prepareStadiumImageUpload(${Number(stadium.id)})" class="shrink-0 rounded-lg border border-[#1e307d] px-3 py-2 text-xs font-bold text-white hover:bg-[#13236b]">
-                ${stadium.hasImage ? 'Změnit obrázek' : 'Nahrát WebP'}
-            </button>
+            <div class="flex shrink-0 flex-wrap gap-2">
+                <button type="button" onclick="prepareStadiumImageUpload(${Number(stadium.id)})" class="rounded-lg border border-[#1e307d] px-3 py-2 text-xs font-bold text-white hover:bg-[#13236b]">
+                    ${stadium.hasImage ? 'Změnit obrázek' : 'Nahrát WebP'}
+                </button>
+                <button type="button" onclick="deleteAdminStadiumWithConfirm(${Number(stadium.id)})" class="rounded-lg border border-red-500/40 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/15">
+                    Smazat
+                </button>
+            </div>
         </div>
     `).join('');
 }

@@ -317,7 +317,6 @@
             <div class="bg-[#f33332]/10 border border-[#f33332]/30 rounded-xl p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                 <div>
                     <h2 class="text-lg font-bold text-[#f33332] flex items-center gap-2"><i class="fa-solid fa-shield-halved"></i> Disciplinární Komise CVFL (DK)</h2>
-                    <p class="text-xs text-gray-300">Správa stopek, kontumací, přeložení, odečtů bodů a rozhodnutí komise.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button onclick="openAddSuspensionModal()" class="px-3 py-2 bg-[#f33332] hover:bg-red-600 text-white text-xs font-bold rounded-lg shadow role-perm-admin role-perm-dk"><i class="fa-solid fa-plus mr-1"></i> Udělit Trest</button>
@@ -833,7 +832,7 @@
                 </div>
                 <div>
                     <label class="block text-gray-400 mb-1">Důvod Kontumace (Povinné):</label>
-                    <input type="text" id="forfeit-reason-input" placeholder="Zadejte odůvodnění..." class="w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">
+                    <input type="text" id="forfeit-reason-input" maxlength="500" placeholder="Zadejte odůvodnění..." class="w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">
                 </div>
                 <button onclick="executeForfeit()" class="w-full py-2.5 bg-[#f33332] hover:bg-opacity-90 font-bold rounded-lg text-white shadow-lg">Potvrdit a Kontumovat (3:0)</button>
             </div>

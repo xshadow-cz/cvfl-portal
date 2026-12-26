@@ -322,6 +322,10 @@ async function initPostgresDatabase() {
                 is_forfeited BOOLEAN DEFAULT FALSE,
                 forfeit_winner TEXT,
                 forfeit_reason TEXT,
+                forfeit_previous_home_score INT,
+                forfeit_previous_away_score INT,
+                forfeit_previous_status TEXT,
+                forfeit_previous_is_locked BOOLEAN,
                 delegate_review TEXT,
                 delegate_alert_ref_mgr BOOLEAN DEFAULT FALSE,
                 punishment_statement TEXT,
@@ -412,6 +416,10 @@ async function initPostgresDatabase() {
                 expires_at TIMESTAMP NOT NULL
             );
         `);
+        await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_home_score INT');
+        await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_away_score INT');
+        await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_status TEXT');
+        await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_is_locked BOOLEAN');
         await dbClient.query("ALTER TABLE teams ADD COLUMN IF NOT EXISTS short_name TEXT NOT NULL DEFAULT ''");
         await dbClient.query("UPDATE teams SET short_name = name WHERE trim(short_name) = ''");
         await dbClient.query(`
@@ -488,6 +496,10 @@ function initSqliteDatabase() {
         dbClient.prepare("INSERT OR IGNORE INTO site_settings (key, value) VALUES ('competition_visibility_molcup', '0')").run();
         ensureDatabaseColumn('matches', 'home_penalty_score', 'INTEGER DEFAULT 0');
         ensureDatabaseColumn('matches', 'away_penalty_score', 'INTEGER DEFAULT 0');
+        ensureDatabaseColumn('matches', 'forfeit_previous_home_score', 'INTEGER');
+        ensureDatabaseColumn('matches', 'forfeit_previous_away_score', 'INTEGER');
+        ensureDatabaseColumn('matches', 'forfeit_previous_status', 'TEXT');
+        ensureDatabaseColumn('matches', 'forfeit_previous_is_locked', 'BOOLEAN');
         ensureDatabaseColumn('discord_invites', 'revoked_at', 'DATETIME');
         ensureDatabaseColumn('discord_invites', 'token_encrypted', 'TEXT');
         ensureDatabaseColumn('trainers', 'role', "TEXT NOT NULL DEFAULT 'Coach'");
@@ -2577,6 +2589,33 @@ app.post('/api/stadiums', requireRoles('Admin'), async (req, res) => {
     }
 });
 
+app.delete('/api/stadiums/:id', requireRoles('Admin'), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+        return res.status(400).json({ success: false, error: 'Neplatné ID stadionu.' });
+    }
+    try {
+        const deletedName = await withDatabaseTransaction(async transactionClient => {
+            const stadium = await dbGet('SELECT name FROM stadiums WHERE id = ?', [id], transactionClient);
+            if (!stadium) return null;
+            await dbRun(
+                "UPDATE matches SET stadium = 'TBD', updated_at = CURRENT_TIMESTAMP WHERE trim(stadium) = ?",
+                [stadium.name],
+                transactionClient
+            );
+            await dbRun('DELETE FROM stadiums WHERE id = ?', [id], transactionClient);
+            return stadium.name;
+        });
+        if (deletedName === null) {
+            return res.status(404).json({ success: false, error: 'Stadion nebyl nalezen.' });
+        }
+        res.json({ success: true, name: deletedName });
+    } catch (error) {
+        console.error('Stadion se nepodařilo smazat:', error.message);
+        res.status(500).json({ success: false, error: 'Stadion se nepodařilo smazat.' });
+    }
+});
+
 app.post('/api/teams', requireRoles('Admin'), async (req, res) => {
     try {
         const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
@@ -3074,6 +3113,104 @@ app.put('/api/matches/:id', requireMatchEditor, async (req, res) => {
         res.json({ success: true, isReady: Boolean(m.isReady ?? currentMatch.is_ready), checks: m.checks || nextChecks });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/matches/:id/forfeit', requireRoles('Admin', 'DK'), async (req, res) => {
+    const id = Number(req.params.id);
+    const winner = req.body?.winner;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (!Number.isSafeInteger(id) || id < 1) {
+        return res.status(400).json({ success: false, error: 'Neplatné ID zápasu.' });
+    }
+    if (!['home', 'away'].includes(winner)) {
+        return res.status(400).json({ success: false, error: 'Vyberte tým, který vyhrává kontumačně.' });
+    }
+    if (!reason || reason.length > 500) {
+        return res.status(400).json({ success: false, error: 'Zadejte důvod kontumace do 500 znaků.' });
+    }
+
+    try {
+        const result = await withDatabaseTransaction(async transactionClient => {
+            const currentMatch = await dbGet('SELECT * FROM matches WHERE id = ?', [id], transactionClient);
+            if (!currentMatch) return { error: 'Zápas nebyl nalezen.', status: 404 };
+            if (Boolean(currentMatch.is_forfeited)) {
+                return { error: 'Tento zápas už je kontumován.', status: 409 };
+            }
+            const homeScore = winner === 'home' ? 3 : 0;
+            const awayScore = winner === 'away' ? 3 : 0;
+            const update = await dbRun(
+                `UPDATE matches
+                 SET home_score = ?, away_score = ?, status = 'Completed', is_locked = TRUE,
+                     is_forfeited = TRUE, forfeit_winner = ?, forfeit_reason = ?,
+                     forfeit_previous_home_score = ?, forfeit_previous_away_score = ?,
+                     forfeit_previous_status = ?, forfeit_previous_is_locked = ?,
+                     updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ? AND is_forfeited = FALSE`,
+                [
+                    homeScore, awayScore, winner, reason,
+                    currentMatch.home_score, currentMatch.away_score,
+                    currentMatch.status, Boolean(currentMatch.is_locked), id
+                ],
+                transactionClient
+            );
+            if (!update.changes) return { error: 'Kontumaci se nepodařilo uložit.', status: 409 };
+            return {
+                match: {
+                    homeScore, awayScore, status: 'Completed', isLocked: true,
+                    isForfeited: true, forfeitWinner: winner, forfeitReason: reason
+                }
+            };
+        });
+        if (result.error) return res.status(result.status).json({ success: false, error: result.error });
+        res.json({ success: true, ...result });
+    } catch (error) {
+        console.error(`Kontumaci zápasu #${id} se nepodařilo uložit:`, error.message);
+        res.status(500).json({ success: false, error: 'Kontumaci se nepodařilo uložit.' });
+    }
+});
+
+app.delete('/api/matches/:id/forfeit', requireRoles('Admin', 'DK'), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+        return res.status(400).json({ success: false, error: 'Neplatné ID zápasu.' });
+    }
+
+    try {
+        const result = await withDatabaseTransaction(async transactionClient => {
+            const currentMatch = await dbGet('SELECT * FROM matches WHERE id = ?', [id], transactionClient);
+            if (!currentMatch) return { error: 'Zápas nebyl nalezen.', status: 404 };
+            if (!Boolean(currentMatch.is_forfeited)) {
+                return { error: 'Tento zápas není kontumován.', status: 409 };
+            }
+            const homeScore = currentMatch.forfeit_previous_home_score ?? 0;
+            const awayScore = currentMatch.forfeit_previous_away_score ?? 0;
+            const status = currentMatch.forfeit_previous_status || 'Scheduled';
+            const isLocked = Boolean(currentMatch.forfeit_previous_is_locked);
+            const update = await dbRun(
+                `UPDATE matches
+                 SET home_score = ?, away_score = ?, status = ?, is_locked = ?,
+                     is_forfeited = FALSE, forfeit_winner = NULL, forfeit_reason = NULL,
+                     forfeit_previous_home_score = NULL, forfeit_previous_away_score = NULL,
+                     forfeit_previous_status = NULL, forfeit_previous_is_locked = NULL,
+                     updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ? AND is_forfeited = TRUE`,
+                [homeScore, awayScore, status, isLocked, id],
+                transactionClient
+            );
+            if (!update.changes) return { error: 'Kontumaci se nepodařilo zrušit.', status: 409 };
+            return {
+                match: {
+                    homeScore, awayScore, status, isLocked, isForfeited: false,
+                    forfeitWinner: null, forfeitReason: null
+                }
+            };
+        });
+        if (result.error) return res.status(result.status).json({ success: false, error: result.error });
+        res.json({ success: true, ...result });
+    } catch (error) {
+        console.error(`Kontumaci zápasu #${id} se nepodařilo zrušit:`, error.message);
+        res.status(500).json({ success: false, error: 'Kontumaci se nepodařilo zrušit.' });
     }
 });
 
