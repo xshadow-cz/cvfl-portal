@@ -35,7 +35,7 @@ function renderLeagueFixtures(competition) {
     const rounds = getLeagueFixtureRounds(competition);
     if (!rounds.length) {
         return `<section class="mt-8 border-t border-[#1e307d] pt-5">
-            <h3 class="text-lg font-black text-white">Utkání ligy</h3>
+            <h3 class="text-lg font-black text-white">Program soutěže</h3>
             <p class="mt-3 text-sm text-gray-400">Zatím nejsou naplánována žádná utkání této soutěže.</p>
         </section>`;
     }
@@ -75,7 +75,7 @@ function renderLeagueFixtures(competition) {
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h3 class="flex items-center gap-2 text-lg font-black text-white">
                 ${getCompetitionLogoMarkup(competition, 'h-6 w-6')}
-                <span>Utkání ligy</span>
+                <span>Program soutěže</span>
             </h3>
             <div class="flex items-center gap-3">
                 <button type="button" data-fixture-round-step="-1" data-fixture-competition="${competition}" data-fixture-round="${selectedRound}" aria-label="Zobrazit předchozí kolo" ${roundIndex === 0 ? 'disabled' : ''} class="inline-flex items-center gap-2 rounded-lg border border-[#1e307d] px-3 py-2 text-sm font-bold text-gray-200 transition hover:bg-[#13236b] disabled:cursor-not-allowed disabled:opacity-40">
@@ -146,12 +146,15 @@ function renderTeamFormGuide(team, competition) {
         .slice(0, 5)
         .reverse();
 
-    if (!recentMatches.length) {
-        return '<span class="text-gray-500" aria-label="Zatím bez odehraných utkání">—</span>';
-    }
+    const blankCount = 5 - recentMatches.length;
+    const blankBoxes = Array.from({ length: blankCount }, (_, index) => {
+        const isLatest = recentMatches.length === 0 && index === blankCount - 1;
+        return `<span class="form-guide-result form-guide-result--empty ${isLatest ? 'form-guide-result--latest' : ''}" aria-hidden="true"></span>`;
+    }).join('');
 
-    return `<div class="form-guide" role="group" aria-label="Forma za posledních ${recentMatches.length} utkání">
-        ${recentMatches.map(match => {
+    return `<div class="form-guide" role="group" aria-label="${recentMatches.length ? `Forma za posledních ${recentMatches.length} utkání` : 'Forma, bez odehraných utkání'}">
+        ${blankBoxes}
+        ${recentMatches.map((match, index) => {
             const isHome = match.homeTeamId === team.id;
             const scored = Number(isHome ? match.homeScore : match.awayScore) || 0;
             const conceded = Number(isHome ? match.awayScore : match.homeScore) || 0;
@@ -160,9 +163,21 @@ function renderTeamFormGuide(team, competition) {
             const opponentId = isHome ? match.awayTeamId : match.homeTeamId;
             const opponent = teamsData.find(item => item.id === opponentId);
             const opponentName = opponent ? opponent.name : 'soupeři';
-            return `<span class="form-guide-result form-guide-result--${outcome}" title="${label} ${scored}:${conceded} proti ${escapeTeamName(opponentName)}" aria-label="${label} ${scored}:${conceded} proti ${escapeTeamName(opponentName)}">${label === 'Výhra' ? 'V' : label === 'Remíza' ? 'R' : 'P'}</span>`;
+            const latestClass = index === recentMatches.length - 1 ? ' form-guide-result--latest' : '';
+            return `<span class="form-guide-result form-guide-result--${outcome}${latestClass}" title="${label} ${scored}:${conceded} proti ${escapeTeamName(opponentName)}" aria-label="${label} ${scored}:${conceded} proti ${escapeTeamName(opponentName)}">${label === 'Výhra' ? 'V' : label === 'Remíza' ? 'R' : 'P'}</span>`;
         }).join('')}
     </div>`;
+}
+
+function getPlayoffGroupLogoMarkup(groupName) {
+    const logo = groupName === 'Skupina o titul'
+        ? '/assets/o-titul-logo.webp'
+        : groupName === 'Skupina o udržení'
+            ? '/assets/o-udrzeni-logo.webp'
+            : '';
+    return logo
+        ? `<img src="${logo}" alt="" aria-hidden="true" class="h-5 w-5 shrink-0 object-contain">`
+        : '';
 }
 
 export function switchCompTab(comp) {
@@ -447,15 +462,15 @@ export function renderCompetitions() {
             <table class="w-full min-w-[56rem] text-xs text-left">
                 <thead class="bg-[#13236b] text-gray-300 uppercase">
                     <tr>
-                        <th class="p-2.5 text-center">#</th>
+                        <th class="p-2.5 text-left">#</th>
                         <th class="p-2.5">Tým</th>
-                        <th class="p-2.5 text-center">Z</th>
-                        <th class="p-2.5 text-center">V</th>
-                        <th class="p-2.5 text-center">R</th>
-                        <th class="p-2.5 text-center">P</th>
-                        <th class="p-2.5 text-center">Skóre</th>
-                        <th class="p-2.5 text-center">GD</th>
-                        <th class="p-2.5 text-center">Forma</th>
+                        <th class="p-2.5 text-right">Z</th>
+                        <th class="p-2.5 text-right">V</th>
+                        <th class="p-2.5 text-right">R</th>
+                        <th class="p-2.5 text-right">P</th>
+                        <th class="p-2.5 text-right">Skóre</th>
+                        <th class="p-2.5 text-right">GD</th>
+                        <th class="p-2.5 text-right">Forma</th>
                         <th class="p-2.5 text-right font-black" style="color: ${accentColor}">Body</th>
                     </tr>
                 </thead>
@@ -473,7 +488,7 @@ export function renderCompetitions() {
                         }
                         return `
                         <tr class="hover:bg-[#13236b]/60 ${t ? '' : 'h-11'}">
-                            <td class="p-2.5 text-center font-bold">
+                            <td class="p-2.5 text-left font-bold">
                                 <span class="inline-flex min-w-6 h-6 items-center justify-center gap-0.5 rounded-full bg-[#13236b] px-1 text-center text-gray-300" style="${badgeStyle}">
                                     ${idx + 1}
                                 </span>
@@ -481,13 +496,13 @@ export function renderCompetitions() {
                             <td class="max-w-0 p-2.5 font-bold text-white">
                                 ${t ? `<div class="max-w-full overflow-hidden">${getTeamProfileLinkMarkup(t)}</div>` : '<span class="text-gray-700">—</span>'}
                             </td>
-                            <td class="p-2.5 text-center text-gray-400">${t?.played ?? ''}</td>
-                            <td class="p-2.5 text-center font-bold" style="color: ${accentColor}">${t?.won ?? ''}</td>
-                            <td class="p-2.5 text-center text-gray-400">${t?.drawn ?? ''}</td>
-                            <td class="p-2.5 text-center text-[#f33332]">${t?.lost ?? ''}</td>
-                            <td class="p-2.5 text-center font-mono text-gray-300">${t ? `${t.gf}:${t.ga}` : ''}</td>
-                            <td class="p-2.5 text-center font-mono text-gray-300">${t ? (t.gf - t.ga > 0 ? `+${t.gf - t.ga}` : t.gf - t.ga) : ''}</td>
-                            <td class="p-2.5">${t ? renderTeamFormGuide(t, targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga') : ''}</td>
+                            <td class="p-2.5 text-right text-gray-400">${t?.played ?? ''}</td>
+                            <td class="p-2.5 text-right font-bold text-gray-400">${t?.won ?? ''}</td>
+                            <td class="p-2.5 text-right text-gray-400">${t?.drawn ?? ''}</td>
+                            <td class="p-2.5 text-right text-gray-400">${t?.lost ?? ''}</td>
+                            <td class="p-2.5 text-right text-gray-400">${t ? `${t.gf}:${t.ga}` : ''}</td>
+                            <td class="p-2.5 text-right text-gray-400">${t ? (t.gf - t.ga > 0 ? `+${t.gf - t.ga}` : t.gf - t.ga) : ''}</td>
+                            <td class="p-2.5"><div class="flex justify-end">${t ? renderTeamFormGuide(t, targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga') : ''}</div></td>
                             <td class="p-2.5 text-right font-black text-sm" style="color: ${accentColor}">${t?.finalPoints ?? ''}</td>
                         </tr>
                         `;
@@ -499,11 +514,11 @@ export function renderCompetitions() {
             ${state.activeCompTab === 'liga1' ? `
                 <div class="mt-4 pt-3 border-t border-[#1e307d] space-y-1 text-xs">
                     <div class="flex items-center space-x-2 text-gray-300">
-                        <span class="w-3 h-3 rounded-full bg-[#aefb12] inline-block"></span>
+                        ${getPlayoffGroupLogoMarkup('Skupina o titul')}
                         <span>Skupina o titul</span>
                     </div>
                     <div class="flex items-center space-x-2 text-gray-300">
-                        <span class="w-3 h-3 rounded-full bg-[#f33332] inline-block"></span>
+                        ${getPlayoffGroupLogoMarkup('Skupina o udržení')}
                         <span>Skupina o udržení</span>
                     </div>
                 </div>
@@ -546,7 +561,7 @@ export function renderCompetitions() {
         const renderGroup = (title, group, { titleGroup = false, relegation = false } = {}) => `
             <section class="overflow-hidden rounded-xl border border-[#1e307d] bg-[#0e1a4f]">
                 <div class="flex items-center justify-between border-b border-[#1e307d] px-4 py-3">
-                    <h3 class="font-black text-sm text-white">${title}</h3>
+                    <h3 class="flex items-center gap-2 font-black text-sm text-white">${getPlayoffGroupLogoMarkup(title)}<span>${title}</span></h3>
                 </div>
                 <div class="overflow-x-auto overscroll-x-contain touch-pan-x">
                     <table class="w-full min-w-[36rem] text-left text-xs">

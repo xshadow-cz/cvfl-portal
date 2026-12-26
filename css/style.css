@@ -178,8 +178,8 @@ html.dark #app-header {
     background-color: transparent;
     background-image: linear-gradient(
         to bottom,
-        rgba(5, 6, 8, 0.78) 0%,
-        rgba(5, 6, 8, 0.5) 55%,
+        rgba(5, 6, 8, 1) 0%,
+        rgba(5, 6, 8, 0.75) 55%,
         rgba(5, 6, 8, 0) 100%
     );
     border-color: transparent;
@@ -189,8 +189,8 @@ html.dark #app-header {
 html.dark #app-header.page-scrolled {
     background-image: linear-gradient(
         to bottom,
-        rgba(5, 6, 8, 0.14) 0%,
-        rgba(5, 6, 8, 0.06) 65%,
+        rgba(5, 6, 8, 0.21) 0%,
+        rgba(5, 6, 8, 0.09) 65%,
         rgba(5, 6, 8, 0) 100%
     );
 }
@@ -198,18 +198,18 @@ html.dark #app-header.page-scrolled {
 html.dark #app-header.page-over-black {
     background-image: linear-gradient(
         to bottom,
-        rgba(5, 6, 8, 0.98) 0%,
-        rgba(5, 6, 8, 0.88) 55%,
-        rgba(5, 6, 8, 0.55) 100%
+        rgba(5, 6, 8, 1) 0%,
+        rgba(5, 6, 8, 1) 55%,
+        rgba(5, 6, 8, 0.825) 100%
     );
 }
 
 html.dark #app-header.page-over-black.page-scrolled {
     background-image: linear-gradient(
         to bottom,
-        rgba(5, 6, 8, 0.94) 0%,
-        rgba(5, 6, 8, 0.8) 65%,
-        rgba(5, 6, 8, 0.5) 100%
+        rgba(5, 6, 8, 1) 0%,
+        rgba(5, 6, 8, 1) 65%,
+        rgba(5, 6, 8, 0.75) 100%
     );
 }
 
@@ -288,7 +288,7 @@ html.dark main .divide-y > :not(:first-child) {
 }
 
 .site-footer {
-    padding: 3.5rem 1rem 1.5rem;
+    padding: 3.5rem 1rem clamp(4rem, 9vh, 7rem);
     padding-left: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-left));
     padding-right: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right));
     border-top: 2px solid #30343b;
@@ -348,7 +348,7 @@ html.dark main .divide-y > :not(:first-child) {
 
 .involvement-section {
     padding-top: 1.5rem;
-    padding-bottom: clamp(8rem, 18vh, 14rem);
+    padding-bottom: clamp(4rem, 9vh, 7rem);
 }
 
 #tab-dashboard > .dashboard-overview-stats {
@@ -366,13 +366,15 @@ html.dark main .divide-y > :not(:first-child) {
     background-image:
         linear-gradient(
             to bottom,
-            rgba(5, 6, 8, 0.5) 0%,
-            rgba(5, 6, 8, 0.4) 40%,
-            rgba(5, 6, 8, 0.75) 72%,
+            #050608 0%,
+            rgba(5, 6, 8, 0.75) 18%,
+            rgba(5, 6, 8, 0.4) 36%,
+            rgba(5, 6, 8, 0.4) 64%,
+            rgba(5, 6, 8, 0.75) 82%,
             #050608 100%
         ),
         linear-gradient(rgba(5, 6, 8, 0.55), rgba(5, 6, 8, 0.55)),
-        var(--dashboard-stadium-image, url('/assets/juliska.webp'));
+        url('/assets/juliska.webp');
     background-position: center, center, center bottom;
     background-repeat: no-repeat;
     background-size: 100% 100%, 100% 100%, cover;
@@ -534,6 +536,7 @@ html.dark main .divide-y > :not(:first-child) {
     display: flex;
     min-width: 8rem;
     align-items: center;
+    justify-content: flex-end;
     gap: 0.25rem;
 }
 
@@ -546,6 +549,25 @@ html.dark main .divide-y > :not(:first-child) {
     border-radius: 0.3rem;
     font-size: 0.7rem;
     font-weight: 900;
+}
+
+.form-guide-result--empty {
+    border: 1px solid #64748b;
+}
+
+.form-guide-result--latest {
+    position: relative;
+}
+
+.form-guide-result--latest::after {
+    position: absolute;
+    right: 0;
+    bottom: -0.4rem;
+    left: 0;
+    height: 2px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    content: '';
 }
 
 .form-guide-result--win {
