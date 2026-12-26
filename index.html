@@ -166,7 +166,7 @@
             </section>
 
             <!-- KARTY STATISTIK NAVRŽENÉ DLE POŽADAVKU -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <section aria-label="Statistiky portálu" class="dashboard-overview-stats grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div class="bg-[#0e1a4f] p-4 rounded-xl border border-[#1e307d] shadow-md">
                     <div class="text-gray-400 text-xs font-semibold uppercase"><i class="fa-solid fa-users mr-1 text-[#aefb12]"></i> Počet Registrovaných Hráčů</div>
                     <div id="dash-stat-players" class="text-2xl font-black text-[#aefb12] mt-1">0 Hráčů</div>
@@ -179,7 +179,7 @@
                     <div class="text-gray-400 text-xs font-semibold uppercase"><i class="fa-solid fa-shield-halved mr-1 text-purple-400"></i> Počet Klubů</div>
                     <div id="dash-stat-teams" class="text-2xl font-black text-purple-400 mt-1">0 Klubů</div>
                 </div>
-            </div>
+            </section>
 
             <section class="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 <div id="dashboard-league-1-table"></div>
@@ -206,7 +206,9 @@
                         <i class="fa-solid fa-arrow-up-right-from-square involvement-arrow"></i>
                     </a>
                     <a href="https://www.roblox.com/communities/12047135/Czech-Virtual-Football-League" target="_blank" rel="noopener noreferrer" class="involvement-link">
-                        <i class="fa-brands fa-roblox involvement-icon"></i>
+                        <svg class="involvement-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"></path>
+                        </svg>
                         <span class="involvement-copy">
                             <span class="involvement-title">Roblox Group</span>
                             <span class="involvement-description">Hraj oficiální zápasy a duely</span>
@@ -618,18 +620,18 @@
     <footer class="site-footer">
         <div class="site-footer-inner">
             <div class="site-footer-brand">
-                <a id="site-footer-brand" href="/statistiky">CVFL</a>
+                <a id="site-footer-brand" href="/statistiky" aria-label="CVFL">
+                    <img src="/assets/cvfl-landmark.png" alt="CVFL">
+                </a>
                 <p>Oficiální portál Czech Virtual Football League.</p>
             </div>
-            <nav class="site-footer-help" aria-label="Nápověda">
-                <h2>Nápověda</h2>
-                <a href="https://discord.gg/3zPUydUhmt" target="_blank" rel="noopener noreferrer">Podpora</a>
+            <nav class="site-footer-help" aria-label="Podpora">
+                <h2>Podpora</h2>
                 <a href="https://discord.gg/3zPUydUhmt" target="_blank" rel="noopener noreferrer">Discord</a>
                 <a href="/terms-of-service.html">Podmínky používání</a>
                 <a href="/privacy-policy.html">Ochrana osobních údajů</a>
             </nav>
         </div>
-        <p class="site-footer-copyright">&copy; 2026 CVFL. Všechna práva vyhrazena.</p>
     </footer>
 
     <div id="database-unavailable-overlay" class="hidden fixed inset-0 z-[200] bg-[#0a1238]/95 flex items-center justify-center p-6 text-center">

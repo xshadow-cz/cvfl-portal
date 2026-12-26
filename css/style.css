@@ -221,6 +221,7 @@ html.dark main .divide-y > :not(:first-child) {
     padding: 3.5rem 1rem 1.5rem;
     padding-left: max(1rem, env(safe-area-inset-left));
     padding-right: max(1rem, env(safe-area-inset-right));
+    border-top: 2px solid #30343b;
     background: #050608;
     color: #9ca3af;
 }
@@ -235,11 +236,12 @@ html.dark main .divide-y > :not(:first-child) {
 
 .site-footer-brand > a {
     display: inline-block;
-    color: #fff;
-    font-size: 2.5rem;
-    font-weight: 900;
-    letter-spacing: -0.06em;
-    line-height: 1;
+}
+
+.site-footer-brand img {
+    display: block;
+    width: min(100%, 12rem);
+    height: auto;
 }
 
 .site-footer-brand p {
@@ -274,15 +276,13 @@ html.dark main .divide-y > :not(:first-child) {
     color: #aefb12;
 }
 
-.site-footer-copyright {
-    width: min(100%, 80rem);
-    margin: 2.5rem auto 0;
-    color: #717782;
-    font-size: 0.75rem;
-}
-
 .involvement-section {
     padding-top: 1.5rem;
+}
+
+#tab-dashboard > .dashboard-overview-stats {
+    gap: 1.25rem;
+    margin-block: 3rem;
 }
 
 .involvement-section > h2 {
@@ -312,6 +312,11 @@ html.dark main .divide-y > :not(:first-child) {
     flex: none;
     color: #9297a1;
     font-size: 1.1rem;
+}
+
+.involvement-icon {
+    width: 1.1rem;
+    height: 1.1rem;
 }
 
 .involvement-copy {
