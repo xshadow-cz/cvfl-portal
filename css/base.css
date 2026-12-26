@@ -1,6 +1,61 @@
-/* Base typography and body background */
+@font-face {
+    font-family: 'Primera';
+    src: url('/assets/fonts/Primera-UltraThin.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 100;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Primera';
+    src: url('/assets/fonts/Primera-Thin.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 200;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Primera';
+    src: url('/assets/fonts/Primera-Light.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 300;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Primera';
+    src: url('/assets/fonts/Primera-Regular.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Primera';
+    src: url('/assets/fonts/Primera-Medium.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Primera';
+    src: url('/assets/fonts/Primera-Bold.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Primera';
+    src: url('/assets/fonts/Primera-Black.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 900;
+    font-display: swap;
+}
+
 body {
-    font-family: 'Inter', sans-serif;
+    font-family: 'Primera', sans-serif;
     background-color: #050608;
 }
 
