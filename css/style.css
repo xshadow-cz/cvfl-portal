@@ -281,8 +281,38 @@ html.dark main .divide-y > :not(:first-child) {
 }
 
 #tab-dashboard > .dashboard-overview-stats {
+    position: relative;
+    isolation: isolate;
     gap: 1.25rem;
     margin-block: 3rem;
+    padding-block: 3rem 6rem;
+}
+
+#tab-dashboard > .dashboard-overview-stats::before {
+    position: absolute;
+    z-index: -1;
+    top: -2rem;
+    bottom: -2rem;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+    background-image:
+        linear-gradient(
+            to bottom,
+            #050608 0%,
+            rgba(5, 6, 8, 0.94) 6%,
+            rgba(5, 6, 8, 0) 24%,
+            rgba(5, 6, 8, 0) 70%,
+            rgba(5, 6, 8, 0.94) 90%,
+            #050608 100%
+        ),
+        linear-gradient(rgba(5, 6, 8, 0.72), rgba(5, 6, 8, 0.72)),
+        url('/assets/juliska.webp');
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 100% 100%, 100% 100%, cover;
+    content: '';
+    pointer-events: none;
 }
 
 .involvement-section > h2 {
