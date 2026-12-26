@@ -5,7 +5,7 @@
 import { state, playersData, refereesData, teamsData, matchesData, stadiumsData } from './state.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
-import { getBaseLeagueTable } from './competitions.js';
+import { getBaseLeagueTable, getCompetitionLogoMarkup } from './competitions.js';
 import { getStadiumImageUrl } from './api.js';
 
 const STAT_CATEGORIES = [
@@ -208,7 +208,7 @@ function renderDashboardLeaderboards() {
                         .slice(0, 5);
                     return `
                         <div class="border-t border-[#1e307d] pt-2">
-                            <h4 class="text-[11px] font-bold uppercase text-gray-400">${escapeTeamName(groupName)}</h4>${leaders.length ? `
+                            <h4 class="flex items-center gap-1.5 text-[11px] font-bold uppercase text-gray-400">${getCompetitionLogoMarkup(groupName, 'h-4 w-4')}<span>${escapeTeamName(groupName)}</span></h4>${leaders.length ? `
                                 <ol class="mt-1 space-y-1">
                                     ${leaders.map((item, index) => {
                                         const team = teamsData.find(candidate => candidate.id === item.player.teamId);
@@ -517,13 +517,13 @@ function renderDashboardLeagueTables() {
         container.innerHTML = `
             <section class="h-full rounded-xl border border-[#1e307d] bg-[#0e1a4f] p-4 shadow-md">
                 <div class="mb-3 flex items-center justify-between gap-3 border-b border-[#1e307d] pb-2">
-                    <h2 class="font-bold text-lg" style="color:${league.accent}">${league.title} · Top 4</h2>
+                    <h2 class="flex items-center gap-2 font-bold text-lg" style="color:${league.accent}">${getCompetitionLogoMarkup(league.title, 'h-6 w-6')}<span>${league.title} · Top 4</span></h2>
                     <button type="button" aria-label="Otevřít hlavní tabulku" title="Otevřít hlavní tabulku" onclick="switchTab('competitions'); switchCompTab('${league.tab}')" class="shrink-0 rounded-lg p-2 transition hover:bg-white/10" style="color:${league.accent}" ><i class="fa-solid fa-up-right-from-square"></i></button>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
                         <thead class="text-[10px] uppercase text-gray-400">
-                            <tr><th class="p-2 text-center">#</th><th class="p-2">Tým</th><th class="p-2 text-center">Z</th><th class="p-2 text-center">Skóre</th><th class="p-2 text-right">Body</th></tr>
+                            <tr><th class="p-2 text-center">#</th><th class="p-2">Tým</th><th class="p-2 text-center">Z</th><th class="p-2 text-center">Skóre</th><th class="p-2 text-center">GD</th><th class="p-2 text-right">Body</th></tr>
                         </thead>
                         <tbody class="divide-y divide-[#1e307d]">
                             ${teams.slice(0, 4).map((team, index) => `
@@ -532,9 +532,10 @@ function renderDashboardLeagueTables() {
                                     <td class="p-2 font-bold text-white"><div class="max-w-full overflow-hidden">${getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5' })}</div></td>
                                     <td class="p-2 text-center text-gray-300">${team.played}</td>
                                     <td class="p-2 text-center font-mono text-gray-300">${team.gf}:${team.ga}</td>
+                                    <td class="p-2 text-center font-mono text-gray-300">${team.gf - team.ga > 0 ? `+${team.gf - team.ga}` : team.gf - team.ga}</td>
                                     <td class="p-2 text-right font-black" style="color:${league.accent}">${team.finalPoints}</td>
                                 </tr>
-                            `).join('') || '<tr><td colspan="5" class="p-3 text-center text-gray-500">Tabulka zatím není k dispozici.</td></tr>'}
+                            `).join('') || '<tr><td colspan="6" class="p-3 text-center text-gray-500">Tabulka zatím není k dispozici.</td></tr>'}
                         </tbody>
                     </table>
                 </div>
@@ -593,13 +594,15 @@ function renderDashboardMatchCards(matchList) {
 function renderDashboardNextMatch(match) {
     const container = document.getElementById('dashboard-next-match');
     if (!container) return;
+    const dashboard = document.getElementById('tab-dashboard');
     if (nextMatchCountdownInterval !== null) {
         window.clearInterval(nextMatchCountdownInterval);
         nextMatchCountdownInterval = null;
     }
     if (!match) {
+        if (dashboard) dashboard.style.setProperty('--dashboard-stadium-image', 'url("/assets/juliska.webp")');
         container.innerHTML = `
-            <div class="dashboard-next-match-empty rounded-2xl">
+            <div class="dashboard-next-match-empty">
                 <div>
                     <p class="dashboard-next-match-kicker">Příští utkání</p>
                     <h2>Momentálně není naplánovaný žádný zápas</h2>
@@ -612,6 +615,7 @@ function renderDashboardNextMatch(match) {
     const away = teamsData.find(team => team.id === match.awayTeamId);
     const stadium = stadiumsData.find(item => item.name === match.stadium && item.hasImage);
     const backgroundImage = stadium ? getStadiumImageUrl(stadium.id) : '/assets/juliska.webp';
+    if (dashboard) dashboard.style.setProperty('--dashboard-stadium-image', `url("${backgroundImage}")`);
     const matchDate = new Date(match.matchDate);
     const validDate = !Number.isNaN(matchDate.getTime());
     const dateLabel = validDate
@@ -622,18 +626,17 @@ function renderDashboardNextMatch(match) {
         : 'Stadion bude upřesněn';
 
     container.innerHTML = `
-        <article class="dashboard-next-match-hero" style="--dashboard-stadium-image: url('${escapeTeamName(backgroundImage)}')">
+        <article class="dashboard-next-match-hero">
             <div class="dashboard-next-match-content">
                 <div>
-                    <p class="dashboard-next-match-kicker">${escapeTeamName(match.competition)} · ${escapeTeamName(match.cupStage || `${match.round || 1}. kolo`)}</p>
+                    <p class="dashboard-next-match-kicker">${getCompetitionLogoMarkup(match.competition, 'h-6 w-6')}<span>${escapeTeamName(match.competition)}</span><span aria-hidden="true">·</span><span>${escapeTeamName(match.cupStage || `${match.round || 1}. kolo`)}</span></p>
                     <div class="dashboard-next-match-teams">
                         <div>${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-12 w-12 sm:h-16 sm:w-16', useShortName: true, linkClassName: 'dashboard-next-match-team-link' }) : '<span class="dashboard-next-match-team-link">Domácí tým</span>'}</div>
-                        <div class="dashboard-next-match-versus">VS</div>
                         <div>${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-12 w-12 sm:h-16 sm:w-16', useShortName: true, linkClassName: 'dashboard-next-match-team-link' }) : '<span class="dashboard-next-match-team-link">Hostující tým</span>'}</div>
                     </div>
                     <div class="dashboard-next-match-meta">
-                        <span><i class="fa-regular fa-calendar mr-2 text-[#aefb12]"></i>${escapeTeamName(dateLabel)}</span>
-                        <span><i class="fa-solid fa-location-dot mr-2 text-[#05fda3]"></i>${escapeTeamName(stadiumLabel)}</span>
+                        <span><i class="fa-regular fa-calendar mr-2 text-white"></i>${escapeTeamName(dateLabel)}</span>
+                        <span><i class="fa-solid fa-location-dot mr-2 text-white"></i>${escapeTeamName(stadiumLabel)}</span>
                     </div>
                     <button type="button" onclick="switchTab('matches')" class="dashboard-next-match-action">
                         Zápasový přehled <i class="fa-solid fa-arrow-right"></i>

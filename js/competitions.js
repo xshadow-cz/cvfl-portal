@@ -5,20 +5,68 @@
 import { state, teamsData, matchesData } from './state.js';
 import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 
+export function getCompetitionLogoMarkup(competition, className = 'h-5 w-5') {
+    const name = String(competition || '');
+    const logo = name.includes('CVFL 1. Liga')
+        ? '/assets/cvfl-1-logo.png'
+        : name.includes('CVFL 2. Liga')
+            ? '/assets/cvfl-2-logo.png'
+            : name.includes('MOL Cup')
+                ? '/assets/mol-cup-logo.png'
+                : '';
+    return logo
+        ? `<img src="${logo}" alt="" aria-hidden="true" class="${className} shrink-0 object-contain">`
+        : '';
+}
+
+function renderTeamFormGuide(team, competition) {
+    const timestamp = match => {
+        const parsed = Date.parse(match.matchDate);
+        return Number.isFinite(parsed) ? parsed : Number(match.id) || 0;
+    };
+    const recentMatches = matchesData
+        .filter(match =>
+            match.status === 'Completed' &&
+            match.competition === competition &&
+            (match.homeTeamId === team.id || match.awayTeamId === team.id)
+        )
+        .sort((a, b) => timestamp(b) - timestamp(a) || Number(b.id) - Number(a.id))
+        .slice(0, 5)
+        .reverse();
+
+    if (!recentMatches.length) {
+        return '<span class="text-gray-500" aria-label="Zatím bez odehraných utkání">—</span>';
+    }
+
+    return `<div class="form-guide" role="group" aria-label="Forma za posledních ${recentMatches.length} utkání">
+        ${recentMatches.map(match => {
+            const isHome = match.homeTeamId === team.id;
+            const scored = Number(isHome ? match.homeScore : match.awayScore) || 0;
+            const conceded = Number(isHome ? match.awayScore : match.homeScore) || 0;
+            const outcome = scored > conceded ? 'win' : scored < conceded ? 'loss' : 'draw';
+            const label = outcome === 'win' ? 'Výhra' : outcome === 'loss' ? 'Prohra' : 'Remíza';
+            const opponentId = isHome ? match.awayTeamId : match.homeTeamId;
+            const opponent = teamsData.find(item => item.id === opponentId);
+            const opponentName = opponent ? opponent.name : 'soupeři';
+            return `<span class="form-guide-result form-guide-result--${outcome}" title="${label} ${scored}:${conceded} proti ${escapeTeamName(opponentName)}" aria-label="${label} ${scored}:${conceded} proti ${escapeTeamName(opponentName)}">${label === 'Výhra' ? 'V' : label === 'Remíza' ? 'R' : 'P'}</span>`;
+        }).join('')}
+    </div>`;
+}
+
 export function switchCompTab(comp) {
     state.activeCompTab = comp;
     ['liga1', 'liga2', 'nadstavba', 'baraz', 'molcup'].forEach(c => {
         const btn = document.getElementById(`comp-btn-${c}`);
         if (btn) {
             if (c === comp) {
-                if (c === 'liga1') btn.className = "px-4 py-2 font-black text-sm rounded-lg bg-[#aefb12] text-[#13236b] shadow";
-                if (c === 'liga2') btn.className = "px-4 py-2 font-black text-sm rounded-lg bg-[#05fda3] text-[#13236b] shadow";
-                if (c === 'nadstavba') btn.className = "px-4 py-2 font-black text-sm rounded-lg bg-[#1e307d] text-white shadow";
-                if (c === 'baraz') btn.className = "px-4 py-2 font-black text-sm rounded-lg bg-[#1e307d] text-white shadow";
-                if (c === 'molcup') btn.className = "px-4 py-2 font-black text-sm rounded-lg bg-[#f33332] text-white shadow";
+                if (c === 'liga1') btn.className = "inline-flex items-center gap-2 px-4 py-2 font-black text-sm rounded-lg bg-[#aefb12] text-[#13236b] shadow";
+                if (c === 'liga2') btn.className = "inline-flex items-center gap-2 px-4 py-2 font-black text-sm rounded-lg bg-[#05fda3] text-[#13236b] shadow";
+                if (c === 'nadstavba') btn.className = "inline-flex items-center gap-2 px-4 py-2 font-black text-sm rounded-lg bg-[#1e307d] text-white shadow";
+                if (c === 'baraz') btn.className = "inline-flex items-center gap-2 px-4 py-2 font-black text-sm rounded-lg bg-[#1e307d] text-white shadow";
+                if (c === 'molcup') btn.className = "inline-flex items-center gap-2 px-4 py-2 font-black text-sm rounded-lg bg-[#f33332] text-white shadow";
             } else {
                 const isHidden = btn.classList.contains('hidden');
-                btn.className = `px-4 py-2 font-bold text-sm rounded-lg ${c === 'molcup' ? 'text-[#f33332] hover:bg-[#f33332]/15' : 'text-gray-300 hover:bg-[#1e307d]'} ${isHidden ? 'hidden' : ''}`;
+                btn.className = `inline-flex items-center gap-2 px-4 py-2 font-bold text-sm rounded-lg ${c === 'molcup' ? 'text-[#f33332] hover:bg-[#f33332]/15' : 'text-gray-300 hover:bg-[#1e307d]'} ${isHidden ? 'hidden' : ''}`;
             }
         }
     });
@@ -85,16 +133,6 @@ function isPostseasonMatch(match) {
 
 export function getBaseLeagueTable(leagueKey) {
     const competition = leagueKey === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga';
-    if (leagueKey !== '1_Liga') {
-        return teamsData
-            .filter(team => team.league === leagueKey)
-            .map(team => ({
-                ...team,
-                finalPoints: (Number(team.basePoints) || 0) - (Number(team.deducted) || 0)
-            }))
-            .sort((a, b) => compareTeams1Liga(a, b, { competition }));
-    }
-
     const table = new Map(teamsData
         .filter(team => team.league === leagueKey)
         .map(team => [team.id, {
@@ -105,12 +143,11 @@ export function getBaseLeagueTable(leagueKey) {
             lost: 0,
             gf: 0,
             ga: 0,
-            basePoints: 0,
-            finalPoints: 0
+            ...(leagueKey === '1_Liga' ? { basePoints: 0 } : {})
         }]));
     const baseMatches = matchesData.filter(match =>
         match.competition === competition &&
-        !isPostseasonMatch(match) &&
+        (leagueKey !== '1_Liga' || !isPostseasonMatch(match)) &&
         match.status === 'Completed' &&
         table.has(match.homeTeamId) &&
         table.has(match.awayTeamId)
@@ -130,25 +167,27 @@ export function getBaseLeagueTable(leagueKey) {
         if (homeScore > awayScore) {
             home.won++;
             away.lost++;
-            home.basePoints += 3;
+            if (leagueKey === '1_Liga') home.basePoints += 3;
         } else if (awayScore > homeScore) {
             away.won++;
             home.lost++;
-            away.basePoints += 3;
+            if (leagueKey === '1_Liga') away.basePoints += 3;
         } else {
             home.drawn++;
             away.drawn++;
-            home.basePoints++;
-            away.basePoints++;
+            if (leagueKey === '1_Liga') {
+                home.basePoints++;
+                away.basePoints++;
+            }
         }
     }
 
     const sortedTeams = [...table.values()].map(team => ({
         ...team,
-        finalPoints: team.basePoints - (Number(team.deducted) || 0)
+        finalPoints: (Number(team.basePoints) || 0) - (Number(team.deducted) || 0)
     })).sort((a, b) => compareTeams1Liga(a, b, {
         competition,
-        headToHeadMatches: baseMatches
+        headToHeadMatches: leagueKey === '1_Liga' ? baseMatches : null
     }));
 
     sortedTeams.forEach((team, index) => {
@@ -288,13 +327,12 @@ export function renderCompetitions() {
             teams.sort((a, b) => compareTeams1Liga(a, b, { competition: 'CVFL 2. Liga' }));
         }
 
-        const tableRows = Array.from({ length: 8 }, (_, index) => teams[index] || null);
-
         container.innerHTML = `
             <div class="flex justify-between items-center mb-4 border-b border-[#1e307d] pb-3">
-                <h3 class="font-black text-lg" style="color: ${accentColor}">Tabulka ${state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</h3>
+                <h3 class="flex items-center gap-2 font-black text-lg" style="color: ${accentColor}">${getCompetitionLogoMarkup(state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga', 'h-7 w-7')}<span>Tabulka ${state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span></h3>
             </div>
-            <table class="w-full text-xs text-left">
+            <div class="overflow-x-auto">
+            <table class="w-full min-w-[56rem] text-xs text-left">
                 <thead class="bg-[#13236b] text-gray-300 uppercase">
                     <tr>
                         <th class="p-2.5 text-center">#</th>
@@ -304,11 +342,13 @@ export function renderCompetitions() {
                         <th class="p-2.5 text-center">R</th>
                         <th class="p-2.5 text-center">P</th>
                         <th class="p-2.5 text-center">Skóre</th>
+                        <th class="p-2.5 text-center">GD</th>
+                        <th class="p-2.5 text-center">Forma</th>
                         <th class="p-2.5 text-right font-black" style="color: ${accentColor}">Body</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#1e307d]">
-                    ${tableRows.map((t, idx) => {
+                    ${Array.from({ length: Math.max(8, teams.length) }, (_, index) => teams[index] || null).map((t, idx) => {
                         let badgeStyle = '';
                         if (t && state.activeCompTab === 'liga1' && idx < 4) {
                             badgeStyle = 'background-color: #aefb12; color: #13236b;';
@@ -334,12 +374,15 @@ export function renderCompetitions() {
                             <td class="p-2.5 text-center text-gray-400">${t?.drawn ?? ''}</td>
                             <td class="p-2.5 text-center text-[#f33332]">${t?.lost ?? ''}</td>
                             <td class="p-2.5 text-center font-mono text-gray-300">${t ? `${t.gf}:${t.ga}` : ''}</td>
+                            <td class="p-2.5 text-center font-mono text-gray-300">${t ? (t.gf - t.ga > 0 ? `+${t.gf - t.ga}` : t.gf - t.ga) : ''}</td>
+                            <td class="p-2.5">${t ? renderTeamFormGuide(t, targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga') : ''}</td>
                             <td class="p-2.5 text-right font-black text-sm" style="color: ${accentColor}">${t?.finalPoints ?? ''}</td>
                         </tr>
                         `;
                     }).join('')}
                 </tbody>
             </table>
+            </div>
 
             ${state.activeCompTab === 'liga1' ? `
                 <div class="mt-4 pt-3 border-t border-[#1e307d] space-y-1 text-xs">

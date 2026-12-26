@@ -178,8 +178,8 @@ html.dark #app-header {
     background-color: transparent;
     background-image: linear-gradient(
         to bottom,
-        #050608 0%,
-        rgba(5, 6, 8, 0.72) 55%,
+        rgba(5, 6, 8, 0.78) 0%,
+        rgba(5, 6, 8, 0.5) 55%,
         rgba(5, 6, 8, 0) 100%
     );
     border-color: transparent;
@@ -328,9 +328,41 @@ html.dark main .divide-y > :not(:first-child) {
     padding-top: 1.5rem;
 }
 
-#tab-dashboard > .dashboard-overview-stats {
+#tab-dashboard {
     position: relative;
     isolation: isolate;
+}
+
+#tab-dashboard::before {
+    position: absolute;
+    z-index: -1;
+    top: -8rem;
+    bottom: 0;
+    left: calc(50% - 50vw);
+    width: 100vw;
+    background-image:
+        linear-gradient(
+            to bottom,
+            rgba(5, 6, 8, 0.38) 0%,
+            rgba(5, 6, 8, 0.3) 32%,
+            rgba(5, 6, 8, 0.52) 66%,
+            rgba(5, 6, 8, 0.94) 88%,
+            #050608 100%
+        ),
+        linear-gradient(rgba(5, 6, 8, 0.55), rgba(5, 6, 8, 0.55)),
+        var(--dashboard-stadium-image, url('/assets/juliska.webp'));
+    background-position: center, center, center;
+    background-repeat: no-repeat;
+    background-size: 100% 100%, 100% 100%, cover;
+    background-attachment: scroll, scroll, fixed;
+    content: '';
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+    pointer-events: none;
+}
+
+#tab-dashboard > .dashboard-overview-stats {
+    position: relative;
     width: calc(100% + clamp(2.2rem, 6vw, 6rem));
     margin-left: clamp(-3rem, -3vw, -1.1rem);
     gap: 1.25rem;
@@ -340,58 +372,9 @@ html.dark main .divide-y > :not(:first-child) {
     box-sizing: border-box;
 }
 
-#tab-dashboard > .dashboard-overview-stats::before {
-    position: absolute;
-    z-index: -1;
-    top: -4rem;
-    bottom: -4rem;
-    left: 0;
-    width: 100%;
-    background-image:
-        linear-gradient(
-            to bottom,
-            #050608 0%,
-            rgba(5, 6, 8, 0.94) 12%,
-            rgba(5, 6, 8, 0) 36%,
-            rgba(5, 6, 8, 0) 64%,
-            rgba(5, 6, 8, 0.94) 88%,
-            #050608 100%
-        ),
-        linear-gradient(rgba(5, 6, 8, 0.72), rgba(5, 6, 8, 0.72)),
-        url('/assets/juliska.webp');
-    background-position: center, center, center bottom;
-    background-repeat: no-repeat;
-    background-size: 100% 100%, 100% 100%, cover;
-    content: '';
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 66%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 66%, transparent 100%);
-    pointer-events: none;
-}
-
 .dashboard-next-match-hero {
     position: relative;
-    isolation: isolate;
     min-height: clamp(28rem, 48vw, 40rem);
-    overflow: hidden;
-    border: 1px solid rgba(174, 251, 18, 0.24);
-    border-radius: 1.5rem;
-    background: #050608;
-}
-
-.dashboard-next-match-hero::before {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    background-image:
-        linear-gradient(90deg, rgba(5, 6, 8, 0.88) 0%, rgba(5, 6, 8, 0.58) 52%, rgba(5, 6, 8, 0.38) 100%),
-        linear-gradient(to bottom, rgba(5, 6, 8, 0.12) 0%, rgba(5, 6, 8, 0.32) 48%, #050608 100%),
-        var(--dashboard-stadium-image, url('/assets/juliska.webp'));
-    background-position: center, center, center;
-    background-size: cover;
-    content: '';
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
-    pointer-events: none;
 }
 
 .dashboard-next-match-content {
@@ -404,6 +387,9 @@ html.dark main .divide-y > :not(:first-child) {
 }
 
 .dashboard-next-match-kicker {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
     margin-bottom: 1.5rem;
     color: #aefb12;
     font-size: 0.85rem;
@@ -429,22 +415,18 @@ html.dark main .divide-y > :not(:first-child) {
     text-decoration-color: #aefb12;
 }
 
-.dashboard-next-match-versus {
-    margin: 0.7rem 0;
-    color: rgba(255, 255, 255, 0.55);
-    font-size: 0.8rem;
-    font-weight: 900;
-    letter-spacing: 0.24em;
-}
-
 .dashboard-next-match-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.65rem 1.5rem;
+    display: grid;
+    gap: 0.55rem;
     margin-top: 1.5rem;
-    color: #e5e7eb;
+    color: #fff;
     font-size: 1rem;
     font-weight: 600;
+}
+
+.dashboard-next-match-meta span {
+    display: flex;
+    align-items: flex-start;
 }
 
 .dashboard-next-match-action {
@@ -503,16 +485,45 @@ html.dark main .divide-y > :not(:first-child) {
     font-size: 0.8rem;
 }
 
+.form-guide {
+    display: flex;
+    min-width: 8rem;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.form-guide-result {
+    display: inline-flex;
+    width: 1.35rem;
+    height: 1.35rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.3rem;
+    font-size: 0.7rem;
+    font-weight: 900;
+}
+
+.form-guide-result--win {
+    background: rgba(5, 253, 163, 0.2);
+    color: #05fda3;
+}
+
+.form-guide-result--draw {
+    background: rgba(203, 213, 225, 0.16);
+    color: #e2e8f0;
+}
+
+.form-guide-result--loss {
+    background: rgba(243, 51, 50, 0.18);
+    color: #f87171;
+}
+
 .dashboard-next-match-empty {
     display: flex;
     min-height: clamp(22rem, 38vw, 32rem);
     align-items: flex-end;
     padding: clamp(1.5rem, 4vw, 4rem);
     color: #fff;
-    background:
-        linear-gradient(90deg, rgba(5, 6, 8, 0.82), rgba(5, 6, 8, 0.46)),
-        linear-gradient(to bottom, transparent 45%, #050608 100%),
-        url('/assets/juliska.webp') center / cover;
 }
 
 .dashboard-next-match-empty h2 {
@@ -579,6 +590,10 @@ html.dark main .divide-y > :not(:first-child) {
 }
 
 @media (max-width: 639px) {
+    #tab-dashboard::before {
+        top: -6rem;
+    }
+
     .dashboard-next-match-hero {
         min-height: 34rem;
     }
