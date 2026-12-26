@@ -19,7 +19,7 @@
 
 #tab-admin .admin-page-heading h1 {
     color: #fff;
-    font-size: clamp(1.8rem, 4vw, 2.5rem);
+    font-size: clamp(1.15rem, 2vw, 1.5rem);
     font-weight: 900;
     letter-spacing: -0.04em;
     line-height: 1.1;
@@ -187,11 +187,28 @@ html.dark #app-header {
 html.dark #header-content {
     width: 100%;
     max-width: none;
+    padding-inline: clamp(1.1rem, 3vw, 3rem);
+}
+
+@media (min-width: 640px) {
+    html.dark #header-brand img {
+        width: clamp(5rem, 7.5vw, 6rem);
+    }
 }
 
 html.dark main {
     max-width: none;
-    padding-inline: clamp(1rem, 2.5vw, 3rem);
+    padding-inline: clamp(1.1rem, 3vw, 3rem);
+}
+
+html.dark main h1 {
+    font-size: clamp(1.15rem, 2vw, 1.5rem);
+    line-height: 1.2;
+}
+
+html.dark #tab-dashboard #dashboard-welcome {
+    letter-spacing: -0.04em;
+    line-height: 1;
 }
 
 html.dark #auth-gate-overlay,
@@ -225,6 +242,7 @@ html.dark main div[class*="bg-gradient-to"] {
     border-color: transparent;
     border-radius: 0;
     box-shadow: none;
+    padding-inline: 0;
 }
 
 html.dark main input:not([type="checkbox"]),
@@ -241,8 +259,8 @@ html.dark main .divide-y > :not(:first-child) {
 
 .site-footer {
     padding: 3.5rem 1rem 1.5rem;
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-left: max(clamp(1.1rem, 3vw, 3rem), env(safe-area-inset-left));
+    padding-right: max(clamp(1.1rem, 3vw, 3rem), env(safe-area-inset-right));
     border-top: 2px solid #30343b;
     background: #050608;
     color: #9ca3af;
@@ -305,12 +323,12 @@ html.dark main .divide-y > :not(:first-child) {
 #tab-dashboard > .dashboard-overview-stats {
     position: relative;
     isolation: isolate;
-    width: calc(100% + clamp(2rem, 5vw, 6rem));
-    margin-left: clamp(-3rem, -2.5vw, -1rem);
+    width: calc(100% + clamp(2.2rem, 6vw, 6rem));
+    margin-left: clamp(-3rem, -3vw, -1.1rem);
     gap: 1.25rem;
     margin-block: 3rem;
     padding-block: 6rem;
-    padding-inline: clamp(1rem, 2.5vw, 3rem);
+    padding-inline: clamp(1.1rem, 3vw, 3rem);
     box-sizing: border-box;
 }
 
