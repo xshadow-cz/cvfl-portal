@@ -35,6 +35,7 @@ import {
     switchTab,
     getTabFromPath,
     isAdminSite,
+    isPortalSite,
     setUserRole,
     renderTeamManagersDropdown
 } from './navigation.js';
@@ -750,14 +751,16 @@ async function initializeApp() {
         document.querySelector('#header-tools button[onclick="toggleRoleSelector()"]')?.classList.add('hidden');
         document.getElementById('role-dropdown')?.classList.add('hidden');
         document.getElementById('system-banner')?.classList.add('hidden');
+        document.querySelector('footer')?.classList.add('hidden');
         const brand = document.getElementById('header-brand');
         if (brand) {
             brand.href = '/admin';
             const brandLabel = brand.querySelector('span span');
             if (brandLabel) brandLabel.textContent = 'ADMIN';
         }
-        const footerBrand = document.querySelector('footer span');
-        if (footerBrand) footerBrand.innerHTML = '<i class="fa-solid fa-shield mr-1"></i> CVFL Admin v0.1';
+    } else if (isPortalSite()) {
+        document.getElementById('nav-admin')?.remove();
+        document.getElementById('tab-admin')?.remove();
     }
     authGate.classList.remove('hidden');
     authError.classList.add('hidden');
