@@ -315,7 +315,7 @@ export async function renderDiscordRoleManagement() {
     const renderOptions = (field) => roles
         .filter(([role]) => field !== 'invite' || !['Delegate', 'Referee'].includes(role))
         .map(([role, label]) => `
-        <label class="flex items-center gap-2 p-2 bg-[#13236b] border border-[#1e307d] rounded text-xs">
+        <label class="admin-role-option flex items-center gap-2">
             <input type="checkbox" data-discord-role="${role}" data-role-field="${field}" class="accent-[#5865f2] w-4 h-4">
             <span>${escapeHtml(label)}</span>
         </label>
@@ -354,7 +354,7 @@ function renderDiscordUsers() {
         return;
     }
     list.innerHTML = filteredUsers.map(user => `
-        <div class="flex flex-col sm:flex-row justify-between gap-2 items-start sm:items-center p-3 bg-[#13236b] border border-[#1e307d] rounded-lg text-xs">
+        <div class="admin-data-row flex flex-col sm:flex-row justify-between gap-2 items-start sm:items-center text-xs">
             <div>
                 <strong class="text-white">${escapeHtml(user.username)}</strong>
                 <span class="block font-mono text-gray-400">${escapeHtml(user.discordId)}</span>
@@ -403,7 +403,7 @@ function renderDiscordInvites() {
             }
         }
         return `
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded border border-[#1e307d] bg-[#0e1a4f] p-3 text-xs">
+            <div class="admin-data-row flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <div class="min-w-0">
                     <div class="font-bold text-white">${invite.roles.map(escapeHtml).join(', ')}</div>
                     <div class="${invite.expired ? 'text-amber-300' : 'text-gray-400'}">${invite.expired ? 'Platnost vypršela' : 'Platí do'}: ${expiryText}</div>
@@ -715,7 +715,7 @@ export function renderAdminTeamsList() {
     }
 
     list.innerHTML = teamsData.map(team => `
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_1fr_12rem_1fr_auto_auto] gap-2 items-center p-2 bg-[#13236b] rounded-lg border border-[#1e307d]">
+        <div class="admin-data-row grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_1fr_12rem_1fr_auto_auto] gap-2 items-center">
             ${getTeamLogoMarkup(team, 'h-9 w-9')}
             <div class="min-w-0 space-y-1">
                 <div class="max-w-full overflow-hidden text-xs">${getTeamProfileLinkMarkup(team, { logoClassName: 'h-4 w-4' })}</div>
@@ -857,7 +857,7 @@ export function renderAdminMatchesDeleteList() {
         const roundText = getMatchRoundLabel(m);
 
         return `
-            <div class="p-3 bg-[#13236b] rounded-lg border border-[#1e307d] flex flex-col gap-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+            <div class="admin-data-row flex flex-col gap-3 text-xs sm:flex-row sm:items-center sm:justify-between">
                 <div class="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span class="font-bold text-[#aefb12]">${m.competition} (${roundText})</span>
                     <span class="flex min-w-0 max-w-full items-center gap-2 overflow-hidden font-bold text-white"><span class="min-w-0 shrink">${home ? getTeamProfileLinkMarkup(home) : ''}</span><span class="shrink-0">vs</span><span class="min-w-0 shrink">${away ? getTeamProfileLinkMarkup(away) : ''}</span></span>

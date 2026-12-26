@@ -64,6 +64,7 @@ let lastLoggedRefereeSyncError = null;
 
 const allowedOrigins = [
     'https://portal.cvfl.cz',
+    'https://admin.cvfl.cz',
     process.env.APP_ORIGIN
 ].filter(Boolean);
 
@@ -104,6 +105,14 @@ app.use((req, res, next) => {
     }
     next();
 });
+
+app.get('/', (req, res, next) => {
+    if (req.hostname.toLowerCase() === 'admin.cvfl.cz') {
+        return res.redirect(302, `/admin${req.url === '/' ? '' : req.url.slice(1)}`);
+    }
+    next();
+});
+
 app.use(express.static(__dirname, { dotfiles: 'deny' }));
 
 app.get([
@@ -113,9 +122,15 @@ app.get([
     '/zapasy',
     '/tymy',
     '/rozhodci',
-    '/komise',
-    '/admin'
+    '/komise'
 ], (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.get('/admin', (req, res) => {
+    if (req.hostname.toLowerCase() === 'portal.cvfl.cz') {
+        return res.redirect(302, `https://admin.cvfl.cz${req.url}`);
+    }
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
@@ -1132,8 +1147,13 @@ function getFrontendOrigin() {
     return frontendUrl.origin;
 }
 
-function authErrorUrl(code) {
-    return `${getFrontendOrigin()}/?authError=${encodeURIComponent(code)}`;
+function getAuthReturnOrigin(returnTo) {
+    return returnTo === 'admin' ? 'https://admin.cvfl.cz' : getFrontendOrigin();
+}
+
+function authErrorUrl(code, returnTo) {
+    const path = returnTo === 'admin' ? '/admin' : '/';
+    return `${getAuthReturnOrigin(returnTo)}${path}?authError=${encodeURIComponent(code)}`;
 }
 
 function getSessionSecret() {
@@ -1403,6 +1423,7 @@ async function requireMatchEditor(req, res, next) {
 }
 
 app.get('/api/auth/discord', async (req, res) => {
+    const returnTo = req.query.returnTo === 'admin' ? 'admin' : undefined;
     if (!hasDiscordOAuthConfig()) {
         return res.status(503).json({ success: false, error: 'Nastavte Discord OAuth proměnné v .env.' });
     }
@@ -1415,16 +1436,16 @@ app.get('/api/auth/discord', async (req, res) => {
     }
     const inviteToken = typeof req.query.invite === 'string' ? req.query.invite : '';
     if (inviteToken && !/^[a-f0-9]{64}$/.test(inviteToken)) {
-        return res.redirect(authErrorUrl('invite_invalid'));
+        return res.redirect(authErrorUrl('invite_invalid', returnTo));
     }
     if (inviteToken) {
         const invite = await dbGet(
             "SELECT token_hash FROM discord_invites WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP",
             [crypto.createHash('sha256').update(inviteToken).digest('hex')]
         );
-        if (!invite) return res.redirect(authErrorUrl('invite_expired'));
+        if (!invite) return res.redirect(authErrorUrl('invite_expired', returnTo));
     }
-    const oauthState = `${crypto.randomBytes(32).toString('hex')}${inviteToken ? `~${inviteToken}` : ''}`;
+    const oauthState = `${crypto.randomBytes(32).toString('hex')}~${inviteToken}~${returnTo || ''}`;
     res.setHeader('Set-Cookie', `cvfl_oauth_state_v2=${createSignedState(oauthState)}; ${oauthStateCookieOptions(600, req)}`);
     const authorizeUrl = new URL('https://discord.com/oauth2/authorize');
     authorizeUrl.search = new URLSearchParams({
@@ -1440,18 +1461,19 @@ app.get('/api/auth/discord', async (req, res) => {
 app.get('/api/auth/discord/callback', async (req, res) => {
     const cookies = parseCookies(req);
     res.setHeader('Set-Cookie', `cvfl_oauth_state_v2=; ${oauthStateCookieOptions(0, req)}`);
+    const validState = isValidSignedState(cookies.cvfl_oauth_state_v2, req.query.state);
+    const stateParts = validState ? req.query.state.split('~') : [];
+    const returnTo = stateParts[2] === 'admin' ? 'admin' : undefined;
     if (!hasDiscordOAuthConfig()) {
-        return res.redirect(authErrorUrl('discord_login'));
+        return res.redirect(authErrorUrl('discord_login', returnTo));
     }
     if (req.query.error || !req.query.code) {
-        return res.redirect(authErrorUrl('discord_login'));
+        return res.redirect(authErrorUrl('discord_login', returnTo));
     }
-    if (!isValidSignedState(cookies.cvfl_oauth_state_v2, req.query.state)) {
+    if (!validState) {
         return res.redirect(authErrorUrl('discord_state'));
     }
-    const oauthState = req.query.state;
-    const inviteSeparator = oauthState.indexOf('~');
-    const inviteToken = inviteSeparator < 0 ? '' : oauthState.slice(inviteSeparator + 1);
+    const inviteToken = stateParts[1] || '';
     try {
         const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
             method: 'POST',
@@ -1596,7 +1618,7 @@ app.get('/api/auth/discord/callback', async (req, res) => {
             `cvfl_session=; ${authCookieOptions(0, req)}`,
             `cvfl_session=; ${authCookieOptions(0, req).replace(/;\s*Domain=[^;]+/, '')}`
         ]);
-        res.redirect(getFrontendOrigin());
+        res.redirect(`${getAuthReturnOrigin(returnTo)}${returnTo === 'admin' ? '/admin' : '/'}`);
     } catch (err) {
         console.error('Chyba během Discord OAuth přihlášení:', err);
         const supportedErrors = new Set([
@@ -1604,7 +1626,7 @@ app.get('/api/auth/discord/callback', async (req, res) => {
             'invite_roles_invalid', 'access_revoked'
         ]);
         const code = supportedErrors.has(err.message) ? err.message : 'discord_login';
-        res.redirect(authErrorUrl(code));
+        res.redirect(authErrorUrl(code, returnTo));
     }
 });
 

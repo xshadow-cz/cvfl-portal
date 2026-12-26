@@ -90,7 +90,7 @@
                     <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
                     <a href="/rozhodci" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300"><i class="fa-solid fa-user-ninja mr-2"></i>Rozhodčí</a>
                     <a href="/komise" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('disciplinary'); }" id="nav-disciplinary" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300 role-perm-admin role-perm-dk role-perm-ref-mgr role-perm-team-mgr role-perm-referee role-perm-delegate"><i class="fa-solid fa-gavel mr-2"></i>Disciplinárka</a>
-                    <a href="/admin" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('admin'); }" id="nav-admin" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300 role-perm-admin"><i class="fa-solid fa-user-gear mr-2"></i>Administrace</a>
+                    <a href="https://admin.cvfl.cz/admin" id="nav-admin" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300 role-perm-admin"><i class="fa-solid fa-user-gear mr-2"></i>Administrace</a>
                 </nav>
 
                 <!-- Search & User Role Badge -->
@@ -373,11 +373,17 @@
         </section>
 
         <!-- ADMIN TAB -->
-        <section id="tab-admin" class="hidden space-y-6">
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <section id="tab-admin" class="hidden space-y-10">
+            <header class="admin-page-heading">
+                <p class="admin-eyebrow">CVFL / ADMINISTRACE</p>
+                <h1>Správa ligy</h1>
+                <p>Správa soutěží, přístupů a provozu portálu na jednom místě.</p>
+            </header>
+
+            <div class="admin-settings-grid">
                 <!-- VYTVOŘENÍ NOVÉHO UTKÁNÍ -->
-                <div class="bg-[#0e1a4f] p-5 rounded-xl border border-[#aefb12]/40 space-y-4 shadow-xl">
-                    <h3 class="font-bold text-sm flex items-center gap-2 text-[#aefb12]"><i class="fa-solid fa-calendar-plus"></i> Vytvořit Nové Utkání</h3>
+                <div class="admin-setting admin-create-match space-y-4">
+                    <h3><i class="fa-solid fa-calendar-plus"></i> Vytvořit nové utkání</h3>
                     <div class="space-y-3 text-xs">
                         <div>
                             <label class="block text-gray-400 mb-1">Soutěž:</label>
@@ -418,17 +424,16 @@
                     </div>
                 </div>
 
-                <div class="bg-[#0e1a4f] p-5 rounded-xl border border-[#05fda3]/40 space-y-4 shadow-xl">
+                <div class="admin-setting space-y-4">
                     <div class="space-y-3">
                         <div>
-                            <h3 class="text-xs font-black uppercase tracking-wider text-gray-400">Synchronizace</h3>
-                            <p class="mt-1 text-sm font-bold text-white"><i class="fa-solid fa-arrows-rotate mr-1 text-[#05fda3]"></i> Stav synchronizace botů</p>
+                            <h3><i class="fa-solid fa-arrows-rotate"></i> Synchronizace botů</h3>
                         </div>
-                        <div class="rounded-lg border border-[#05fda3]/30 bg-[#05fda3]/10 p-3 text-xs text-gray-200">
+                        <div class="admin-status-row text-xs text-gray-200">
                             <p class="font-bold text-[#05fda3]"><i class="fa-solid fa-user mr-1"></i> Hráči</p>
                             <p id="admin-player-sync-status" class="mt-1 text-gray-300">Načítám stav synchronizace…</p>
                         </div>
-                        <div class="rounded-lg border border-[#aefb12]/20 bg-[#aefb12]/5 p-3 text-xs text-gray-200">
+                        <div class="admin-status-row text-xs text-gray-200">
                             <p class="font-bold text-[#aefb12]"><i class="fa-solid fa-user-ninja mr-1"></i> Rozhodčí</p>
                             <p id="admin-referee-sync-status" class="mt-1 text-gray-300">Načítám stav synchronizace…</p>
                             <p class="mt-2 text-gray-400">Údaje o účtu, licenci a suspendaci se přebírají z databáze rozhodčího bota. Oprávnění delegáta lze nastavit v seznamu rozhodčích.</p>
@@ -436,8 +441,8 @@
                     </div>
                 </div>
 
-                <div class="bg-[#0e1a4f] p-5 rounded-xl border border-amber-400/40 space-y-4 shadow-xl role-perm-admin">
-                        <h3 class="font-bold text-sm flex items-center gap-2 text-amber-300"><i class="fa-solid fa-user-tie"></i> Realizační tým</h3>
+                <div class="admin-setting space-y-4 role-perm-admin">
+                        <h3><i class="fa-solid fa-user-tie"></i> Realizační tým</h3>
                         <div class="space-y-3 text-xs">
                             <label class="block text-gray-400">Roblox Username:
                                 <input type="text" id="admin-add-trainer-roblox" required maxlength="100" placeholder="Zadejte Roblox Username" class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-mono">
@@ -458,16 +463,16 @@
                         </div>
                     </div>
 
-                <div class="bg-[#0e1a4f] p-5 rounded-xl border border-[#aefb12]/40 space-y-4 shadow-xl role-perm-admin">
-                        <h3 class="font-bold text-sm flex items-center gap-2 text-[#aefb12]"><i class="fa-solid fa-bullhorn"></i> Horní Oznámení</h3>
+                <div class="admin-setting space-y-4 role-perm-admin">
+                        <h3><i class="fa-solid fa-bullhorn"></i> Horní oznámení</h3>
                         <label class="block text-xs text-gray-300" for="admin-system-announcement">Text zobrazený v horním oznamovacím pruhu
                             <textarea id="admin-system-announcement" maxlength="500" rows="3" placeholder="Zadejte oznámení pro návštěvníky portálu." class="mt-1 w-full resize-y bg-[#13236b] border border-[#1e307d] rounded p-2 text-white"></textarea>
                         </label>
                         <button type="button" onclick="saveSystemAnnouncement()" class="px-3 py-2 bg-[#aefb12] text-[#13236b] font-black rounded-lg text-xs"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit oznámení</button>
                 </div>
 
-                <div class="bg-[#0e1a4f] p-5 rounded-xl border border-amber-400/40 space-y-4 shadow-xl role-perm-admin">
-                        <h3 class="font-bold text-sm flex items-center gap-2 text-amber-300"><i class="fa-solid fa-screwdriver-wrench"></i> Režim Údržby</h3>
+                <div class="admin-setting space-y-4 role-perm-admin">
+                        <h3><i class="fa-solid fa-screwdriver-wrench"></i> Režim údržby</h3>
                         <label class="flex items-center justify-between gap-3 text-xs font-bold">
                             <span>Uzamknout portál pro ostatní role</span>
                             <input type="checkbox" id="admin-maintenance-toggle" onchange="toggleMaintenance(this.checked)" class="accent-amber-400 w-5 h-5">
@@ -479,27 +484,27 @@
                 </div>
 
                 <!-- MOŽNOSTI ZOBRAZENÍ SEKCE SEKCÍ -->
-                <div class="bg-[#0e1a4f] p-5 rounded-xl border border-[#1e307d] space-y-4">
-                    <h3 class="font-bold text-sm flex items-center gap-2 text-purple-400"><i class="fa-solid fa-eye"></i> Viditelnost Sekcí</h3>
+                <div class="admin-setting space-y-4">
+                    <h3><i class="fa-solid fa-eye"></i> Viditelnost sekcí</h3>
                     <div class="space-y-3 text-xs">
-                        <div class="p-3 bg-[#13236b] rounded-lg border border-[#1e307d] flex justify-between items-center">
+                        <label class="admin-toggle-row flex justify-between items-center">
                             <span>Zobrazit Nadstavbu</span>
                             <input type="checkbox" id="toggle-sec-nadstavba" onchange="toggleExtraSection('nadstavba', this.checked)" class="accent-[#aefb12] w-5 h-5">
-                        </div>
-                        <div class="p-3 bg-[#13236b] rounded-lg border border-[#1e307d] flex justify-between items-center">
+                        </label>
+                        <label class="admin-toggle-row flex justify-between items-center">
                             <span>Zobrazit Baráž o 1. Ligu</span>
                             <input type="checkbox" id="toggle-sec-baraz" onchange="toggleExtraSection('baraz', this.checked)" class="accent-[#aefb12] w-5 h-5">
-                        </div>
-                        <div class="p-3 bg-[#13236b] rounded-lg border border-[#1e307d] flex justify-between items-center">
+                        </label>
+                        <label class="admin-toggle-row flex justify-between items-center">
                             <span>Zobrazit MOL Cup</span>
                             <input type="checkbox" id="toggle-sec-molcup" onchange="toggleExtraSection('molcup', this.checked)" class="accent-[#aefb12] w-5 h-5">
-                        </div>
+                        </label>
                     </div>
                 </div>
             </div>
 
-            <div class="bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-5 shadow-xl space-y-4">
-                <h3 class="font-bold text-sm flex items-center gap-2 text-[#aefb12]"><i class="fa-solid fa-shield-halved"></i> Správa Týmů a Lig</h3>
+            <section class="admin-section space-y-4">
+                <h2><i class="fa-solid fa-shield-halved"></i> Týmy a ligy</h2>
                 <form onsubmit="submitAdminAddTeam(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_1fr_auto] gap-2">
                     <input id="admin-add-team-name" type="text" required maxlength="100" placeholder="Název týmu" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">
                     <select id="admin-add-team-league" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-bold">
@@ -512,13 +517,13 @@
                     <button type="submit" class="px-4 py-2 bg-[#aefb12] text-[#13236b] font-black rounded-lg"><i class="fa-solid fa-plus mr-1"></i> Přidat tým</button>
                 </form>
                 <div id="admin-teams-list" class="space-y-2"></div>
-            </div>
+            </section>
 
-            <div class="bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-5 shadow-xl space-y-4 role-perm-admin">
-                <h3 class="font-bold text-sm flex items-center gap-2 text-[#5865f2]"><i class="fa-brands fa-discord"></i> Discord Účty a Přístupy</h3>
+            <section class="admin-section space-y-4 role-perm-admin">
+                <h2><i class="fa-brands fa-discord"></i> Discord účty a přístupy</h2>
                 <p class="text-xs text-gray-400">Každá pozvánka je jedinečná, platí 7 dní a lze ji použít jen jednou. Discord účet lze zaregistrovat pouze jednou.</p>
-                <form onsubmit="createDiscordInvite(event)" class="space-y-3 rounded-lg border border-[#1e307d] bg-[#13236b]/60 p-4">
-                    <h4 class="text-xs font-black text-white">Vytvořit jednorázový odkaz</h4>
+                <form onsubmit="createDiscordInvite(event)" class="admin-subsection space-y-3">
+                    <h3>Vytvořit jednorázový odkaz</h3>
                     <div id="admin-discord-invite-role-options" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
                     <button type="submit" class="px-4 py-2 bg-[#5865f2] text-white font-black rounded-lg"><i class="fa-solid fa-link mr-1"></i> Vytvořit pozvánku</button>
                     <div class="flex flex-col sm:flex-row gap-2">
@@ -526,13 +531,13 @@
                         <button id="admin-discord-invite-copy" type="button" onclick="copyDiscordInviteLink()" class="hidden px-4 py-2 bg-[#1e307d] text-white font-bold rounded-lg">Kopírovat odkaz</button>
                     </div>
                 </form>
-                <div class="space-y-2 rounded-lg border border-[#1e307d] bg-[#13236b]/60 p-4">
-                    <h4 class="text-xs font-black text-white">Nepoužité pozvánky</h4>
+                <div class="admin-subsection space-y-2">
+                    <h3>Nepoužité pozvánky</h3>
                     <div class="mb-2 flex justify-end"><button type="button" onclick="refreshDiscordInvites()" class="rounded bg-[#1e307d] px-3 py-1.5 text-xs font-bold text-white"><i class="fa-solid fa-rotate mr-1"></i> Obnovit</button></div>
                     <div id="admin-discord-invite-list" class="space-y-2"></div>
                 </div>
-                <form id="admin-discord-user-form" onsubmit="saveDiscordUserRoles(event)" class="space-y-3 rounded-lg border border-[#1e307d] bg-[#13236b]/60 p-4">
-                    <h4 class="text-xs font-black text-white">Změnit role existujícího účtu</h4>
+                <form id="admin-discord-user-form" onsubmit="saveDiscordUserRoles(event)" class="admin-subsection space-y-3">
+                    <h3>Změnit role existujícího účtu</h3>
                     <input id="admin-discord-user-id" type="text" inputmode="numeric" pattern="[0-9]{17,20}" required oninput="invalidateDiscordUserLookup()" onkeydown="handleDiscordUserIdKeydown(event)" placeholder="Discord User ID (17–20 číslic)" class="w-full sm:max-w-md bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-mono">
                     <button type="button" onclick="lookupDiscordUserRoles()" class="px-4 py-2 bg-[#1e307d] text-white font-bold rounded-lg"><i class="fa-solid fa-magnifying-glass mr-1"></i> Načíst účet a role</button>
                     <p id="admin-discord-user-lookup-status" class="text-xs text-gray-400">Zadejte Discord ID a stiskněte Enter nebo načtěte účet.</p>
@@ -542,11 +547,11 @@
                 </form>
                 <input id="admin-discord-user-search" type="search" oninput="filterDiscordUsers(this.value)" placeholder="Hledat podle jména, Discord ID nebo role..." class="w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-xs text-white">
                 <div id="admin-discord-user-list" class="space-y-2"></div>
-            </div>
+            </section>
 
             <!-- SPRÁVA A SMAZÁNÍ UTKÁNÍ -->
-            <div class="bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-5 shadow-xl space-y-4">
-                <h3 class="font-bold text-sm flex items-center gap-2 text-[#f33332]"><i class="fa-solid fa-trash-can"></i> Správa a Mazání Utkání</h3>
+            <section class="admin-section space-y-4">
+                <h2><i class="fa-solid fa-trash-can"></i> Správa utkání</h2>
                 <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                     <select id="admin-match-filter-competition" onchange="onAdminMatchFilterChange(true)" class="rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-xs font-bold text-white">
                         <option value="ALL">Všechny soutěže</option>
@@ -567,12 +572,12 @@
                     </select>
                 </div>
                 <div id="admin-matches-delete-list" class="space-y-2"></div>
-            </div>
+            </section>
 
-            <section class="space-y-3 rounded-xl border border-[#1e307d] bg-[#0e1a4f] p-4 shadow-md">
+            <section class="admin-section space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h3 class="flex items-center gap-2 text-sm font-black text-[#05fda3]"><i class="fa-solid fa-clock-rotate-left"></i> Auditní log všech akcí</h3>
+                        <h2><i class="fa-solid fa-clock-rotate-left"></i> Auditní log</h2>
                         <p class="mt-1 text-[11px] text-gray-400">Změnové akce se ukládají do databáze; záznamy starší 30 dní se automaticky mažou.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -583,7 +588,7 @@
                         <button type="button" onclick="loadAdminAuditLogs(true)" class="rounded-lg border border-[#1e307d] px-3 py-2 text-xs font-bold text-white hover:bg-[#13236b]"><i class="fa-solid fa-rotate mr-1"></i> Obnovit</button>
                     </div>
                 </div>
-                <div class="max-h-96 overflow-auto rounded-lg border border-[#1e307d]">
+                <div class="admin-table-wrap max-h-96 overflow-auto">
                     <table class="w-full min-w-[44rem] text-left text-xs">
                         <thead class="sticky top-0 bg-[#13236b] uppercase text-gray-300">
                             <tr><th class="p-2">Čas</th><th class="p-2">Akce</th><th class="p-2">Uživatel</th><th class="p-2">Zdroj</th><th class="p-2">Výsledek</th></tr>

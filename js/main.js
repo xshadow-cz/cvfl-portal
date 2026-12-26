@@ -34,6 +34,7 @@ import {
 import {
     switchTab,
     getTabFromPath,
+    isAdminSite,
     setUserRole,
     renderTeamManagersDropdown
 } from './navigation.js';
@@ -242,6 +243,10 @@ window.addEventListener('unhandledrejection', event => {
 
 window.addEventListener('popstate', () => {
     if (handleModalPopState()) return;
+    if (isAdminSite()) {
+        switchTab('admin', { updateHistory: false });
+        return;
+    }
     if (window.location.pathname === '/statistiky-hracu') {
         window.openStatsModal('goals', { updateHistory: false });
         return;
@@ -475,7 +480,7 @@ function handleSessionRevoked() {
     logoutButton?.classList.add('hidden');
     headerLogoutButton?.classList.add('hidden');
     if (loginLink) {
-        loginLink.href = `${getApiOrigin()}/api/auth/discord`;
+        loginLink.href = `${getApiOrigin()}/api/auth/discord${isAdminSite() ? '?returnTo=admin' : ''}`;
         loginLink.classList.remove('hidden');
     }
     if (authTitle) authTitle.textContent = 'Přístup byl odebrán';
@@ -735,6 +740,25 @@ async function initializeApp() {
     const authTitle = document.getElementById('auth-gate-title');
     const authMessage = document.getElementById('auth-gate-message');
     document.body.classList.add('auth-gated');
+    if (isAdminSite()) {
+        document.body.classList.add('admin-site');
+        document.title = 'CVFL Administrace';
+        document.querySelectorAll('#nav-links a:not(#nav-admin)').forEach(link => link.classList.add('hidden'));
+        document.getElementById('mobile-nav-toggle')?.classList.add('hidden');
+        document.getElementById('mobile-nav-backdrop')?.classList.add('hidden');
+        document.getElementById('header-search')?.classList.add('hidden');
+        document.querySelector('#header-tools button[onclick="toggleRoleSelector()"]')?.classList.add('hidden');
+        document.getElementById('role-dropdown')?.classList.add('hidden');
+        document.getElementById('system-banner')?.classList.add('hidden');
+        const brand = document.getElementById('header-brand');
+        if (brand) {
+            brand.href = '/admin';
+            const brandLabel = brand.querySelector('span span');
+            if (brandLabel) brandLabel.textContent = 'ADMIN';
+        }
+        const footerBrand = document.querySelector('footer span');
+        if (footerBrand) footerBrand.innerHTML = '<i class="fa-solid fa-shield mr-1"></i> CVFL Admin v0.1';
+    }
     authGate.classList.remove('hidden');
     authError.classList.add('hidden');
     loginLink.classList.add('hidden');
@@ -742,7 +766,7 @@ async function initializeApp() {
     logoutButton.classList.add('hidden');
     authTitle.textContent = 'Ověřuji přihlášení';
     authMessage.textContent = 'Kontroluji bezpečné připojení k portálu.';
-    loginLink.href = `${getApiOrigin()}/api/auth/discord`;
+    loginLink.href = `${getApiOrigin()}/api/auth/discord${isAdminSite() ? '?returnTo=admin' : ''}`;
     const authErrors = {
         invite_invalid: 'Odkaz na pozvánku není platný.',
         invite_expired: 'Tato pozvánka již není platná nebo už byla použita.',
@@ -779,8 +803,11 @@ async function initializeApp() {
 
     // Sestavení správného přihlašovacího odkazu včetně pozvánky, pokud existuje
     let loginUrl = `${getApiOrigin()}/api/auth/discord`;
+    if (isAdminSite()) {
+        loginUrl += '?returnTo=admin';
+    }
     if (inviteCode) {
-        loginUrl += `?invite=${encodeURIComponent(inviteCode)}`;
+        loginUrl += `${isAdminSite() ? '&' : '?'}invite=${encodeURIComponent(inviteCode)}`;
     }
     loginLink.href = loginUrl;
     // ---------------------------
@@ -824,6 +851,11 @@ async function initializeApp() {
             `Účet ${session.user.username} (${session.user.discordId}) zatím nemá přidělenou žádnou roli. Požádejte vedení ligy o přístup.`;
         return;
     }
+    if (isAdminSite() && !state.availableRoles.includes('Admin')) {
+        authTitle.textContent = 'Přístup odepřen';
+        authMessage.textContent = 'Portál administrace je dostupný pouze účtům s rolí Admin.';
+        return;
+    }
 
     const connected = await loadInitialStateFromAPI();
     if (!connected) {
@@ -848,7 +880,7 @@ async function initializeApp() {
     applyMaintenanceVisibility();
     const delegateReview = /\/hodnoceni-delegata\/?$/.test(window.location.pathname);
     const playerStatsPage = window.location.pathname === '/statistiky-hracu';
-    const matchId = getMatchIdFromPath(window.location.pathname);
+    const matchId = isAdminSite() ? null : getMatchIdFromPath(window.location.pathname);
     if (matchId !== null) {
         const matchPath = window.location.pathname;
         switchTab('matches', { updateHistory: false });
@@ -863,7 +895,7 @@ async function initializeApp() {
             if (fisTab) switchFISTab(fisTab, { updateHistory: false });
         }
     } else {
-        switchTab(getTabFromPath(window.location.pathname), { updateHistory: false });
+        switchTab(isAdminSite() ? 'admin' : getTabFromPath(window.location.pathname), { updateHistory: false });
         if (playerStatsPage) {
             window.history.replaceState({ cvflPlayerStats: true, cvflDirectStatsEntry: true }, '', '/statistiky-hracu');
             window.openStatsModal('goals', { updateHistory: false });

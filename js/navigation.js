@@ -31,6 +31,10 @@ const pathTabs = Object.fromEntries(
     ])
 );
 
+export function isAdminSite() {
+    return window.location.hostname.toLowerCase() === 'admin.cvfl.cz';
+}
+
 export function getTabFromPath(pathname) {
     return pathTabs[pathname.replace(/\/+$/, '') || '/'] || 'dashboard';
 }
@@ -50,6 +54,10 @@ function canAccessTab(tabId) {
 }
 
 export function switchTab(tabId, { updateHistory = true } = {}) {
+    if (isAdminSite() && tabId !== 'admin') {
+        tabId = 'admin';
+    }
+
     if (!canAccessTab(tabId)) {
         const sectionNames = {
             referees: 'Rozhodčí',
