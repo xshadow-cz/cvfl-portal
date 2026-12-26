@@ -157,7 +157,7 @@
 
 html.dark {
     color-scheme: dark;
-    font-size: 18px;
+    font-size: 20px;
     background: #050608;
 }
 
@@ -192,7 +192,7 @@ html.dark #header-content {
 
 @media (min-width: 640px) {
     html.dark #header-brand img {
-        width: clamp(5rem, 7.5vw, 6rem);
+        width: clamp(90px, 7.5vw, 108px);
     }
 }
 
@@ -422,6 +422,10 @@ html.dark main .divide-y > :not(:first-child) {
     .site-footer-inner {
         grid-template-columns: minmax(0, 1fr);
         gap: 2rem;
+    }
+
+    .site-footer-brand img {
+        width: min(100%, 9rem);
     }
 
     .involvement-grid {

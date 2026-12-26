@@ -11,7 +11,7 @@ import { renderTeams } from './teams.js';
 import { renderRefereesTab } from './referees.js';
 import { renderDisciplinary } from './disciplinary.js';
 import { renderAdmin } from './admin.js';
-import { escapeTeamName } from './team-logo.js';
+import { getTeamShortName, escapeTeamName } from './team-logo.js';
 
 const tabPaths = {
     dashboard: '/statistiky',
@@ -194,7 +194,7 @@ export function setUserRole(role, teamId = null, { silent = false, skipTabSwitch
         state.activeTeamManagerTeamId = targetTeamId;
         state.currentUserRole = `Team_Manager_${targetTeamId}`;
         const team = teamsData.find(t => t.id === targetTeamId);
-        const teamName = team ? team.name : `Klub #${targetTeamId}`;
+        const teamName = getTeamShortName(team) || `Klub #${targetTeamId}`;
         cfg = {
             label: `Vedoucí: ${teamName}`,
             bg: 'bg-[#11806a]',

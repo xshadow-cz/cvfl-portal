@@ -7,7 +7,7 @@ import { openModal, closeSpecificModal, showToast, openConfirmModal } from './ui
 import { logDKAction } from './disciplinary.js';
 import { renderMatches } from './matches.js';
 import { renderDashboard } from './dashboard.js';
-import { escapeTeamName } from './team-logo.js';
+import { getTeamShortName, escapeTeamName } from './team-logo.js';
 
 function getRoundOptions(comp) {
     if (comp === 'MOL Cup') {
@@ -60,7 +60,7 @@ export function onForfeitRoundChange() {
         matchSelect.innerHTML = filtered.map(m => {
             const home = teamsData.find(t => t.id === m.homeTeamId);
             const away = teamsData.find(t => t.id === m.awayTeamId);
-            return `<option value="${m.id}">${escapeTeamName(home ? home.name : '')} vs ${escapeTeamName(away ? away.name : '')}</option>`;
+            return `<option value="${m.id}">${escapeTeamName(getTeamShortName(home))} vs ${escapeTeamName(getTeamShortName(away))}</option>`;
         }).join('');
     }
     updateForfeitTeamsOptions();
@@ -78,8 +78,8 @@ export function updateForfeitTeamsOptions() {
         const away = teamsData.find(t => t.id === match.awayTeamId);
 
         winnerSelect.innerHTML = `
-            <option value="home">${escapeTeamName(home ? home.name : 'Domácí')}</option>
-            <option value="away">${escapeTeamName(away ? away.name : 'Hosté')}</option>
+            <option value="home">${escapeTeamName(getTeamShortName(home) || 'Domácí')}</option>
+            <option value="away">${escapeTeamName(getTeamShortName(away) || 'Hosté')}</option>
         `;
     } else {
         winnerSelect.innerHTML = `<option value="">Vyberte zápas</option>`;
@@ -121,9 +121,9 @@ export function cancelForfeitWithConfirm(matchId) {
 
     const home = teamsData.find(t => t.id === match.homeTeamId);
     const away = teamsData.find(t => t.id === match.awayTeamId);
-    const matchName = `${home ? home.name : ''} vs ${away ? away.name : ''}`;
+    const matchName = `${getTeamShortName(home)} vs ${getTeamShortName(away)}`;
 
-    openConfirmModal("Zrušit Kontumaci Utkání?", `Opravdu chcete zrušit kontumaci utkání ${matchName} a vrátit jej do plánovaného stavu?`, (reason) => {
+    openConfirmModal("Zrušit Kontumaci Utkání?", `Opravdu chcete zrušit kontumaci utkání ${escapeTeamName(matchName)} a vrátit jej do plánovaného stavu?`, (reason) => {
         match.status = 'Scheduled';
         match.isForfeited = false;
         match.forfeitWinner = null;
@@ -167,7 +167,7 @@ export function onPostponeRoundChange() {
         matchSelect.innerHTML = filtered.map(m => {
             const home = teamsData.find(t => t.id === m.homeTeamId);
             const away = teamsData.find(t => t.id === m.awayTeamId);
-            return `<option value="${m.id}">${home ? home.name : ''} vs ${away ? away.name : ''}</option>`;
+            return `<option value="${m.id}">${escapeTeamName(getTeamShortName(home))} vs ${escapeTeamName(getTeamShortName(away))}</option>`;
         }).join('');
     }
 }
@@ -223,7 +223,7 @@ export function onRescheduleRoundChange() {
         matchSelect.innerHTML = filtered.map(m => {
             const home = teamsData.find(t => t.id === m.homeTeamId);
             const away = teamsData.find(t => t.id === m.awayTeamId);
-            return `<option value="${m.id}">${home ? home.name : ''} vs ${away ? away.name : ''}</option>`;
+            return `<option value="${m.id}">${escapeTeamName(getTeamShortName(home))} vs ${escapeTeamName(getTeamShortName(away))}</option>`;
         }).join('');
     }
 }

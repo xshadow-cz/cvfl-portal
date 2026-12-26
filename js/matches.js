@@ -11,7 +11,7 @@ import { renderRefereesTab } from './referees.js';
 import { apiSaveMatch } from './api.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getMatchRoundLabel, getRoundFilterOptions, matchesRoundFilter } from './match-rounds.js';
-import { getTeamNameMarkup, getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
+import { getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { isPromotionPlayoffSecondLeg, getPromotionPlayoffAggregate } from './playoff-utils.js';
 
 export function onCompetitionFilterChange() {
@@ -77,13 +77,13 @@ export function renderMatches() {
                     <span class="text-gray-400">${m.stadium ? `<i class="fa-solid fa-location-dot mr-1"></i>${escapeTeamName(m.stadium)} | ` : ''}${matchDateFormatted}</span>
                 </div>
                 <div class="flex justify-between items-center">
-                    <div class="w-5/12 min-w-0 overflow-hidden text-center font-bold text-sm text-white"><div class="inline-flex min-w-0 max-w-full justify-center">${home ? getTeamProfileLinkMarkup(home) : ''}</div></div>
+                    <div class="w-5/12 min-w-0 overflow-hidden text-center font-bold text-sm text-white"><div class="inline-flex min-w-0 max-w-full justify-center">${home ? getTeamProfileLinkMarkup(home, { useShortName: true }) : ''}</div></div>
                     <div class="shrink-0 whitespace-nowrap text-center font-black text-base sm:text-xl text-[#aefb12] px-2 sm:px-3 py-1 bg-[#13236b] border border-[#1e307d] rounded flex flex-col items-center">
                         <span class="whitespace-nowrap">${m.status === 'Completed' || m.status === 'In_Progress' ? `${m.homeScore}:${m.awayScore}` : (m.status === 'Postponed' ? 'Odloženo' : 'VS')}</span>
                         ${penaltyResult}
                         ${m.isForfeited ? '<span class="text-[9px] text-amber-400 uppercase font-black tracking-tight">Kontumováno</span>' : ''}
                     </div>
-                    <div class="w-5/12 min-w-0 overflow-hidden text-center font-bold text-sm text-white"><div class="inline-flex min-w-0 max-w-full justify-center">${away ? getTeamProfileLinkMarkup(away) : ''}</div></div>
+                    <div class="w-5/12 min-w-0 overflow-hidden text-center font-bold text-sm text-white"><div class="inline-flex min-w-0 max-w-full justify-center">${away ? getTeamProfileLinkMarkup(away, { useShortName: true }) : ''}</div></div>
                 </div>
                 <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 border-t border-[#1e307d] pt-3 text-xs">
                     <div class="flex items-center gap-2">
@@ -201,6 +201,8 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
 
     const home = teamsData.find(t => t.id === match.homeTeamId);
     const away = teamsData.find(t => t.id === match.awayTeamId);
+    const homeShortName = getTeamShortName(home) || 'Domácí';
+    const awayShortName = getTeamShortName(away) || 'Hosté';
 
     if (!match.checks) match.checks = {};
     match.checks = {
@@ -262,9 +264,9 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
     let teamMgrNotice = '';
     if (isTeamMgr) {
         if (myTeamId === match.homeTeamId) {
-            teamMgrNotice = `<div class="mt-2 p-2.5 bg-[#11806a]/20 border border-[#11806a]/50 text-[#05fda3] rounded-lg text-xs flex items-center gap-2"><i class="fa-solid fa-user-shield"></i> Přihlášen jako Vedoucí Mužstva: <strong>${home ? home.name : ''}</strong> (Upravovat můžete pouze domácí sestavu a realizační tým)</div>`;
+            teamMgrNotice = `<div class="mt-2 p-2.5 bg-[#11806a]/20 border border-[#11806a]/50 text-[#05fda3] rounded-lg text-xs flex items-center gap-2"><i class="fa-solid fa-user-shield"></i> Přihlášen jako Vedoucí Mužstva: <strong>${escapeTeamName(homeShortName)}</strong> (Upravovat můžete pouze domácí sestavu a realizační tým)</div>`;
         } else if (myTeamId === match.awayTeamId) {
-            teamMgrNotice = `<div class="mt-2 p-2.5 bg-[#11806a]/20 border border-[#11806a]/50 text-[#05fda3] rounded-lg text-xs flex items-center gap-2"><i class="fa-solid fa-user-shield"></i> Přihlášen jako Vedoucí Mužstva: <strong>${away ? away.name : ''}</strong> (Upravovat můžete pouze hostující sestavu a realizační tým)</div>`;
+            teamMgrNotice = `<div class="mt-2 p-2.5 bg-[#11806a]/20 border border-[#11806a]/50 text-[#05fda3] rounded-lg text-xs flex items-center gap-2"><i class="fa-solid fa-user-shield"></i> Přihlášen jako Vedoucí Mužstva: <strong>${escapeTeamName(awayShortName)}</strong> (Upravovat můžete pouze hostující sestavu a realizační tým)</div>`;
         } else {
             teamMgrNotice = `<div class="mt-2 p-2.5 bg-gray-700/40 border border-gray-600 text-gray-300 rounded-lg text-xs flex items-center gap-2"><i class="fa-solid fa-eye"></i> Režim prohlížení: Váš tým v tomto utkání nehraje. Zápis je pouze pro čtení.</div>`;
         }
@@ -279,13 +281,13 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                     <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-5">
                         <div class="min-w-0 overflow-x-auto font-black text-white">
                             <div class="inline-flex min-w-max justify-center">
-                                ${home ? getTeamNameMarkup(home) : '<span class="whitespace-nowrap">Domácí</span>'}
+                                ${home ? getTeamNameMarkup(home, { useShortName: true }) : '<span class="whitespace-nowrap">Domácí</span>'}
                             </div>
                         </div>
                         <strong id="zou-scoreboard" class="shrink-0 whitespace-nowrap rounded-xl border border-[#1e307d] bg-[#13236b] px-2 py-2 text-center font-mono text-lg font-black text-[#aefb12] sm:px-4 sm:text-2xl">${match.homeScore}:${match.awayScore}</strong>
                         <div class="min-w-0 overflow-x-auto text-right font-black text-white">
                             <div class="inline-flex min-w-max justify-center">
-                                ${away ? getTeamNameMarkup(away) : '<span class="whitespace-nowrap">Hosté</span>'}
+                                ${away ? getTeamNameMarkup(away, { useShortName: true }) : '<span class="whitespace-nowrap">Hosté</span>'}
                             </div>
                         </div>
                     </div>
@@ -346,7 +348,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                 <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] space-y-3">
                     <div class="flex justify-between items-center border-b border-[#1e307d] pb-2">
                         <div>
-                            <h3 class="max-w-full overflow-hidden font-bold text-[#aefb12] text-sm">${home ? getTeamNameMarkup(home) : ''} (${match.homeRoster.length}/10)</h3>
+                            <h3 class="max-w-full overflow-hidden font-bold text-[#aefb12] text-sm">${home ? getTeamNameMarkup(home, { useShortName: true }) : ''} (${match.homeRoster.length}/10)</h3>
                             <span class="text-[10px] text-gray-400">3–5 v základu, max. 10 na soupisce, 1 brankář</span>
                         </div>
                         ${canEditHome && !match.isLocked ? `
@@ -362,7 +364,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                 <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] space-y-3">
                     <div class="flex justify-between items-center border-b border-[#1e307d] pb-2">
                         <div>
-                            <h3 class="max-w-full overflow-hidden font-bold text-[#05fda3] text-sm">${away ? getTeamNameMarkup(away) : ''} (${match.awayRoster.length}/10)</h3>
+                            <h3 class="max-w-full overflow-hidden font-bold text-[#05fda3] text-sm">${away ? getTeamNameMarkup(away, { useShortName: true }) : ''} (${match.awayRoster.length}/10)</h3>
                             <span class="text-[10px] text-gray-400">3–5 v základu, max. 10 na soupisce, 1 brankář</span>
                         </div>
                         ${canEditAway && !match.isLocked ? `
@@ -382,7 +384,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] space-y-3">
                     <div class="flex justify-between items-center border-b border-[#1e307d] pb-2">
-                        <h4 class="flex min-w-0 items-center gap-2 font-bold text-[#aefb12]"><span class="shrink-0">Realizační Tým —</span><span class="block min-w-0 max-w-full overflow-hidden">${home ? getTeamNameMarkup(home) : ''}</span><span class="shrink-0">(${match.homeStaff.length}/5)</span></h4>
+                        <h4 class="flex min-w-0 items-center gap-2 font-bold text-[#aefb12]"><span class="shrink-0">Realizační Tým —</span><span class="block min-w-0 max-w-full overflow-hidden">${home ? getTeamNameMarkup(home, { useShortName: true }) : ''}</span><span class="shrink-0">(${match.homeStaff.length}/5)</span></h4>
                         ${canEditHome && !match.isLocked ? `<button onclick="openAddStaffModal(${match.id}, 'home')" class="px-2 py-1 bg-[#aefb12] text-[#13236b] font-bold text-[10px] rounded">+ Přidat Člena</button>` : ''}
                     </div>
                     <div class="space-y-2">
@@ -392,7 +394,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
 
                 <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] space-y-3">
                     <div class="flex justify-between items-center border-b border-[#1e307d] pb-2">
-                        <h4 class="flex min-w-0 items-center gap-2 font-bold text-[#05fda3]"><span class="shrink-0">Realizační Tým —</span><span class="block min-w-0 max-w-full overflow-hidden">${away ? getTeamNameMarkup(away) : ''}</span><span class="shrink-0">(${match.awayStaff.length}/5)</span></h4>
+                        <h4 class="flex min-w-0 items-center gap-2 font-bold text-[#05fda3]"><span class="shrink-0">Realizační Tým —</span><span class="block min-w-0 max-w-full overflow-hidden">${away ? getTeamNameMarkup(away, { useShortName: true }) : ''}</span><span class="shrink-0">(${match.awayStaff.length}/5)</span></h4>
                         ${canEditAway && !match.isLocked ? `<button onclick="openAddStaffModal(${match.id}, 'away')" class="px-2 py-1 bg-[#05fda3] text-[#13236b] font-bold text-[10px] rounded">+ Přidat Člena</button>` : ''}
                     </div>
                     <div class="space-y-2">
@@ -481,10 +483,10 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                 </div>
                 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label class="block text-[#aefb12] font-bold">${home ? escapeTeamName(home.name) : 'Domácí'}
+                    <label class="block text-[#aefb12] font-bold">${escapeTeamName(homeShortName)}
                         <input type="number" min="0" max="99" value="${match.homePenaltyScore}" ${!canEditEverything || match.isLocked || !penaltiesCanBeRecorded || !match.periodChecks.penaltiesStarted ? 'disabled' : ''} onchange="updatePenaltyScores(${match.id})" id="home-penalty-score" class="mt-1 w-full bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white disabled:opacity-50">
                     </label>
-                    <label class="block text-[#05fda3] font-bold">${away ? escapeTeamName(away.name) : 'Hosté'}
+                    <label class="block text-[#05fda3] font-bold">${escapeTeamName(awayShortName)}
                         <input type="number" min="0" max="99" value="${match.awayPenaltyScore}" ${!canEditEverything || match.isLocked || !penaltiesCanBeRecorded || !match.periodChecks.penaltiesStarted ? 'disabled' : ''} onchange="updatePenaltyScores(${match.id})" id="away-penalty-score" class="mt-1 w-full bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white disabled:opacity-50">
                     </label>
                 </div>
@@ -494,8 +496,8 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                             <label class="text-gray-300">Kopající tým
                                 <select id="penalty-kick-team-${match.id}" onchange="renderPenaltyKickOptions(${match.id})" class="mt-1 w-full rounded border border-[#1e307d] bg-[#0e1a4f] p-2 text-white">
-                                    <option value="home">${home ? escapeTeamName(home.name) : 'Domácí'}</option>
-                                    <option value="away">${away ? escapeTeamName(away.name) : 'Hosté'}</option>
+                                    <option value="home">${escapeTeamName(homeShortName)}</option>
+                                    <option value="away">${escapeTeamName(awayShortName)}</option>
                                 </select>
                             </label>
                             <label class="text-gray-300">Kopající hráč
@@ -523,9 +525,9 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                                     const goalkeeper = playersData.find(player => Number(player.id) === Number(event.opposingGoalkeeperId));
                                     const kickingTeam = event.teamSide === 'home' ? home : away;
                                     return `<tr>
-                                        <td class="p-2 font-bold ${event.teamSide === 'home' ? 'text-[#aefb12]' : 'text-[#05fda3]'}">${escapeTeamName(kickingTeam?.name || 'Tým')}</td>
+                                        <td class="p-2 font-bold ${event.teamSide === 'home' ? 'text-[#aefb12]' : 'text-[#05fda3]'}">${escapeTeamName(getTeamShortName(kickingTeam) || 'Tým')}</td>
                                         <td class="p-2 font-bold text-white">${escapeTeamName(kicker?.robloxNick || 'Hráč')}</td>
-                                        <td class="p-2 text-gray-300">${escapeTeamName(opponent?.name || 'Soupeř')}</td>
+                                        <td class="p-2 text-gray-300">${escapeTeamName(getTeamShortName(opponent) || 'Soupeř')}</td>
                                         <td class="p-2 text-gray-300">${escapeTeamName(goalkeeper?.robloxNick || 'Neuveden')}</td>
                                         <td class="p-2 font-bold ${event.scored ? 'text-[#aefb12]' : 'text-red-300'}">${event.scored ? 'Proměněna' : 'Neúspěšná'}</td>
                                         <td class="p-2 text-right">${canEditEverything && !match.isLocked ? `<button type="button" onclick="deleteMatchEvent(${match.id}, ${event.id})" class="rounded bg-[#f33332]/20 px-2 py-1 font-bold text-[#f33332]">Smazat</button>` : ''}</td>
@@ -537,7 +539,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                     </div>
                 </div>
                 ${!penaltiesCanBeRecorded ? '<p class="text-gray-400">Penaltový rozstřel zatím nelze zaznamenat.</p>' : ''}
-                ${match.periodChecks.penaltiesEnded && match.homePenaltyScore !== match.awayPenaltyScore ? '<p class="font-black text-[#aefb12]">Vítěz penaltového rozstřelu: ' + escapeTeamName(match.homePenaltyScore > match.awayPenaltyScore ? home?.name || 'Domácí tým' : away?.name || 'Hostující tým') + '</p>' : ''}
+                ${match.periodChecks.penaltiesEnded && match.homePenaltyScore !== match.awayPenaltyScore ? '<p class="font-black text-[#aefb12]">Vítěz penaltového rozstřelu: ' + escapeTeamName(match.homePenaltyScore > match.awayPenaltyScore ? homeShortName : awayShortName) + '</p>' : ''}
             </div>
         </div>
 
@@ -549,8 +551,8 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <label class="text-gray-300">Tým
                         <select id="sub-team-select" onchange="renderSubstitutionPlayerOptions(${match.id})" class="mt-1 w-full rounded border border-[#1e307d] bg-[#0e1a4f] p-2 text-white">
-                            <option value="home">Domácí (${home ? escapeTeamName(home.name) : 'Domácí'})</option>
-                            <option value="away">Hosté (${away ? escapeTeamName(away.name) : 'Hosté'})</option>
+                            <option value="home">Domácí (${escapeTeamName(homeShortName)})</option>
+                            <option value="away">Hosté (${escapeTeamName(awayShortName)})</option>
                         </select>
                     </label>
                     <label class="text-gray-300">Hráč odchází ze hřiště (volitelné)
@@ -574,7 +576,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                             const team = e.teamSide === 'home' ? home : away;
                             const outgoing = playersData.find(player => player.id === e.playerOutId);
                             const incoming = playersData.find(player => player.id === e.playerInId);
-                            return `<tr><td class="p-2 font-bold ${e.teamSide === 'home' ? 'text-[#aefb12]' : 'text-[#05fda3]'}">${team ? escapeTeamName(team.name) : 'Tým'}</td><td class="p-2 font-mono text-gray-300">${escapeTeamName(e.timeStr || '')}</td><td class="p-2 text-white">${escapeTeamName(outgoing?.robloxNick || 'Bez odchozího hráče')}</td><td class="p-2 text-white">${escapeTeamName(incoming?.robloxNick || 'Hráč')}</td><td class="p-2 text-right">${canEditEverything && !match.isLocked ? `<button onclick="deleteMatchEvent(${match.id}, ${e.id})" class="rounded bg-[#f33332]/20 px-2 py-1 font-bold text-[#f33332]">Smazat</button>` : ''}</td></tr>`;
+                            return `<tr><td class="p-2 font-bold ${e.teamSide === 'home' ? 'text-[#aefb12]' : 'text-[#05fda3]'}">${escapeTeamName(getTeamShortName(team) || 'Tým')}</td><td class="p-2 font-mono text-gray-300">${escapeTeamName(e.timeStr || '')}</td><td class="p-2 text-white">${escapeTeamName(outgoing?.robloxNick || 'Bez odchozího hráče')}</td><td class="p-2 text-white">${escapeTeamName(incoming?.robloxNick || 'Hráč')}</td><td class="p-2 text-right">${canEditEverything && !match.isLocked ? `<button onclick="deleteMatchEvent(${match.id}, ${e.id})" class="rounded bg-[#f33332]/20 px-2 py-1 font-bold text-[#f33332]">Smazat</button>` : ''}</td></tr>`;
                         }).join('')}
                     </tbody>
                 </table>
@@ -590,10 +592,10 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                 ${canEditEverything && !match.isLocked ? `
                 <div class="flex flex-wrap gap-2">
                     <button onclick="openGoalForm(${match.id}, 'home')" class="px-3.5 py-1.5 bg-[#aefb12] hover:bg-opacity-90 text-[#13236b] font-black rounded-lg shadow flex items-center gap-1.5 transition">
-                        <i class="fa-solid fa-futbol"></i> Gól Domácí (${home ? home.name : 'Domácí'})
+                        <i class="fa-solid fa-futbol"></i> Gól Domácí (${escapeTeamName(homeShortName)})
                     </button>
                     <button onclick="openGoalForm(${match.id}, 'away')" class="px-3.5 py-1.5 bg-[#05fda3] hover:bg-opacity-90 text-[#13236b] font-black rounded-lg shadow flex items-center gap-1.5 transition">
-                        <i class="fa-solid fa-futbol"></i> Gól Hosté (${away ? away.name : 'Hosté'})
+                        <i class="fa-solid fa-futbol"></i> Gól Hosté (${escapeTeamName(awayShortName)})
                     </button>
                 </div>` : ''}
             </div>
@@ -618,7 +620,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                             const scorer = playersData.find(p => p.id === e.playerId);
                             const assist = playersData.find(p => p.id === e.secondaryPlayerId);
                             const isHome = e.teamSide === 'home' || (!e.teamSide && e.playerId && match.homeRoster.some(r => r.playerId === e.playerId));
-                            const goalTeamName = isHome ? (home ? home.name : 'Domácí') : (away ? away.name : 'Hosté');
+                            const goalTeamName = escapeTeamName(isHome ? homeShortName : awayShortName);
                             const timeDisplay = e.timeStr || (e.minute !== undefined ? (String(e.minute).padStart(2, '0') + ':00') : '00:00');
                             const typeLabel = e.goalType === 'Penalty' ? 'Penalta' : (e.goalType === 'Own' ? 'Vlastní' : 'Běžný');
                             const typeBadge = e.goalType === 'Penalty' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : (e.goalType === 'Own' ? 'bg-purple-500/20 text-purple-400 border border-purple-500/30' : 'bg-[#aefb12]/20 text-[#aefb12] border border-[#aefb12]/30');
@@ -671,7 +673,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                     <tbody id="cardsTableBody" class="divide-y divide-[#1e307d]">
                         ${match.events.filter(e => e.type.includes('Card') || e.type === 'Yellow' || e.type === 'Red' || e.type === 'Second_Yellow').map(e => {
                             const isHome = e.teamSide === 'home' || (!e.teamSide && e.playerId && match.homeRoster.some(r => r.playerId === e.playerId));
-                            const cardTeamName = isHome ? (home ? home.name : 'Domácí') : (away ? away.name : 'Hosté');
+                            const cardTeamName = escapeTeamName(isHome ? homeShortName : awayShortName);
                             const timeDisplay = e.timeStr || (e.minute !== undefined ? (String(e.minute).padStart(2, '0') + ':00') : '00:00');
 
                             let personHtml = 'Hráč';
@@ -774,7 +776,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                             const canReview = isTeamMgr && myTeamId === teamId;
                             return `<label class="flex items-center gap-2 rounded-lg border border-[#1e307d] bg-[#0e1a4f] p-3 font-bold ${canReview ? 'text-white' : 'text-gray-500'}">
                                 <input type="checkbox" id="check-${side}-staff-review" ${checked ? 'checked' : ''} ${!canReview || !match.isReady || match.isLocked ? 'disabled' : ''} onchange="updateMatchChecks(${match.id})" class="accent-[#05fda3]">
-                                <span>Zkontroloval zápis: ${escapeTeamName(team?.name || (side === 'home' ? 'Domácí' : 'Hosté'))}</span>
+                                <span>Zkontroloval zápis: ${escapeTeamName(getTeamShortName(team) || (side === 'home' ? 'Domácí' : 'Hosté'))}</span>
                             </label>`;
                         }).join('')}
                     </div>
@@ -1417,7 +1419,7 @@ export function openAddPlayerToRosterModal(matchId, side) {
 
     modal.innerHTML = `
         <div class="flex justify-between items-center border-b border-[#1e307d] pb-3">
-            <h3 class="font-bold text-lg text-[#aefb12]" id="roster-picker-title">Přidat Hráče — ${escapeTeamName(team?.name || '')}</h3>
+            <h3 class="font-bold text-lg text-[#aefb12]" id="roster-picker-title">Přidat Hráče — ${escapeTeamName(getTeamShortName(team))}</h3>
             <button type="button" onclick="closeSpecificModal('modal-add-roster-player')" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div id="roster-picker-list" class="mt-4 space-y-2 max-h-[70vh] overflow-y-auto text-xs">${listHtml}</div>
@@ -1761,9 +1763,9 @@ export function renderGoalForm(matchId, side, goalType = 'Regular') {
 
     const home = teamsData.find(t => t.id === match.homeTeamId);
     const away = teamsData.find(t => t.id === match.awayTeamId);
-    const scoringTeamName = side === 'home' ? (home ? home.name : 'Domácí') : (away ? away.name : 'Hosté');
+    const scoringTeamName = getTeamShortName(side === 'home' ? home : away) || (side === 'home' ? 'Domácí' : 'Hosté');
     const opposingSide = side === 'home' ? 'away' : 'home';
-    const opposingTeamName = opposingSide === 'home' ? (home ? home.name : 'Domácí') : (away ? away.name : 'Hosté');
+    const opposingTeamName = getTeamShortName(opposingSide === 'home' ? home : away) || (opposingSide === 'home' ? 'Domácí' : 'Hosté');
 
     const scorerTeamSide = goalType === 'Own' ? opposingSide : side;
     const scorerRoster = scorerTeamSide === 'home' ? match.homeRoster : match.awayRoster;
@@ -1976,8 +1978,8 @@ export function renderCardForm(matchId, side = 'home', timeStr = '00:00') {
                 <div>
                     <label class="block text-gray-400 mb-1">1. Tým:</label>
                     <select id="card-team-select" onchange="onCardTeamChange(${matchId}, this.value)" class="w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-bold">
-                        <option value="home" ${side === 'home' ? 'selected' : ''}>Domácí (${home ? home.name : ''})</option>
-                        <option value="away" ${side === 'away' ? 'selected' : ''}>Hosté (${away ? away.name : ''})</option>
+                        <option value="home" ${side === 'home' ? 'selected' : ''}>Domácí (${escapeTeamName(getTeamShortName(home))})</option>
+                        <option value="away" ${side === 'away' ? 'selected' : ''}>Hosté (${escapeTeamName(getTeamShortName(away))})</option>
                     </select>
                 </div>
 
@@ -2241,7 +2243,7 @@ export async function saveMatchProtocol(matchId, { keepOpen = false } = {}) {
 
     // Kontrola domácích
     if (!isTeamMgr || myTeamId === match.homeTeamId) {
-        const homeName = teamsData.find(t => t.id === match.homeTeamId)?.name || 'Domácí';
+        const homeName = getTeamShortName(teamsData.find(t => t.id === match.homeTeamId)) || 'Domácí';
         if (homeGKs !== 1) rosterWarnings.push(`${homeName}: má ${homeGKs} brankářů (požadován 1)`);
         if (homeStarters < 3 || homeStarters > 5) rosterWarnings.push(`${homeName}: má ${homeStarters} hráčů v základu (požadováno 3–5)`);
         if (match.homeRoster.length > 10) rosterWarnings.push(`${homeName}: má ${match.homeRoster.length} hráčů na soupisce (max 10)`);
@@ -2249,7 +2251,7 @@ export async function saveMatchProtocol(matchId, { keepOpen = false } = {}) {
 
     // Kontrola hostů
     if (!isTeamMgr || myTeamId === match.awayTeamId) {
-        const awayName = teamsData.find(t => t.id === match.awayTeamId)?.name || 'Hosté';
+        const awayName = getTeamShortName(teamsData.find(t => t.id === match.awayTeamId)) || 'Hosté';
         if (awayGKs !== 1) rosterWarnings.push(`${awayName}: má ${awayGKs} brankářů (požadován 1)`);
         if (awayStarters < 3 || awayStarters > 5) rosterWarnings.push(`${awayName}: má ${awayStarters} hráčů v základu (požadováno 3–5)`);
         if (match.awayRoster.length > 10) rosterWarnings.push(`${awayName}: má ${match.awayRoster.length} hráčů na soupisce (max 10)`);

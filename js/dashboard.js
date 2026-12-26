@@ -4,7 +4,7 @@
 
 import { state, playersData, refereesData, teamsData, matchesData } from './state.js';
 import { getMatchStatusLabel } from './match-status.js';
-import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
+import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { getBaseLeagueTable } from './competitions.js';
 
 const STAT_CATEGORIES = [
@@ -213,7 +213,7 @@ function renderDashboardLeaderboards() {
                                         return `<li class="flex items-center justify-between gap-3 text-xs">
                                             <span class="min-w-0 truncate text-gray-200">
                                                 <span class="mr-1 font-mono text-gray-500">${index + 1}.</span>
-                                                ${escapeTeamName(item.player.robloxNick)}${team ? `<span class="text-gray-500">· ${escapeTeamName(team.name)}</span>` : ''}
+                                                ${escapeTeamName(item.player.robloxNick)}${team ? `<span class="text-gray-500">· ${escapeTeamName(getTeamShortName(team))}</span>` : ''}
                                             </span>
                                             <strong class="shrink-0 ${category.color}">${item[category.key]}</strong>
                                         </li>`;
@@ -560,12 +560,12 @@ function renderDashboardMatchCards(matchList) {
         return `
             <div class="bg-[#0e1a4f] p-4 rounded-xl border border-[#1e307d] flex flex-col sm:flex-row justify-between items-center gap-4 shadow-md hover:border-[#aefb12]/50 transition">
                 <div class="flex items-center space-x-4 w-full sm:w-auto justify-between sm:justify-start">
-                    <div class="w-5/12 min-w-0 overflow-hidden text-right font-bold text-sm text-white sm:w-32"><span class="inline-flex min-w-0 max-w-full items-center justify-end gap-2 whitespace-nowrap">${home ? getTeamProfileLinkMarkup(home) : ''}</span></div>
+                    <div class="w-5/12 min-w-0 overflow-hidden text-right font-bold text-sm text-white sm:w-32"><span class="inline-flex min-w-0 max-w-full items-center justify-end gap-2 whitespace-nowrap">${home ? getTeamProfileLinkMarkup(home, { useShortName: true }) : ''}</span></div>
                     <div class="shrink-0 whitespace-nowrap px-2 py-1 bg-[#13236b] rounded-lg text-[#aefb12] font-mono font-black text-xs sm:px-3 sm:text-sm border border-[#1e307d]">
                         <span class="whitespace-nowrap">${m.status === 'Completed' || m.status === 'In_Progress' ? `${m.homeScore}:${m.awayScore}` : (m.status === 'Postponed' ? 'Odloženo' : 'VS')}</span>
                         ${penaltyResult}
                     </div>
-                    <div class="w-5/12 min-w-0 overflow-hidden font-bold text-sm text-white sm:w-32">${away ? getTeamProfileLinkMarkup(away) : ''}</div>
+                    <div class="w-5/12 min-w-0 overflow-hidden font-bold text-sm text-white sm:w-32">${away ? getTeamProfileLinkMarkup(away, { useShortName: true }) : ''}</div>
                 </div>
                 <div class="flex flex-col sm:flex-row items-end sm:items-center space-y-1 sm:space-y-0 sm:space-x-3 text-xs text-right sm:text-left">
                     <div class="text-gray-300 font-medium">

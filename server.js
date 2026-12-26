@@ -247,6 +247,7 @@ async function initPostgresDatabase() {
             CREATE TABLE IF NOT EXISTS teams (
                 id SERIAL PRIMARY KEY,
                 name TEXT UNIQUE NOT NULL,
+                short_name TEXT NOT NULL DEFAULT '',
                 league TEXT NOT NULL,
                 logo TEXT,
                 base_points INT DEFAULT 0,
@@ -411,6 +412,8 @@ async function initPostgresDatabase() {
                 expires_at TIMESTAMP NOT NULL
             );
         `);
+        await dbClient.query("ALTER TABLE teams ADD COLUMN IF NOT EXISTS short_name TEXT NOT NULL DEFAULT ''");
+        await dbClient.query("UPDATE teams SET short_name = name WHERE trim(short_name) = ''");
         await dbClient.query('ALTER TABLE discord_invites ADD COLUMN IF NOT EXISTS token_encrypted TEXT');
         
         await dbClient.query("INSERT INTO site_settings (key, value) VALUES ('system_announcement', 'Vítejte v oficiálním CVFL Portálu!') ON CONFLICT DO NOTHING");
@@ -440,6 +443,8 @@ function initSqliteDatabase() {
         const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
         dbClient.exec(schemaSql);
 
+        ensureDatabaseColumn('teams', 'short_name', "TEXT NOT NULL DEFAULT ''");
+        dbClient.prepare("UPDATE teams SET short_name = name WHERE trim(short_name) = ''").run();
         ensureDatabaseColumn('teams', 'logo', 'TEXT');
         ensureDatabaseColumn('players', 'is_transfer_banned', 'BOOLEAN DEFAULT 0');
         ensureDatabaseColumn('players', 'discord_id', 'TEXT');
@@ -2220,6 +2225,7 @@ app.get('/api/state', async (req, res) => {
         const teams = teamsRaw.map(t => ({
             id: t.id,
             name: t.name,
+            shortName: t.short_name || t.name,
             league: t.league,
             logo: t.logo || null,
             basePoints: t.base_points,
@@ -2482,15 +2488,20 @@ app.post('/api/trainers', requireRoles('Admin'), async (req, res) => {
 app.post('/api/teams', requireRoles('Admin'), async (req, res) => {
     try {
         const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+        if (req.body.shortName !== undefined && typeof req.body.shortName !== 'string') {
+            return res.status(400).json({ success: false, error: 'Krátký název týmu musí být text.' });
+        }
+        const shortName = typeof req.body.shortName === 'string' ? req.body.shortName.trim() : '';
+        const finalShortName = shortName || name;
         const league = req.body.league;
         const logo = validateTeamLogo(req.body.logo);
-        if (!name || !['1_Liga', '2_Liga'].includes(league)) {
-            return res.status(400).json({ success: false, error: 'Název týmu a platná liga jsou povinné.' });
+        if (!name || name.length > 100 || !finalShortName || finalShortName.length > 40 || !['1_Liga', '2_Liga'].includes(league)) {
+            return res.status(400).json({ success: false, error: 'Zadejte celý název, krátký název do 40 znaků a platnou ligu.' });
         }
         if (!logo.valid) return res.status(400).json({ success: false, error: 'Logo musí být čtvercový PNG do 1 MB.' });
         const result = await dbRun(
-            'INSERT INTO teams (name, league, logo) VALUES (?, ?, ?)',
-            [name, league, logo.value]
+            'INSERT INTO teams (name, short_name, league, logo) VALUES (?, ?, ?, ?)',
+            [name, finalShortName, league, logo.value]
         );
         res.status(201).json({ success: true, id: result.lastID });
     } catch (err) {
@@ -2501,22 +2512,28 @@ app.post('/api/teams', requireRoles('Admin'), async (req, res) => {
 app.put('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
     try {
         const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+        const existingTeam = req.body.shortName === undefined
+            ? await dbGet('SELECT short_name FROM teams WHERE id = ?', [req.params.id])
+            : null;
+        const shortName = req.body.shortName === undefined
+            ? (existingTeam?.short_name || name)
+            : (typeof req.body.shortName === 'string' ? req.body.shortName.trim() : '');
         const league = req.body.league;
-        if (!name || !['1_Liga', '2_Liga'].includes(league)) {
-            return res.status(400).json({ success: false, error: 'Název týmu a platná liga jsou povinné.' });
+        if (!name || name.length > 100 || !shortName || shortName.length > 40 || !['1_Liga', '2_Liga'].includes(league)) {
+            return res.status(400).json({ success: false, error: 'Zadejte celý název, krátký název do 40 znaků a platnou ligu.' });
         }
         let result;
         if (req.body.logo !== undefined) {
             const logo = validateTeamLogo(req.body.logo);
             if (!logo.valid) return res.status(400).json({ success: false, error: 'Logo musí být čtvercový PNG do 1 MB.' });
             result = await dbRun(
-                'UPDATE teams SET name = ?, league = ?, logo = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                [name, league, logo.value, req.params.id]
+                'UPDATE teams SET name = ?, short_name = ?, league = ?, logo = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                [name, shortName, league, logo.value, req.params.id]
             );
         } else {
             result = await dbRun(
-                'UPDATE teams SET name = ?, league = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                [name, league, req.params.id]
+                'UPDATE teams SET name = ?, short_name = ?, league = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                [name, shortName, league, req.params.id]
             );
         }
         if (!result.changes) return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });

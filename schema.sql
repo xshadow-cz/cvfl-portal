@@ -7,6 +7,7 @@
 CREATE TABLE IF NOT EXISTS teams (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
+    short_name TEXT NOT NULL DEFAULT '',
     league TEXT NOT NULL CHECK(league IN ('1_Liga', '2_Liga')),
     base_points INTEGER DEFAULT 0,
     deducted_points INTEGER DEFAULT 0,

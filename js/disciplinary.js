@@ -9,7 +9,7 @@ import {
     apiCreateSuspension, apiDeleteSuspension, apiSaveMatch, apiLogDKAction,
     apiCreatePointsDeduction, apiDeletePointsDeductionsForTeam
 } from './api.js';
-import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
+import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 
 export function logDKAction(type, target, details) {
     const now = new Date();
@@ -133,7 +133,7 @@ export function renderFanIssueReports() {
     container.innerHTML = reports.map(match => {
         const home = teamsData.find(team => team.id === match.homeTeamId);
         const away = teamsData.find(team => team.id === match.awayTeamId);
-        const title = `${home?.name || 'Domácí'} – ${away?.name || 'Hosté'}`;
+        const title = `${getTeamShortName(home) || 'Domácí'} – ${getTeamShortName(away) || 'Hosté'}`;
         return `<article class="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
             <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
                 <div>
@@ -166,7 +166,7 @@ export async function resolveFanIssueReport(matchId) {
     try {
         const action = 'VYŘEŠEN PROBLÉM S FANOUŠKY';
         const target = `Zápas #${match.id}`;
-        const details = `${teamsData.find(team => team.id === match.homeTeamId)?.name || 'Domácí'} – ${teamsData.find(team => team.id === match.awayTeamId)?.name || 'Hosté'}. Vyjádření rozhodčího: ${match.punishmentStatement || 'neuvedeno'}`;
+        const details = `${getTeamShortName(teamsData.find(team => team.id === match.homeTeamId)) || 'Domácí'} – ${getTeamShortName(teamsData.find(team => team.id === match.awayTeamId)) || 'Hosté'}. Vyjádření rozhodčího: ${match.punishmentStatement || 'neuvedeno'}`;
         const auditEntry = await apiLogDKAction(action, target, details);
         const now = new Date();
         dkAuditLogs.unshift({

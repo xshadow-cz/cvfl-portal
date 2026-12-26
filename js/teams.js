@@ -4,7 +4,7 @@
 
 import { state, teamsData, playersData, trainersData, matchesData, suspensionsData } from './state.js';
 import { openModal, closeSpecificModal } from './ui.js';
-import { getTeamNameMarkup, getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
+import { getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { apiGetRobloxPlayerAvatar } from './api.js';
 
 /**
@@ -151,7 +151,7 @@ export function renderTeams() {
 
     selector.innerHTML = teamsData.map(t => `
         <button onclick="selectTeam(${t.id})" class="inline-flex max-w-[16rem] shrink-0 items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${t.id === state.activeTeamId ? 'bg-[#aefb12] text-[#13236b] font-black shadow' : 'bg-[#13236b] text-gray-300 hover:bg-[#1e307d]'}">
-            ${getTeamNameMarkup(t, { className: 'gap-2' })}
+            ${getTeamNameMarkup(t, { className: 'gap-2', useShortName: true })}
         </button>
     `).join('');
 
@@ -439,8 +439,8 @@ export function openPlayerCard(playerId) {
                                     </div>
                                     <div class="mt-2 flex items-center justify-between gap-3">
                                         <div class="min-w-0">
-                                            <div class="max-w-full overflow-hidden font-bold text-white">${ownTeam ? getTeamNameMarkup(ownTeam, { logoClassName: 'h-5 w-5', className: 'gap-1.5' }) : escapeTeamName('Tým')}</div>
-                                            <div class="mt-1 truncate text-[10px] text-gray-400">vs ${escapeTeamName(opponent?.name || 'Soupeř')}</div>
+                                            <div class="max-w-full overflow-hidden font-bold text-white">${ownTeam ? getTeamNameMarkup(ownTeam, { logoClassName: 'h-5 w-5', className: 'gap-1.5', useShortName: true }) : escapeTeamName('Tým')}</div>
+                                            <div class="mt-1 truncate text-[10px] text-gray-400">vs ${escapeTeamName(getTeamShortName(opponent) || 'Soupeř')}</div>
                                         </div>
                                         <strong class="flex shrink-0 flex-col items-center rounded-lg border border-[#1e307d] bg-[#0e1a4f] px-2 py-1.5 font-mono text-base text-[#aefb12] sm:px-3 sm:text-lg">
                                             <span class="whitespace-nowrap">${score}</span>

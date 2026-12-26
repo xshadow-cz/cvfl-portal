@@ -13,7 +13,7 @@ import { renderRefereeAssignments } from './referees.js';
 import { renderTeams } from './teams.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getMatchRoundLabel, getRoundFilterOptions, matchesRoundFilter } from './match-rounds.js';
-import { getTeamLogoMarkup, getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
+import { getTeamLogoMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import {
     apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTrainer, apiCreateTeam,
     apiUpdateTeam, apiDeleteTeam, apiGetDiscordUsers, apiSetDiscordUserRoles,
@@ -279,7 +279,7 @@ export async function renderDiscordRoleManagement() {
         ['DK', 'Disciplinární Komise'],
         ['Delegate', 'Delegát Utkání'],
         ['Referee', 'Rozhodčí'],
-        ...teamsData.map(team => [`Team_Manager_${team.id}`, `Vedoucí Mužstva — ${escapeTeamName(team.name)}`])
+        ...teamsData.map(team => [`Team_Manager_${team.id}`, `Vedoucí Mužstva — ${escapeTeamName(getTeamShortName(team))}`])
     ];
     const renderOptions = (field) => roles
         .filter(([role]) => field !== 'invite' || !['Delegate', 'Referee'].includes(role))
@@ -684,12 +684,13 @@ export function renderAdminTeamsList() {
     }
 
     list.innerHTML = teamsData.map(team => `
-        <div class="admin-data-row grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_1fr_12rem_1fr_auto_auto] gap-2 items-center">
+        <div class="admin-data-row grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_minmax(12rem,1.3fr)_minmax(10rem,1fr)_12rem_minmax(10rem,1fr)_auto_auto] gap-2 items-center">
             ${getTeamLogoMarkup(team, 'h-9 w-9')}
             <div class="min-w-0 space-y-1">
                 <div class="max-w-full overflow-hidden text-xs">${getTeamProfileLinkMarkup(team, { logoClassName: 'h-4 w-4' })}</div>
-                <input id="admin-team-name-${team.id}" value="${escapeHtml(team.name)}" maxlength="100" aria-label="Název týmu" class="w-full min-w-0 bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white">
+                <input id="admin-team-name-${team.id}" value="${escapeHtml(team.name)}" maxlength="100" aria-label="Celý oficiální název týmu" placeholder="Celý název" class="w-full min-w-0 bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white">
             </div>
+            <input id="admin-team-short-name-${team.id}" value="${escapeHtml(getTeamShortName(team))}" maxlength="40" aria-label="Krátký název týmu" placeholder="Krátký název" class="w-full min-w-0 bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white">
             <select id="admin-team-league-${team.id}" aria-label="Liga týmu" class="bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white">
                 <option value="1_Liga" ${team.league === '1_Liga' ? 'selected' : ''}>CVFL 1. Liga</option>
                 <option value="2_Liga" ${team.league === '2_Liga' ? 'selected' : ''}>CVFL 2. Liga</option>
@@ -713,8 +714,10 @@ function refreshTeamDataViews() {
 export async function submitAdminAddTeam(event) {
     event.preventDefault();
     const nameInput = document.getElementById('admin-add-team-name');
+    const shortNameInput = document.getElementById('admin-add-team-short-name');
     const league = document.getElementById('admin-add-team-league').value;
     const name = nameInput.value.trim();
+    const shortName = shortNameInput.value.trim() || name;
     if (!name) {
         showToast('Zadejte název týmu.', true);
         return;
@@ -722,9 +725,10 @@ export async function submitAdminAddTeam(event) {
 
     try {
         const logo = await readSquareTeamLogo(document.getElementById('admin-add-team-logo'));
-        const id = await apiCreateTeam({ name, league, logo });
-        teamsData.push({ id, name, league, logo: logo || null, basePoints: 0, deducted: 0, deductionReason: '', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 });
+        const id = await apiCreateTeam({ name, shortName, league, logo });
+        teamsData.push({ id, name, shortName, league, logo: logo || null, basePoints: 0, deducted: 0, deductionReason: '', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 });
         nameInput.value = '';
+        shortNameInput.value = '';
         document.getElementById('admin-add-team-logo').value = '';
         refreshTeamDataViews();
         showToast(`Tým ${name} byl přidán.`);
@@ -736,18 +740,21 @@ export async function submitAdminAddTeam(event) {
 export async function saveAdminTeam(teamId) {
     const team = teamsData.find(item => item.id === teamId);
     const nameInput = document.getElementById(`admin-team-name-${teamId}`);
+    const shortNameInput = document.getElementById(`admin-team-short-name-${teamId}`);
     const leagueInput = document.getElementById(`admin-team-league-${teamId}`);
     const name = nameInput.value.trim();
+    const shortName = shortNameInput.value.trim();
     const league = leagueInput.value;
-    if (!team || !name) {
-        showToast('Zadejte platný název týmu.', true);
+    if (!team || !name || !shortName) {
+        showToast('Zadejte celý i krátký název týmu.', true);
         return;
     }
 
     try {
         const logo = await readSquareTeamLogo(document.getElementById(`admin-team-logo-${teamId}`));
-        await apiUpdateTeam({ id: teamId, name, league, ...(logo !== undefined ? { logo } : {}) });
+        await apiUpdateTeam({ id: teamId, name, shortName, league, ...(logo !== undefined ? { logo } : {}) });
         team.name = name;
+        team.shortName = shortName;
         team.league = league;
         if (logo !== undefined) team.logo = logo;
         refreshTeamDataViews();
@@ -846,9 +853,9 @@ export function deleteMatchFromAdmin(matchId) {
 
     const home = teamsData.find(t => t.id === match.homeTeamId);
     const away = teamsData.find(t => t.id === match.awayTeamId);
-    const matchName = `${home ? home.name : ''} vs ${away ? away.name : ''}`;
+    const matchName = `${getTeamShortName(home)} vs ${getTeamShortName(away)}`;
 
-    openConfirmModal("Smazat Utkání?", `Opravdu chcete trvale smazat zápas ${matchName}?`, (reason) => {
+    openConfirmModal("Smazat Utkání?", `Opravdu chcete trvale smazat zápas ${escapeTeamName(matchName)}?`, (reason) => {
         const idx = matchesData.findIndex(m => m.id === matchId);
         if (idx !== -1) {
             matchesData.splice(idx, 1);

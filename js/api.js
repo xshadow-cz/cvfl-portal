@@ -401,7 +401,7 @@ export async function apiCreateTeam(team) {
 export async function apiUpdateTeam(team) {
     await requestJSON(`/teams/${team.id}`, {
         method: 'PUT',
-        body: JSON.stringify({ name: team.name, league: team.league, ...(team.logo !== undefined ? { logo: team.logo } : {}) })
+        body: JSON.stringify({ name: team.name, shortName: team.shortName, league: team.league, ...(team.logo !== undefined ? { logo: team.logo } : {}) })
     });
 }
 

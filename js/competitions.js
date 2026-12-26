@@ -3,7 +3,7 @@
  */
 
 import { state, teamsData, matchesData } from './state.js';
-import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
+import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 
 export function switchCompTab(comp) {
     state.activeCompTab = comp;
@@ -456,7 +456,7 @@ export function renderCompetitions() {
             const away = teamsData.find(team => team.id === leg.awayTeamId);
             const played = ['Completed', 'In_Progress'].includes(leg.status);
             return `<div class="flex items-center justify-between gap-2 text-[11px] ${played ? 'text-gray-200' : 'text-gray-500'}">
-                <span class="flex min-w-0 items-center gap-1"><span class="truncate">${legNumber}.</span>${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-4 w-4' }) : '<span>Čeká se na tým</span>'}<span>–</span>${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-4 w-4' }) : '<span>Čeká se na tým</span>'}</span>
+                <span class="flex min-w-0 items-center gap-1"><span class="truncate">${legNumber}.</span>${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-4 w-4', useShortName: true }) : '<span>Čeká se na tým</span>'}<span>–</span>${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-4 w-4', useShortName: true }) : '<span>Čeká se na tým</span>'}</span>
                 <strong class="shrink-0 whitespace-nowrap">${played ? `${leg.homeScore}:${leg.awayScore}` : '—'}</strong>
             </div>`;
         };
@@ -488,21 +488,24 @@ export function renderCompetitions() {
                         const penaltiesDecide = secondCompleted && aggregateHome === aggregateAway &&
                             Number.isInteger(secondLeg?.homePenaltyScore) && Number.isInteger(secondLeg?.awayPenaltyScore) &&
                             secondLeg.homePenaltyScore !== secondLeg.awayPenaltyScore;
+                        const penaltyWinnerIsHome = secondLeg?.homePenaltyScore > secondLeg?.awayPenaltyScore;
+                        const penaltyWinner = teamsData.find(team => team.id === (penaltyWinnerIsHome ? secondLeg?.homeTeamId : secondLeg?.awayTeamId));
+                        const penaltyWinnerName = getTeamShortName(penaltyWinner) || (penaltyWinnerIsHome ? 'domácí tým' : 'hostující tým');
                         return `<section class="rounded-xl border border-[#f33332]/30 bg-[#13236b]/60 p-4 space-y-3">
                             <h4 class="text-center text-xs font-black uppercase tracking-wide text-[#f33332]">Baráž ${index + 1}</h4>
                             <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-lg bg-[#0e1a4f] p-3 text-white">
                                 <div class="min-w-0 text-center">
-                                    <div class="overflow-hidden text-sm font-black">${home ? getTeamProfileLinkMarkup(home) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
+                                    <div class="overflow-hidden text-sm font-black">${home ? getTeamProfileLinkMarkup(home, { useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
                                     <strong class="mt-1 block font-mono text-2xl font-black text-[#f33332]">${aggregateVisible ? aggregateHome : '—'}</strong>
                                 </div>
                                 <span class="text-xs font-black text-gray-500">:</span>
                                 <div class="min-w-0 text-center">
-                                    <div class="overflow-hidden text-sm font-black">${away ? getTeamProfileLinkMarkup(away) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
+                                    <div class="overflow-hidden text-sm font-black">${away ? getTeamProfileLinkMarkup(away, { useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
                                     <strong class="mt-1 block font-mono text-2xl font-black text-[#f33332]">${aggregateVisible ? aggregateAway : '—'}</strong>
                                 </div>
                             </div>
                             <div class="space-y-2">${renderLeg(firstLeg, 1)}${renderLeg(secondLeg, 2)}</div>
-                            ${penaltiesDecide ? `<div class="text-center text-xs font-bold text-amber-300"><i class="fa-solid fa-bullseye mr-1"></i> Rozhodly penalty ${secondLeg.homePenaltyScore}:${secondLeg.awayPenaltyScore} · Postupuje ${escapeTeamName(secondLeg.homePenaltyScore > secondLeg.awayPenaltyScore ? teamsData.find(team => team.id === secondLeg.homeTeamId)?.name || 'domácí tým' : teamsData.find(team => team.id === secondLeg.awayTeamId)?.name || 'hostující tým')}</div>` : ''}
+                            ${penaltiesDecide ? `<div class="text-center text-xs font-bold text-amber-300"><i class="fa-solid fa-bullseye mr-1"></i> Rozhodly penalty ${secondLeg.homePenaltyScore}:${secondLeg.awayPenaltyScore} · Postupuje ${escapeTeamName(penaltyWinnerName)}</div>` : ''}
                             ${secondCompleted && aggregateHome === aggregateAway && !penaltiesDecide ? '<div class="text-center text-[10px] text-amber-300">Součet je nerozhodný — čeká se na penalty v odvetě.</div>' : ''}
                         </section>`;
                     }).join('')}
@@ -546,16 +549,16 @@ export function renderCompetitions() {
                                             <div class="self-center rounded-lg border border-[#1e307d] bg-[#0e1a4f] p-2 text-xs" style="grid-row: ${index * rowsPerMatch + 1} / span ${rowsPerMatch};">
                                                 <div class="mb-1 text-[9px] uppercase text-gray-500">${match ? `Utkání #${match.id}` : `Utkání ${index + 1}`}</div>
                                                 <div class="flex justify-between gap-2 ${match ? 'text-white' : 'text-gray-600'}">
-                                                    <div class="max-w-[80%] min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-5 w-5' }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
+                                                    <div class="max-w-[80%] min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
                                                     <strong>${score ? match.homeScore : '—'}</strong>
                                                 </div>
                                                 <div class="my-1 border-t border-[#1e307d]"></div>
                                                 <div class="flex justify-between gap-2 ${match ? 'text-white' : 'text-gray-600'}">
-                                                    <div class="max-w-[80%] min-w-0 overflow-hidden">${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-5 w-5' }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
+                                                    <div class="max-w-[80%] min-w-0 overflow-hidden">${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
                                                     <strong>${score ? match.awayScore : '—'}</strong>
                                                 </div>
                                                 ${match ? `<div class="mt-2 text-[10px] text-gray-400">${match.status === 'Completed' ? 'Odehráno' : match.status === 'In_Progress' ? 'Probíhá' : match.status === 'Postponed' ? 'Odloženo' : 'Naplánováno'}</div>
-                                                    ${match.status === 'Completed' && match.periodChecks?.penaltiesEnded && Number(match.homePenaltyScore) !== Number(match.awayPenaltyScore) ? `<div class="mt-1 text-[10px] font-bold text-amber-300">Rozhodly penalty ${match.homePenaltyScore}:${match.awayPenaltyScore} · postupuje ${escapeTeamName(match.homePenaltyScore > match.awayPenaltyScore ? home?.name || 'domácí tým' : away?.name || 'hostující tým')}</div>` : ''}` : ''}
+                                                    ${match.status === 'Completed' && match.periodChecks?.penaltiesEnded && Number(match.homePenaltyScore) !== Number(match.awayPenaltyScore) ? `<div class="mt-1 text-[10px] font-bold text-amber-300">Rozhodly penalty ${match.homePenaltyScore}:${match.awayPenaltyScore} · postupuje ${escapeTeamName(getTeamShortName(match.homePenaltyScore > match.awayPenaltyScore ? home : away) || (match.homePenaltyScore > match.awayPenaltyScore ? 'domácí tým' : 'hostující tým'))}</div>` : ''}` : ''}
                                             </div>`;
                                     }).join('')}
                                 </div>
