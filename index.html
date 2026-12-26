@@ -90,7 +90,6 @@
                     <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
                     <a href="/rozhodci" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300"><i class="fa-solid fa-user-ninja mr-2"></i>Rozhodčí</a>
                     <a href="/komise" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('disciplinary'); }" id="nav-disciplinary" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300 role-perm-admin role-perm-dk role-perm-ref-mgr role-perm-team-mgr role-perm-referee role-perm-delegate"><i class="fa-solid fa-gavel mr-2"></i>Disciplinárka</a>
-                    <a href="https://admin.cvfl.cz/admin" id="nav-admin" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300 role-perm-admin"><i class="fa-solid fa-user-gear mr-2"></i>Administrace</a>
                 </nav>
 
                 <!-- Search & User Role Badge -->
@@ -421,23 +420,6 @@
                         <button onclick="submitCreateMatch()" class="w-full py-2 bg-[#aefb12] hover:bg-opacity-90 text-[#13236b] font-black rounded-lg shadow-lg transition">
                             <i class="fa-solid fa-plus mr-1"></i> Vytvořit Utkání
                         </button>
-                    </div>
-                </div>
-
-                <div class="admin-setting space-y-4">
-                    <div class="space-y-3">
-                        <div>
-                            <h3><i class="fa-solid fa-arrows-rotate"></i> Synchronizace botů</h3>
-                        </div>
-                        <div class="admin-status-row text-xs text-gray-200">
-                            <p class="font-bold text-[#05fda3]"><i class="fa-solid fa-user mr-1"></i> Hráči</p>
-                            <p id="admin-player-sync-status" class="mt-1 text-gray-300">Načítám stav synchronizace…</p>
-                        </div>
-                        <div class="admin-status-row text-xs text-gray-200">
-                            <p class="font-bold text-[#aefb12]"><i class="fa-solid fa-user-ninja mr-1"></i> Rozhodčí</p>
-                            <p id="admin-referee-sync-status" class="mt-1 text-gray-300">Načítám stav synchronizace…</p>
-                            <p class="mt-2 text-gray-400">Údaje o účtu, licenci a suspendaci se přebírají z databáze rozhodčího bota. Oprávnění delegáta lze nastavit v seznamu rozhodčích.</p>
-                        </div>
                     </div>
                 </div>
 

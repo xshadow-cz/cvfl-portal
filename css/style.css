@@ -165,3 +165,25 @@
     }
 }
 
+body.portal-site main :is(div, section, article, p)[class*="bg-[#0e1a4f]"],
+body.portal-site main :is(div, section, article, p)[class*="bg-[#13236b]"] {
+    padding-right: 0;
+    padding-left: 0;
+    border: 0;
+    border-bottom: 1px solid #1e307d;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+body.portal-site main div[class*="bg-gradient-to"] {
+    padding-right: 0;
+    padding-left: 0;
+    border: 0;
+    border-bottom: 1px solid #1e307d;
+    border-radius: 0;
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+}
+

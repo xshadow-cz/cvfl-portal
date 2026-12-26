@@ -40,7 +40,12 @@ export function isPortalSite() {
 }
 
 export function getTabFromPath(pathname) {
+    if (isAdminSite()) return 'admin';
     return pathTabs[pathname.replace(/\/+$/, '') || '/'] || 'dashboard';
+}
+
+function getTabPath(tabId) {
+    return isAdminSite() && tabId === 'admin' ? '/' : tabPaths[tabId];
 }
 
 function canAccessTab(tabId) {
@@ -59,7 +64,7 @@ function canAccessTab(tabId) {
 
 export function switchTab(tabId, { updateHistory = true } = {}) {
     if (isPortalSite() && tabId === 'admin') {
-        window.location.assign('https://admin.cvfl.cz/admin');
+        window.location.assign('https://admin.cvfl.cz/');
         return false;
     }
     if (isAdminSite() && tabId !== 'admin') {
@@ -76,8 +81,9 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
             `K sekci ${sectionNames[tabId] || 'portálu'} nemáte přidělený přístup.`,
             true
         );
-        if (window.location.pathname !== tabPaths[state.activeTab]) {
-            window.history.replaceState(null, '', tabPaths[state.activeTab] || tabPaths.dashboard);
+        const activeTabPath = getTabPath(state.activeTab) || tabPaths.dashboard;
+        if (window.location.pathname !== activeTabPath) {
+            window.history.replaceState(null, '', activeTabPath);
         }
         return false;
     }
@@ -90,7 +96,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
             if (!updateHistory) {
                 const matchId = state.matchProtocolSnapshotId;
                 const matchPath = matchId === null || matchId === undefined
-                    ? tabPaths[state.activeTab] || tabPaths.dashboard
+                    ? getTabPath(state.activeTab) || tabPaths.dashboard
                     : `/zapasy/${encodeURIComponent(matchId)}`;
                 window.history.pushState(matchId ? { cvflMatchId: matchId } : null, '', matchPath);
             }
@@ -104,11 +110,12 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         closeSpecificModal('modal-match-protocol');
     }
     state.activeTab = tabId;
-    if (tabPaths[tabId] && window.location.pathname !== tabPaths[tabId]) {
+    const tabPath = getTabPath(tabId);
+    if (tabPath && window.location.pathname !== tabPath) {
         if (updateHistory) {
-            window.history.pushState(null, '', tabPaths[tabId]);
+            window.history.pushState(null, '', tabPath);
         } else {
-            window.history.replaceState(null, '', tabPaths[tabId]);
+            window.history.replaceState(null, '', tabPath);
         }
     }
 

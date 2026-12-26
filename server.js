@@ -106,13 +106,6 @@ app.use((req, res, next) => {
     next();
 });
 
-app.get('/', (req, res, next) => {
-    if (req.hostname.toLowerCase() === 'admin.cvfl.cz') {
-        return res.redirect(302, `/admin${req.url === '/' ? '' : req.url.slice(1)}`);
-    }
-    next();
-});
-
 app.use(express.static(__dirname, { dotfiles: 'deny' }));
 
 app.get([
@@ -128,8 +121,12 @@ app.get([
 });
 
 app.get('/admin', (req, res) => {
+    const redirectedPath = `/${req.url.slice('/admin'.length).replace(/^\/+/, '')}`;
     if (req.hostname.toLowerCase() === 'portal.cvfl.cz') {
-        return res.redirect(302, `https://admin.cvfl.cz${req.url}`);
+        return res.redirect(302, `https://admin.cvfl.cz${redirectedPath}`);
+    }
+    if (req.hostname.toLowerCase() === 'admin.cvfl.cz') {
+        return res.redirect(301, redirectedPath);
     }
     res.sendFile(path.join(__dirname, 'index.html'));
 });
@@ -1152,8 +1149,7 @@ function getAuthReturnOrigin(returnTo) {
 }
 
 function authErrorUrl(code, returnTo) {
-    const path = returnTo === 'admin' ? '/admin' : '/';
-    return `${getAuthReturnOrigin(returnTo)}${path}?authError=${encodeURIComponent(code)}`;
+    return `${getAuthReturnOrigin(returnTo)}/?authError=${encodeURIComponent(code)}`;
 }
 
 function getSessionSecret() {
@@ -1618,7 +1614,7 @@ app.get('/api/auth/discord/callback', async (req, res) => {
             `cvfl_session=; ${authCookieOptions(0, req)}`,
             `cvfl_session=; ${authCookieOptions(0, req).replace(/;\s*Domain=[^;]+/, '')}`
         ]);
-        res.redirect(`${getAuthReturnOrigin(returnTo)}${returnTo === 'admin' ? '/admin' : '/'}`);
+        res.redirect(`${getAuthReturnOrigin(returnTo)}/`);
     } catch (err) {
         console.error('Chyba během Discord OAuth přihlášení:', err);
         const supportedErrors = new Set([

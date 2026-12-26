@@ -607,7 +607,7 @@ export function renderDashboard() {
     renderDashboardLeaderboards();
     renderDashboardLeagueTables();
     if (matchesData.length === 0) {
-        if (list) list.innerHTML = `<div class="p-6 bg-[#0e1a4f] rounded-xl border border-[#1e307d] text-center text-gray-400 text-xs">V systému zatím nejsou žádná zápasy. Nová utkání vytvoříte v sekci Administrace.</div>`;
+        if (list) list.innerHTML = `<div class="p-6 bg-[#0e1a4f] rounded-xl border border-[#1e307d] text-center text-gray-400 text-xs">V systému zatím nejsou žádná utkání. Nová utkání přidává vedení ligy.</div>`;
         return;
     }
 

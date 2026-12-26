@@ -744,22 +744,22 @@ async function initializeApp() {
     if (isAdminSite()) {
         document.body.classList.add('admin-site');
         document.title = 'CVFL Administrace';
-        document.querySelectorAll('#nav-links a:not(#nav-admin)').forEach(link => link.classList.add('hidden'));
         document.getElementById('mobile-nav-toggle')?.classList.add('hidden');
         document.getElementById('mobile-nav-backdrop')?.classList.add('hidden');
         document.getElementById('header-search')?.classList.add('hidden');
         document.querySelector('#header-tools button[onclick="toggleRoleSelector()"]')?.classList.add('hidden');
         document.getElementById('role-dropdown')?.classList.add('hidden');
+        document.getElementById('nav-links')?.classList.add('hidden');
         document.getElementById('system-banner')?.classList.add('hidden');
         document.querySelector('footer')?.classList.add('hidden');
         const brand = document.getElementById('header-brand');
         if (brand) {
-            brand.href = '/admin';
+            brand.href = '/';
             const brandLabel = brand.querySelector('span span');
             if (brandLabel) brandLabel.textContent = 'ADMIN';
         }
     } else if (isPortalSite()) {
-        document.getElementById('nav-admin')?.remove();
+        document.body.classList.add('portal-site');
         document.getElementById('tab-admin')?.remove();
     }
     authGate.classList.remove('hidden');

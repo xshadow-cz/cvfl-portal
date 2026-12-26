@@ -18,7 +18,7 @@ import {
     apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTrainer, apiCreateTeam,
     apiUpdateTeam, apiDeleteTeam, apiGetDiscordUsers, apiSetDiscordUserRoles,
     apiCreateDiscordInvite, apiRevokeDiscordUserAccess, apiGetDiscordInvites, apiRevokeDiscordInvite,
-    apiGetDiscordUser, apiGetPlayerSyncStatus, apiGetRefereeSyncStatus, apiGetAdminAuditLogs,
+    apiGetDiscordUser, apiGetAdminAuditLogs,
     apiSetCompetitionVisibility
 } from './api.js';
 
@@ -154,37 +154,6 @@ export function renderAdmin() {
         const isShown = Boolean(state.competitionVisibility[section]);
         if (checkbox) checkbox.checked = isShown;
         if (button) button.classList.toggle('hidden', !isShown);
-    });
-
-    const playerStatusEl = document.getElementById('admin-player-sync-status');
-    const refereeStatusEl = document.getElementById('admin-referee-sync-status');
-    apiGetPlayerSyncStatus().then(status => {
-        if (!playerStatusEl) return;
-        if (!status.enabled) {
-            playerStatusEl.textContent = 'Synchronizace hráčů není nakonfigurovaná. Hráče lze spravovat ručně v tomto panelu.';
-        } else if (status.lastError) {
-            playerStatusEl.textContent = `Chyba synchronizace: ${status.lastError}`;
-        } else if (status.lastSuccessAt) {
-            playerStatusEl.textContent = `Poslední úspěch: ${new Date(status.lastSuccessAt).toLocaleString('cs-CZ')}. Aktivních hráčů: ${status.syncedPlayers}; archivováno: ${status.archivedPlayers}.`;
-        } else {
-            playerStatusEl.textContent = 'Synchronizace čeká na první úspěšné načtení od bota.';
-        }
-    }).catch(error => {
-        if (playerStatusEl) playerStatusEl.textContent = `Stav synchronizace se nepodařilo načíst: ${error.message}`;
-    });
-    apiGetRefereeSyncStatus().then(status => {
-        if (!refereeStatusEl) return;
-        if (!status.enabled) {
-            refereeStatusEl.textContent = 'Synchronizace není nakonfigurovaná. Nastavte REFEREE_BOT_API_URL a REFEREE_BOT_API_TOKEN v prostředí backendu a backend restartujte.';
-        } else if (status.lastError) {
-            refereeStatusEl.textContent = `Chyba synchronizace: ${status.lastError}`;
-        } else if (status.lastSuccessAt) {
-            refereeStatusEl.textContent = `Poslední úspěch: ${new Date(status.lastSuccessAt).toLocaleString('cs-CZ')}. Záznamů od bota: ${status.syncedReferees}; odebráno zrušených licencí: ${status.removedReferees}.`;
-        } else {
-            refereeStatusEl.textContent = 'Synchronizace čeká na první načtení snapshotu z API bota.';
-        }
-    }).catch(error => {
-        if (refereeStatusEl) refereeStatusEl.textContent = `Stav synchronizace se nepodařilo načíst: ${error.message}`;
     });
 
     const announcementInput = document.getElementById('admin-system-announcement');
