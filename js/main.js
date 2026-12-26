@@ -751,13 +751,14 @@ async function initializeApp() {
         document.getElementById('role-dropdown')?.classList.add('hidden');
         document.getElementById('nav-links')?.classList.add('hidden');
         document.getElementById('system-banner')?.classList.add('hidden');
-        document.querySelector('footer')?.classList.add('hidden');
         const brand = document.getElementById('header-brand');
         if (brand) {
             brand.href = '/';
             const brandLabel = brand.querySelector('span span');
             if (brandLabel) brandLabel.textContent = 'ADMIN';
         }
+        const footerBrand = document.getElementById('site-footer-brand');
+        if (footerBrand) footerBrand.href = '/';
     } else if (isPortalSite()) {
         document.body.classList.add('portal-site');
         document.getElementById('tab-admin')?.remove();

@@ -193,6 +193,36 @@
                 <div id="dashboard-stat-leaders" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
             </section>
 
+            <section class="involvement-section">
+                <h2>Zapoj se</h2>
+                <div class="involvement-grid">
+                    <a href="https://discord.gg/3zPUydUhmt" target="_blank" rel="noopener noreferrer" class="involvement-link">
+                        <i class="fa-brands fa-discord involvement-icon"></i>
+                        <span class="involvement-copy">
+                            <span class="involvement-title">Discord</span>
+                            <span class="involvement-description">Novinky, výsledky a komunita klubů</span>
+                        </span>
+                        <i class="fa-solid fa-arrow-up-right-from-square involvement-arrow"></i>
+                    </a>
+                    <a href="https://www.roblox.com/communities/12047135/Czech-Virtual-Football-League" target="_blank" rel="noopener noreferrer" class="involvement-link">
+                        <i class="fa-brands fa-roblox involvement-icon"></i>
+                        <span class="involvement-copy">
+                            <span class="involvement-title">Roblox Group</span>
+                            <span class="involvement-description">Hraj oficiální zápasy a duely</span>
+                        </span>
+                        <i class="fa-solid fa-arrow-up-right-from-square involvement-arrow"></i>
+                    </a>
+                    <a href="https://www.tiktok.com/@cvfl.roblox" target="_blank" rel="noopener noreferrer" class="involvement-link">
+                        <i class="fa-brands fa-tiktok involvement-icon"></i>
+                        <span class="involvement-copy">
+                            <span class="involvement-title">TikTok</span>
+                            <span class="involvement-description">Góly a nejzajímavější momenty</span>
+                        </span>
+                        <i class="fa-solid fa-arrow-up-right-from-square involvement-arrow"></i>
+                    </a>
+                </div>
+            </section>
+
         </section>
 
         <!-- COMPETITIONS TAB -->
@@ -584,17 +614,21 @@
     </main>
 
     <!-- FOOTER -->
-    <footer class="bg-[#0e1a4f] border-t border-[#1e307d] py-4 text-xs text-gray-400 text-center">
-        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
-            <div>&copy; 2026 CVFL Portál. Všechna práva vyhrazena.</div>
-            <nav aria-label="Právní informace" class="flex gap-4">
-                <a href="privacy-policy.html" class="hover:text-white">Zásady ochrany osobních údajů</a>
-                <a href="terms-of-service.html" class="hover:text-white">Podmínky používání</a>
-            </nav>
-            <div>
-                <span class="text-[#aefb12] font-bold"><i class="fa-solid fa-shield mr-1"></i> CVFL Portál v0.1</span>
+    <footer class="site-footer">
+        <div class="site-footer-inner">
+            <div class="site-footer-brand">
+                <a id="site-footer-brand" href="/statistiky">CVFL</a>
+                <p>Oficiální portál Czech Virtual Football League.</p>
             </div>
+            <nav class="site-footer-help" aria-label="Nápověda">
+                <h2>Nápověda</h2>
+                <a href="https://discord.gg/3zPUydUhmt" target="_blank" rel="noopener noreferrer">Podpora</a>
+                <a href="https://discord.gg/3zPUydUhmt" target="_blank" rel="noopener noreferrer">Discord</a>
+                <a href="/terms-of-service.html">Podmínky používání</a>
+                <a href="/privacy-policy.html">Ochrana osobních údajů</a>
+            </nav>
         </div>
+        <p class="site-footer-copyright">&copy; 2026 CVFL. Všechna práva vyhrazena.</p>
     </footer>
 
     <div id="database-unavailable-overlay" class="hidden fixed inset-0 z-[200] bg-[#0a1238]/95 flex items-center justify-center p-6 text-center">
