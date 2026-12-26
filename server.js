@@ -414,6 +414,24 @@ async function initPostgresDatabase() {
         `);
         await dbClient.query("ALTER TABLE teams ADD COLUMN IF NOT EXISTS short_name TEXT NOT NULL DEFAULT ''");
         await dbClient.query("UPDATE teams SET short_name = name WHERE trim(short_name) = ''");
+        await dbClient.query(`
+            CREATE TABLE IF NOT EXISTS stadiums (
+                id SERIAL PRIMARY KEY,
+                name TEXT UNIQUE NOT NULL,
+                image_data TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+        await dbClient.query(`
+            INSERT INTO stadiums (name, image_data)
+            SELECT DISTINCT trim(stadium), NULL
+            FROM matches
+            WHERE stadium IS NOT NULL
+              AND trim(stadium) <> ''
+              AND upper(trim(stadium)) NOT IN ('TBD', 'TBA')
+            ON CONFLICT (name) DO NOTHING
+        `);
         await dbClient.query('ALTER TABLE discord_invites ADD COLUMN IF NOT EXISTS token_encrypted TEXT');
         
         await dbClient.query("INSERT INTO site_settings (key, value) VALUES ('system_announcement', 'Vítejte v oficiálním CVFL Portálu!') ON CONFLICT DO NOTHING");
@@ -443,6 +461,15 @@ function initSqliteDatabase() {
         const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
         dbClient.exec(schemaSql);
 
+        const legacyStadiums = dbClient.prepare(`
+            SELECT DISTINCT trim(stadium) AS name
+            FROM matches
+            WHERE stadium IS NOT NULL
+              AND trim(stadium) <> ''
+              AND upper(trim(stadium)) NOT IN ('TBD', 'TBA')
+        `).all();
+        const insertLegacyStadium = dbClient.prepare('INSERT OR IGNORE INTO stadiums (name, image_data) VALUES (?, NULL)');
+        legacyStadiums.forEach(stadium => insertLegacyStadium.run(stadium.name));
         ensureDatabaseColumn('teams', 'short_name', "TEXT NOT NULL DEFAULT ''");
         dbClient.prepare("UPDATE teams SET short_name = name WHERE trim(short_name) = ''").run();
         ensureDatabaseColumn('teams', 'logo', 'TEXT');
@@ -513,6 +540,19 @@ function validateTeamLogo(logo) {
     const height = image.readUInt32BE(20);
     if (!width || width !== height || width > 1024) return { valid: false };
     return { valid: true, value: logo };
+}
+
+function validateStadiumWebp(imageData) {
+    if (typeof imageData !== 'string' || imageData.length > 6_700_000) return { valid: false };
+    const match = /^data:image\/webp;base64,([A-Za-z0-9+/]+={0,2})$/.exec(imageData);
+    if (!match) return { valid: false };
+    const image = Buffer.from(match[1], 'base64');
+    if (image.length > 5_000_000 || image.length < 12 ||
+        image.toString('ascii', 0, 4) !== 'RIFF' ||
+        image.toString('ascii', 8, 12) !== 'WEBP' ||
+        image.readUInt32LE(4) + 8 > image.length ||
+        image.toString('base64') !== match[1]) return { valid: false };
+    return { valid: true, value: match[1] };
 }
 
 function normalizeTeamName(name) {
@@ -2131,6 +2171,7 @@ app.delete('/api/admin/discord-users/:discordId', requireRoles('Admin'), async (
 app.get('/api/state', async (req, res) => {
     try {
         const teamsRaw = await dbAll('SELECT * FROM teams ORDER BY id ASC');
+        const stadiumsRaw = await dbAll('SELECT id, name, image_data FROM stadiums ORDER BY name ASC');
         const playersRaw = await dbAll('SELECT * FROM players ORDER BY id ASC');
         const trainersRaw = await dbAll('SELECT * FROM trainers ORDER BY id ASC');
         const refereesRaw = await dbAll(
@@ -2237,6 +2278,11 @@ app.get('/api/state', async (req, res) => {
             lost: t.lost,
             gf: t.gf,
             ga: t.ga
+        }));
+        const stadiums = stadiumsRaw.map(stadium => ({
+            id: stadium.id,
+            name: stadium.name,
+            hasImage: Boolean(stadium.image_data)
         }));
 
         const players = playersRaw.map(p => ({
@@ -2395,6 +2441,7 @@ app.get('/api/state', async (req, res) => {
             success: true,
             data: {
                 teams,
+                stadiums,
                 players,
                 trainers,
                 referees: canViewRefereeDirectory ? referees : [],
@@ -2432,6 +2479,23 @@ app.get('/api/state', async (req, res) => {
     } catch (err) {
         console.error('Chyba při načítání stavu:', err);
         res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.get('/api/stadiums/:id/image', async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isSafeInteger(id) || id < 1) {
+            return res.status(400).send('Neplatné ID stadionu.');
+        }
+        const stadium = await dbGet('SELECT image_data FROM stadiums WHERE id = ?', [id]);
+        if (!stadium?.image_data) return res.status(404).send('Obrázek stadionu nebyl nalezen.');
+        res.set('Content-Type', 'image/webp');
+        res.set('Cache-Control', 'public, max-age=300');
+        res.send(Buffer.from(stadium.image_data, 'base64'));
+    } catch (error) {
+        console.error('Obrázek stadionu se nepodařilo načíst:', error.message);
+        res.status(500).send('Obrázek stadionu se nepodařilo načíst.');
     }
 });
 
@@ -2482,6 +2546,34 @@ app.post('/api/trainers', requireRoles('Admin'), async (req, res) => {
         res.status(201).json({ success: true, id: result.lastID });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/stadiums', requireRoles('Admin'), async (req, res) => {
+    try {
+        const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+        if (!name || name.length > 100) {
+            return res.status(400).json({ success: false, error: 'Zadejte název stadionu do 100 znaků.' });
+        }
+        const image = validateStadiumWebp(req.body?.image);
+        if (!image.valid) {
+            return res.status(400).json({ success: false, error: 'Nahrajte platný obrázek WebP do 5 MB.' });
+        }
+        const existing = await dbGet('SELECT id FROM stadiums WHERE name = ?', [name]);
+        if (existing) {
+            await dbRun(
+                'UPDATE stadiums SET image_data = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                [image.value, existing.id]
+            );
+            return res.json({ success: true, id: existing.id, updated: true });
+        }
+        const result = await dbRun(
+            'INSERT INTO stadiums (name, image_data) VALUES (?, ?)',
+            [name, image.value]
+        );
+        res.status(201).json({ success: true, id: result.lastID, updated: false });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
     }
 });
 
@@ -2699,6 +2791,10 @@ app.get('/api/matches', async (req, res) => {
 app.post('/api/matches', requireRoles('Admin'), async (req, res) => {
     try {
         const m = req.body || {};
+        const stadiumName = typeof m.stadium === 'string' ? m.stadium.trim() : '';
+        if (!stadiumName || !await dbGet('SELECT id FROM stadiums WHERE name = ? AND image_data IS NOT NULL', [stadiumName])) {
+            return res.status(400).json({ success: false, error: 'Vyberte stadion s nahraným obrázkem WebP.' });
+        }
         const result = await dbRun(
             `INSERT INTO matches (
                 round, competition, cup_stage, home_team_id, away_team_id,
@@ -2739,6 +2835,13 @@ app.put('/api/matches/:id', requireMatchEditor, async (req, res) => {
         const m = req.body || {};
         const currentMatch = req.matchRecord || await dbGet('SELECT * FROM matches WHERE id = ?', [id]);
         if (!currentMatch) return res.status(404).json({ success: false, error: 'Zápas nebyl nalezen.' });
+        if (m.stadium !== undefined && m.stadium !== (currentMatch.stadium || 'TBD')) {
+            const stadiumName = typeof m.stadium === 'string' ? m.stadium.trim() : '';
+            if (!stadiumName || !await dbGet('SELECT id FROM stadiums WHERE name = ? AND image_data IS NOT NULL', [stadiumName])) {
+                return res.status(400).json({ success: false, error: 'Vyberte stadion s nahraným obrázkem WebP.' });
+            }
+            m.stadium = stadiumName;
+        }
 
         const roles = req.auth.roles;
         const nominationFields = [

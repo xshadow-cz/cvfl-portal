@@ -2,7 +2,7 @@
  * CVFL Portál - Zápasy a Oficiální Elektronický Zápis O Utkání (FIS ZOU)
  */
 
-import { state, teamsData, playersData, trainersData, matchesData, suspensionsData } from './state.js';
+import { state, teamsData, playersData, trainersData, matchesData, stadiumsData, suspensionsData } from './state.js';
 import { openModal, closeSpecificModal, showToast, openConfirmModal } from './ui.js';
 import { logDKAction } from './disciplinary.js';
 import { renderDashboard } from './dashboard.js';
@@ -305,7 +305,9 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
             <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4 bg-[#13236b]/80 p-4 rounded-xl text-xs border border-[#1e307d]">
                 <div>
                     <label class="text-gray-400 block mb-1">Stadion</label>
-                    <input type="text" id="zou-stadium-input" value="${escapeTeamName(match.stadium || 'TBD')}" ${state.currentUserRole !== 'Admin' ? 'disabled' : ''} onchange="updateMatchDetails(${match.id})" class="w-full bg-[#0e1a4f] border border-[#1e307d] p-1.5 rounded text-white font-semibold disabled:opacity-60">
+                    <select id="zou-stadium-input" ${state.currentUserRole !== 'Admin' ? 'disabled' : ''} onchange="updateMatchDetails(${match.id})" class="w-full bg-[#0e1a4f] border border-[#1e307d] p-1.5 rounded text-white font-semibold disabled:opacity-60">
+                        ${renderMatchStadiumOptions(match)}
+                    </select>
                 </div>
                 <div>
                     <label class="text-gray-400 block mb-1">Datum a Čas</label>
@@ -1107,6 +1109,18 @@ export function updateMatchDetails(matchId) {
     if (statementEl) match.punishmentStatement = statementEl.value;
 
     state.unsavedChangesGuard = true;
+}
+
+function renderMatchStadiumOptions(match) {
+    const currentStadium = String(match.stadium || 'TBD');
+    const selectedStadium = stadiumsData.find(stadium => stadium.name === currentStadium);
+    const availableStadiums = stadiumsData.filter(stadium => stadium.hasImage);
+    const selectedOption = selectedStadium?.hasImage
+        ? ''
+        : `<option value="${escapeTeamName(currentStadium)}" selected disabled>${escapeTeamName(currentStadium === 'TBD' || currentStadium === 'TBA' ? 'Stadion nevybrán' : `${currentStadium} — chybí WebP`)}</option>`;
+    return selectedOption + availableStadiums.map(stadium =>
+        `<option value="${escapeTeamName(stadium.name)}" ${stadium.name === currentStadium ? 'selected' : ''}>${escapeTeamName(stadium.name)}</option>`
+    ).join('');
 }
 
 export function renderRosterList(match, side, canEdit = true) {

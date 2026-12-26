@@ -16,6 +16,7 @@ import {
     trainersData,
     refereesData,
     matchesData,
+    stadiumsData,
     refereeAssignmentsData,
     suspensionsData,
     dkAuditLogs
@@ -32,6 +33,10 @@ let isBackendConnected = false;
 
 export function getApiOrigin() {
     return API_ORIGIN;
+}
+
+export function getStadiumImageUrl(stadiumId) {
+    return `${API_ORIGIN}/api/stadiums/${encodeURIComponent(stadiumId)}/image`;
 }
 
 export async function apiSetCompetitionVisibility(section, visible) {
@@ -280,6 +285,10 @@ function applyStateData(data) {
         refereesData.length = 0;
         refereesData.push(...data.referees);
     }
+    if (Array.isArray(data.stadiums)) {
+        stadiumsData.length = 0;
+        stadiumsData.push(...data.stadiums);
+    }
     if (Number.isInteger(data.refereeCount)) {
         state.refereeCount = data.refereeCount;
     }
@@ -407,6 +416,14 @@ export async function apiUpdateTeam(team) {
 
 export async function apiDeleteTeam(teamId) {
     await requestJSON(`/teams/${teamId}`, { method: 'DELETE' });
+}
+
+export async function apiCreateStadium(stadium) {
+    const result = await requestJSON('/stadiums', {
+        method: 'POST',
+        body: JSON.stringify(stadium)
+    });
+    return result;
 }
 
 export async function apiCreateTrainer(trainer) {

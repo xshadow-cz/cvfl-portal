@@ -144,23 +144,12 @@
         
         <!-- DASHBOARD TAB -->
         <section id="tab-dashboard" class="space-y-6">
-            <div class="bg-gradient-to-r from-[#0e1a4f] via-[#13236b] to-[#004a49] border border-[#aefb12]/30 rounded-2xl p-6 relative overflow-hidden shadow-2xl">
-                <div class="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                    <div>
-                        <h1 id="dashboard-welcome" class="text-2xl sm:text-3xl font-black text-white">Vítej!</h1>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button onclick="switchTab('matches')" class="px-4 py-2 bg-[#aefb12] hover:bg-opacity-90 text-[#13236b] text-xs font-black rounded-xl shadow-lg transition"><i class="fa-solid fa-bolt mr-2"></i>Živé Zápisy</button>
-                    </div>
+            <section aria-label="Následující utkání" class="dashboard-upcoming-section space-y-5">
+                <div id="dashboard-next-match"></div>
+                <div id="dashboard-upcoming-more" class="hidden space-y-4">
+                    <h2 class="font-bold text-lg flex items-center gap-2 text-white"><i class="fa-solid fa-calendar-days text-[#aefb12]"></i> Další utkání</h2>
+                    <div id="dashboard-matches-list" class="space-y-3"></div>
                 </div>
-            </div>
-
-            <section class="space-y-4">
-                <div class="flex items-center justify-between gap-3">
-                    <h2 class="font-bold text-lg flex items-center gap-2 text-white"><i class="fa-solid fa-calendar-days text-[#aefb12]"></i> Následující utkání</h2>
-                    <button onclick="switchTab('matches')" class="text-xs text-[#aefb12] hover:underline font-bold">Všechny zápasy</button>
-                </div>
-                <div id="dashboard-matches-list" class="space-y-3"></div>
             </section>
 
             <section class="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -435,8 +424,8 @@
                             </div>
                         </div>
                         <div>
-                            <label class="block text-gray-400 mb-1">Název Stadionu:</label>
-                            <input type="text" id="create-match-stadium" placeholder="Zadejte název stadionu..." class="w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-semibold">
+                            <label class="block text-gray-400 mb-1">Stadion:</label>
+                            <select id="create-match-stadium" required class="w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-semibold"></select>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
@@ -515,6 +504,19 @@
                     </div>
                 </div>
             </div>
+
+            <section class="admin-section space-y-4 role-perm-admin">
+                <h2><i class="fa-solid fa-stadium"></i> Stadiony</h2>
+                <p class="text-xs text-gray-400">Přidejte stadion s obrázkem WebP. Obrázek se použije jako pozadí nejbližšího utkání.</p>
+                <form onsubmit="submitAdminAddStadium(event)" class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
+                    <input id="admin-add-stadium-name" type="text" required maxlength="100" placeholder="Název stadionu" aria-label="Název stadionu" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">
+                    <label class="text-xs text-gray-300">Obrázek stadionu (WebP, do 5 MB)
+                        <input id="admin-add-stadium-image" type="file" accept="image/webp,.webp" required class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-1.5 text-white">
+                    </label>
+                    <button type="submit" class="px-4 py-2 bg-[#aefb12] text-[#13236b] font-black rounded-lg"><i class="fa-solid fa-plus mr-1"></i> Uložit stadion</button>
+                </form>
+                <div id="admin-stadiums-list" class="space-y-2"></div>
+            </section>
 
             <section class="admin-section space-y-4">
                 <h2><i class="fa-solid fa-shield-halved"></i> Týmy a ligy</h2>

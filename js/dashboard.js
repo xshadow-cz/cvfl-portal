@@ -2,10 +2,11 @@
  * CVFL Portál - Přehled a Dashboard Statistiky
  */
 
-import { state, playersData, refereesData, teamsData, matchesData } from './state.js';
+import { state, playersData, refereesData, teamsData, matchesData, stadiumsData } from './state.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { getBaseLeagueTable } from './competitions.js';
+import { getStadiumImageUrl } from './api.js';
 
 const STAT_CATEGORIES = [
     { key: 'goals', label: 'Góly', icon: 'fa-futbol', color: 'text-[#aefb12]' },
@@ -22,6 +23,7 @@ const statsModalState = {
     sortKey: 'goals',
     sortAscending: false
 };
+let nextMatchCountdownInterval = null;
 
 function matchMinute(timeStr) {
     const [minutes, seconds] = String(timeStr || '0:00').split(':').map(value => Number.parseInt(value, 10) || 0);
@@ -551,7 +553,7 @@ function renderDashboardMatchCards(matchList) {
         const timeFormatted = d && !Number.isNaN(d.getTime())
             ? d.toLocaleTimeString('cs-CZ', {hour: '2-digit', minute:'2-digit'})
             : 'TBD';
-        const stadiumFormatted = m.stadium || 'Stadion neuveden';
+        const stadiumFormatted = escapeTeamName(m.stadium || 'Stadion neuveden');
         const penaltyResult = m.status === 'Completed' && m.periodChecks?.penaltiesEnded &&
             Number(m.homePenaltyScore) !== Number(m.awayPenaltyScore)
             ? `<span class="mt-1 block text-[9px] font-bold text-amber-300">pen. ${m.homePenaltyScore}:${m.awayPenaltyScore}</span>`
@@ -588,13 +590,97 @@ function renderDashboardMatchCards(matchList) {
     }).join('');
 }
 
-export function renderDashboard() {
-    const welcome = document.getElementById('dashboard-welcome');
-    if (welcome) {
-        const username = state.currentUser?.username;
-        welcome.textContent = username ? `Vítej, ${username}!` : 'Vítej!';
+function renderDashboardNextMatch(match) {
+    const container = document.getElementById('dashboard-next-match');
+    if (!container) return;
+    if (nextMatchCountdownInterval !== null) {
+        window.clearInterval(nextMatchCountdownInterval);
+        nextMatchCountdownInterval = null;
     }
+    if (!match) {
+        container.innerHTML = `
+            <div class="dashboard-next-match-empty rounded-2xl">
+                <div>
+                    <p class="dashboard-next-match-kicker">Příští utkání</p>
+                    <h2>Momentálně není naplánovaný žádný zápas</h2>
+                </div>
+            </div>`;
+        return;
+    }
+
+    const home = teamsData.find(team => team.id === match.homeTeamId);
+    const away = teamsData.find(team => team.id === match.awayTeamId);
+    const stadium = stadiumsData.find(item => item.name === match.stadium && item.hasImage);
+    const backgroundImage = stadium ? getStadiumImageUrl(stadium.id) : '/assets/juliska.webp';
+    const matchDate = new Date(match.matchDate);
+    const validDate = !Number.isNaN(matchDate.getTime());
+    const dateLabel = validDate
+        ? `${matchDate.toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${matchDate.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}`
+        : 'Čas utkání bude upřesněn';
+    const stadiumLabel = match.stadium && !['TBA', 'TBD'].includes(String(match.stadium).trim().toUpperCase())
+        ? match.stadium
+        : 'Stadion bude upřesněn';
+
+    container.innerHTML = `
+        <article class="dashboard-next-match-hero" style="--dashboard-stadium-image: url('${escapeTeamName(backgroundImage)}')">
+            <div class="dashboard-next-match-content">
+                <div>
+                    <p class="dashboard-next-match-kicker">${escapeTeamName(match.competition)} · ${escapeTeamName(match.cupStage || `${match.round || 1}. kolo`)}</p>
+                    <div class="dashboard-next-match-teams">
+                        <div>${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-12 w-12 sm:h-16 sm:w-16', useShortName: true, linkClassName: 'dashboard-next-match-team-link' }) : '<span class="dashboard-next-match-team-link">Domácí tým</span>'}</div>
+                        <div class="dashboard-next-match-versus">VS</div>
+                        <div>${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-12 w-12 sm:h-16 sm:w-16', useShortName: true, linkClassName: 'dashboard-next-match-team-link' }) : '<span class="dashboard-next-match-team-link">Hostující tým</span>'}</div>
+                    </div>
+                    <div class="dashboard-next-match-meta">
+                        <span><i class="fa-regular fa-calendar mr-2 text-[#aefb12]"></i>${escapeTeamName(dateLabel)}</span>
+                        <span><i class="fa-solid fa-location-dot mr-2 text-[#05fda3]"></i>${escapeTeamName(stadiumLabel)}</span>
+                    </div>
+                    <button type="button" onclick="switchTab('matches')" class="dashboard-next-match-action">
+                        Zápasový přehled <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+                <div class="dashboard-next-match-countdown">
+                    <p class="dashboard-next-match-countdown-label">Výkop za</p>
+                    <div id="dashboard-match-countdown" class="dashboard-next-match-countdown-units"></div>
+                </div>
+            </div>
+        </article>`;
+
+    if (!validDate) return;
+    const countdown = document.getElementById('dashboard-match-countdown');
+    if (!countdown) return;
+    const targetTime = matchDate.getTime();
+    const updateCountdown = () => {
+        const remaining = targetTime - Date.now();
+        if (remaining <= 0) {
+            countdown.textContent = 'Výkop začal';
+            return false;
+        }
+        const days = Math.floor(remaining / 86_400_000);
+        const hours = Math.floor((remaining % 86_400_000) / 3_600_000);
+        const minutes = Math.floor((remaining % 3_600_000) / 60_000);
+        const seconds = Math.floor((remaining % 60_000) / 1_000);
+        countdown.innerHTML = [
+            [String(days), 'd'],
+            [String(hours).padStart(2, '0'), 'h'],
+            [String(minutes).padStart(2, '0'), 'm'],
+            [String(seconds).padStart(2, '0'), 's']
+        ].map(([value, unit]) => `<span class="dashboard-next-match-countdown-unit"><strong>${value}</strong><span>${unit}</span></span>`).join('');
+        return true;
+    };
+    if (updateCountdown()) {
+        nextMatchCountdownInterval = window.setInterval(() => {
+            if (!updateCountdown() && nextMatchCountdownInterval !== null) {
+                window.clearInterval(nextMatchCountdownInterval);
+                nextMatchCountdownInterval = null;
+            }
+        }, 1000);
+    }
+}
+
+export function renderDashboard() {
     const list = document.getElementById('dashboard-matches-list');
+    const moreMatchesSection = document.getElementById('dashboard-upcoming-more');
 
     const pStat = document.getElementById('dash-stat-players');
     const rStat = document.getElementById('dash-stat-referees');
@@ -606,23 +692,22 @@ export function renderDashboard() {
 
     renderDashboardLeaderboards();
     renderDashboardLeagueTables();
-    if (matchesData.length === 0) {
-        if (list) list.innerHTML = `<div class="p-6 bg-[#0e1a4f] rounded-xl border border-[#1e307d] text-center text-gray-400 text-xs">V systému zatím nejsou žádná utkání. Nová utkání přidává vedení ligy.</div>`;
-        return;
-    }
 
+    const now = Date.now();
     const upcomingMatches = matchesData
         .filter(match => match.status === 'Scheduled')
-        .filter(match => match.matchDate && !['TBA', 'TBD'].includes(String(match.matchDate).trim().toUpperCase()) && !Number.isNaN(Date.parse(match.matchDate)))
+        .filter(match => match.matchDate && !['TBA', 'TBD'].includes(String(match.matchDate).trim().toUpperCase()) &&
+            Date.parse(match.matchDate) > now)
         .sort((a, b) => {
             const dateA = Date.parse(a.matchDate);
             const dateB = Date.parse(b.matchDate);
             return dateA - dateB || Number(a.id) - Number(b.id);
         })
         .slice(0, 3);
+    renderDashboardNextMatch(upcomingMatches[0] || null);
+    const additionalMatches = upcomingMatches.slice(1);
+    if (moreMatchesSection) moreMatchesSection.classList.toggle('hidden', additionalMatches.length === 0);
     if (list) {
-        list.innerHTML = upcomingMatches.length
-            ? renderDashboardMatchCards(upcomingMatches)
-            : '<div class="rounded-xl border border-[#1e307d] bg-[#0e1a4f] p-6 text-center text-sm text-gray-400">Žádná další utkání zatím nejsou naplánována.</div>';
+        list.innerHTML = renderDashboardMatchCards(additionalMatches);
     }
 }

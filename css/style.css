@@ -170,6 +170,8 @@ html.dark #system-banner {
     background-color: #090b0e;
     border-color: #202329;
     box-shadow: none;
+    padding-left: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-left));
+    padding-right: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right));
 }
 
 html.dark #app-header {
@@ -184,10 +186,20 @@ html.dark #app-header {
     box-shadow: none;
 }
 
+html.dark #app-header.page-scrolled {
+    background-image: linear-gradient(
+        to bottom,
+        rgba(5, 6, 8, 0.14) 0%,
+        rgba(5, 6, 8, 0.06) 65%,
+        rgba(5, 6, 8, 0) 100%
+    );
+}
+
 html.dark #header-content {
     width: 100%;
     max-width: none;
-    padding-inline: clamp(1.1rem, 3vw, 3rem);
+    padding-left: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-left));
+    padding-right: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right));
 }
 
 @media (min-width: 640px) {
@@ -198,17 +210,13 @@ html.dark #header-content {
 
 html.dark main {
     max-width: none;
-    padding-inline: clamp(1.1rem, 3vw, 3rem);
+    padding-left: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-left));
+    padding-right: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right));
 }
 
 html.dark main h1 {
     font-size: clamp(1.15rem, 2vw, 1.5rem);
     line-height: 1.2;
-}
-
-html.dark #tab-dashboard #dashboard-welcome {
-    letter-spacing: -0.04em;
-    line-height: 1;
 }
 
 html.dark #auth-gate-overlay,
@@ -259,8 +267,8 @@ html.dark main .divide-y > :not(:first-child) {
 
 .site-footer {
     padding: 3.5rem 1rem 1.5rem;
-    padding-left: max(clamp(1.1rem, 3vw, 3rem), env(safe-area-inset-left));
-    padding-right: max(clamp(1.1rem, 3vw, 3rem), env(safe-area-inset-right));
+    padding-left: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-left));
+    padding-right: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right));
     border-top: 2px solid #30343b;
     background: #050608;
     color: #9ca3af;
@@ -351,13 +359,165 @@ html.dark main .divide-y > :not(:first-child) {
         ),
         linear-gradient(rgba(5, 6, 8, 0.72), rgba(5, 6, 8, 0.72)),
         url('/assets/juliska.webp');
-    background-position: center, center, center 30%;
+    background-position: center, center, center bottom;
     background-repeat: no-repeat;
     background-size: 100% 100%, 100% 100%, cover;
     content: '';
     -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 66%, transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 66%, transparent 100%);
     pointer-events: none;
+}
+
+.dashboard-next-match-hero {
+    position: relative;
+    isolation: isolate;
+    min-height: clamp(28rem, 48vw, 40rem);
+    overflow: hidden;
+    border: 1px solid rgba(174, 251, 18, 0.24);
+    border-radius: 1.5rem;
+    background: #050608;
+}
+
+.dashboard-next-match-hero::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background-image:
+        linear-gradient(90deg, rgba(5, 6, 8, 0.88) 0%, rgba(5, 6, 8, 0.58) 52%, rgba(5, 6, 8, 0.38) 100%),
+        linear-gradient(to bottom, rgba(5, 6, 8, 0.12) 0%, rgba(5, 6, 8, 0.32) 48%, #050608 100%),
+        var(--dashboard-stadium-image, url('/assets/juliska.webp'));
+    background-position: center, center, center;
+    background-size: cover;
+    content: '';
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
+    pointer-events: none;
+}
+
+.dashboard-next-match-content {
+    display: grid;
+    min-height: inherit;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 2rem;
+    padding: clamp(1.5rem, 4vw, 4rem);
+}
+
+.dashboard-next-match-kicker {
+    margin-bottom: 1.5rem;
+    color: #aefb12;
+    font-size: 0.85rem;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.dashboard-next-match-teams {
+    display: grid;
+    gap: 0.6rem;
+}
+
+.dashboard-next-match-team-link {
+    color: #fff;
+    font-size: clamp(1.7rem, 4vw, 3.5rem);
+    font-weight: 900;
+    line-height: 1.1;
+    text-decoration-color: transparent;
+}
+
+.dashboard-next-match-team-link:hover {
+    text-decoration-color: #aefb12;
+}
+
+.dashboard-next-match-versus {
+    margin: 0.7rem 0;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.8rem;
+    font-weight: 900;
+    letter-spacing: 0.24em;
+}
+
+.dashboard-next-match-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1.5rem;
+    margin-top: 1.5rem;
+    color: #e5e7eb;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.dashboard-next-match-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-top: 1.5rem;
+    border-radius: 0.8rem;
+    background: #aefb12;
+    padding: 0.8rem 1.2rem;
+    color: #13236b;
+    font-size: 0.9rem;
+    font-weight: 900;
+    transition: background-color 150ms ease;
+}
+
+.dashboard-next-match-action:hover {
+    background: #c7ff54;
+}
+
+.dashboard-next-match-countdown {
+    min-width: 18rem;
+    text-align: right;
+}
+
+.dashboard-next-match-countdown-label {
+    margin-bottom: 0.6rem;
+    color: #cbd5e1;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.dashboard-next-match-countdown-units {
+    display: flex;
+    justify-content: flex-end;
+    gap: clamp(0.5rem, 1.5vw, 1.25rem);
+    color: #fff;
+}
+
+.dashboard-next-match-countdown-unit {
+    display: flex;
+    align-items: baseline;
+    gap: 0.2rem;
+}
+
+.dashboard-next-match-countdown-unit strong {
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1;
+}
+
+.dashboard-next-match-countdown-unit span {
+    color: #cbd5e1;
+    font-size: 0.8rem;
+}
+
+.dashboard-next-match-empty {
+    display: flex;
+    min-height: clamp(22rem, 38vw, 32rem);
+    align-items: flex-end;
+    padding: clamp(1.5rem, 4vw, 4rem);
+    color: #fff;
+    background:
+        linear-gradient(90deg, rgba(5, 6, 8, 0.82), rgba(5, 6, 8, 0.46)),
+        linear-gradient(to bottom, transparent 45%, #050608 100%),
+        url('/assets/juliska.webp') center / cover;
+}
+
+.dashboard-next-match-empty h2 {
+    font-size: clamp(1.8rem, 4vw, 3.25rem);
+    font-weight: 900;
 }
 
 .involvement-section > h2 {
@@ -419,6 +579,30 @@ html.dark main .divide-y > :not(:first-child) {
 }
 
 @media (max-width: 639px) {
+    .dashboard-next-match-hero {
+        min-height: 34rem;
+    }
+
+    .dashboard-next-match-content {
+        min-height: inherit;
+        grid-template-columns: minmax(0, 1fr);
+        align-content: end;
+        gap: 2rem;
+    }
+
+    .dashboard-next-match-countdown {
+        min-width: 0;
+        text-align: left;
+    }
+
+    .dashboard-next-match-countdown-units {
+        justify-content: flex-start;
+    }
+
+    .dashboard-next-match-empty {
+        min-height: 28rem;
+    }
+
     .site-footer-inner {
         grid-template-columns: minmax(0, 1fr);
         gap: 2rem;

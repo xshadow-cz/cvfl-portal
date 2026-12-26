@@ -10,6 +10,7 @@ import {
     refereesData,
     suspensionsData,
     matchesData,
+    stadiumsData,
     dkAuditLogs
 } from './state.js';
 
@@ -173,6 +174,9 @@ import {
     renderAdminTeamsList,
     saveAdminTeam,
     deleteAdminTeam,
+    submitAdminAddStadium,
+    prepareStadiumImageUpload,
+    renderAdminStadiumsList,
     renderDiscordRoleManagement,
     editDiscordUserRoles,
     lookupDiscordUserRoles,
@@ -207,6 +211,7 @@ window.trainersData = trainersData;
 window.refereesData = refereesData;
 window.suspensionsData = suspensionsData;
 window.matchesData = matchesData;
+window.stadiumsData = stadiumsData;
 window.dkAuditLogs = dkAuditLogs;
 
 window.addEventListener('beforeunload', event => {
@@ -421,6 +426,9 @@ Object.assign(window, {
     renderAdminTeamsList,
     saveAdminTeam,
     deleteAdminTeam,
+    submitAdminAddStadium,
+    prepareStadiumImageUpload,
+    renderAdminStadiumsList,
     renderDiscordRoleManagement,
     editDiscordUserRoles,
     lookupDiscordUserRoles,
@@ -607,6 +615,10 @@ function setupResponsiveNavigation() {
     const toggle = document.getElementById('mobile-nav-toggle');
     const backdrop = document.getElementById('mobile-nav-backdrop');
     if (!header || !headerContent || !brand || !nav || !headerRow || !tools || !search || !roleControl || !toggle || !backdrop) return;
+
+    const updateScrollState = () => header.classList.toggle('page-scrolled', window.scrollY > 8);
+    window.addEventListener('scroll', updateScrollState, { passive: true });
+    updateScrollState();
 
     let updateScheduled = false;
     let compactLayout = false;

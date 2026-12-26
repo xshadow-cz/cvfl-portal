@@ -2,7 +2,7 @@
  * CVFL Portál - Administrace, Tvorba Zápasů, Registrace Hráčů a Statistiky
  */
 
-import { state, teamsData, playersData, trainersData, refereesData, matchesData, suspensionsData } from './state.js';
+import { state, teamsData, playersData, trainersData, refereesData, matchesData, stadiumsData, suspensionsData } from './state.js';
 import { showToast, openConfirmModal } from './ui.js';
 import { logDKAction } from './disciplinary.js';
 import { renderMatches } from './matches.js';
@@ -16,7 +16,7 @@ import { getMatchRoundLabel, getRoundFilterOptions, matchesRoundFilter } from '.
 import { getTeamLogoMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import {
     apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTrainer, apiCreateTeam,
-    apiUpdateTeam, apiDeleteTeam, apiGetDiscordUsers, apiSetDiscordUserRoles,
+    apiUpdateTeam, apiDeleteTeam, apiCreateStadium, getStadiumImageUrl, apiGetDiscordUsers, apiSetDiscordUserRoles,
     apiCreateDiscordInvite, apiRevokeDiscordUserAccess, apiGetDiscordInvites, apiRevokeDiscordInvite,
     apiGetDiscordUser, apiGetAdminAuditLogs,
     apiSetCompetitionVisibility
@@ -56,15 +56,28 @@ export function updateCreateMatchTeams() {
     }
 }
 
-export function submitCreateMatch() {
+function updateCreateMatchStadiumSelect() {
+    const select = document.getElementById('create-match-stadium');
+    if (!select) return;
+    const availableStadiums = stadiumsData.filter(stadium => stadium.hasImage);
+    select.innerHTML = `<option value="">${availableStadiums.length ? 'Vyberte stadion' : 'Nejprve přidejte stadion s WebP'}</option>` +
+        availableStadiums.map(stadium => `<option value="${escapeTeamName(stadium.name)}">${escapeTeamName(stadium.name)}</option>`).join('');
+    select.disabled = availableStadiums.length === 0;
+}
+
+export async function submitCreateMatch() {
     const comp = document.getElementById('create-match-comp').value;
     const roundVal = document.getElementById('create-match-round').value;
     const postseasonRound = /^stage:(Skupina o (?:titul|udržení)) — (\d+)\. kolo$/.exec(roundVal);
     const dateVal = document.getElementById('create-match-date').value;
-    const stadiumVal = document.getElementById('create-match-stadium').value.trim() || 'TBD';
+    const stadiumVal = document.getElementById('create-match-stadium').value;
     const homeId = parseInt(document.getElementById('create-match-home').value);
     const awayId = parseInt(document.getElementById('create-match-away').value);
 
+    if (!stadiumVal) {
+        showToast('Před vytvořením utkání vyberte stadion s obrázkem WebP.', true);
+        return;
+    }
     if (homeId === awayId) {
         showToast("Domácí a hostující tým nesmí být stejný!", true);
         return;
@@ -107,14 +120,120 @@ export function submitCreateMatch() {
         events: []
     };
 
+    try {
+        await apiCreateMatch(newMatch);
+    } catch (error) {
+        showToast(`Utkání se nepodařilo vytvořit: ${error.message}`, true);
+        return;
+    }
     matchesData.push(newMatch);
-    apiCreateMatch(newMatch);
     showToast("Nové utkání bylo úspěšně vytvořeno!");
     renderMatches();
     renderDashboard();
     renderCompetitions();
     renderRefereeAssignments();
     renderAdminMatchesDeleteList();
+}
+
+async function readStadiumWebp(input) {
+    const file = input?.files?.[0];
+    if (!file) throw new Error('Vyberte obrázek stadionu ve formátu WebP.');
+    if (!/\.webp$/i.test(file.name) || file.size > 5_000_000) {
+        throw new Error('Obrázek stadionu musí být WebP do 5 MB.');
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const signature = bytes.length >= 12 &&
+        String.fromCharCode(...bytes.subarray(0, 4)) === 'RIFF' &&
+        String.fromCharCode(...bytes.subarray(8, 12)) === 'WEBP';
+    if (!signature) throw new Error('Vybraný soubor není platný obrázek WebP.');
+    try {
+        const bitmap = await createImageBitmap(file);
+        bitmap.close();
+    } catch {
+        throw new Error('Obrázek WebP se nepodařilo načíst.');
+    }
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+            if (typeof reader.result !== 'string') {
+                reject(new Error('Obrázek stadionu se nepodařilo načíst.'));
+                return;
+            }
+            const payload = reader.result.split(',', 2)[1];
+            if (!payload) {
+                reject(new Error('Obrázek stadionu se nepodařilo načíst.'));
+                return;
+            }
+            resolve(`data:image/webp;base64,${payload}`);
+        };
+        reader.onerror = () => reject(new Error('Obrázek stadionu se nepodařilo načíst.'));
+        reader.readAsDataURL(file);
+    });
+}
+
+export async function submitAdminAddStadium(event) {
+    event.preventDefault();
+    const nameInput = document.getElementById('admin-add-stadium-name');
+    const imageInput = document.getElementById('admin-add-stadium-image');
+    const name = nameInput.value.trim();
+    if (!name) {
+        showToast('Zadejte název stadionu.', true);
+        return;
+    }
+    try {
+        const image = await readStadiumWebp(imageInput);
+        const result = await apiCreateStadium({ name, image });
+        const existing = stadiumsData.find(stadium => stadium.id === result.id);
+        if (existing) {
+            existing.name = name;
+            existing.hasImage = true;
+        } else {
+            stadiumsData.push({ id: result.id, name, hasImage: true });
+        }
+        nameInput.value = '';
+        imageInput.value = '';
+        renderAdminStadiumsList();
+        updateCreateMatchStadiumSelect();
+        renderDashboard();
+        showToast(result.updated ? `Obrázek stadionu ${name} byl aktualizován.` : `Stadion ${name} byl přidán.`);
+    } catch (error) {
+        showToast(`Stadion se nepodařilo uložit: ${error.message}`, true);
+    }
+}
+
+export function prepareStadiumImageUpload(stadiumId) {
+    const stadium = stadiumsData.find(item => item.id === stadiumId);
+    const nameInput = document.getElementById('admin-add-stadium-name');
+    const imageInput = document.getElementById('admin-add-stadium-image');
+    if (!stadium || !nameInput || !imageInput) return;
+    nameInput.value = stadium.name;
+    imageInput.focus();
+    imageInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+export function renderAdminStadiumsList() {
+    const list = document.getElementById('admin-stadiums-list');
+    if (!list) return;
+    if (!stadiumsData.length) {
+        list.innerHTML = '<p class="p-3 text-center text-xs text-gray-400">Zatím nejsou přidány žádné stadiony.</p>';
+        return;
+    }
+    list.innerHTML = stadiumsData.map(stadium => `
+        <div class="admin-data-row flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex min-w-0 items-center gap-3">
+                ${stadium.hasImage
+                    ? `<img src="${escapeTeamName(getStadiumImageUrl(stadium.id))}" alt="" class="h-16 w-24 shrink-0 rounded-lg object-cover">`
+                    : '<div class="h-16 w-24 shrink-0 rounded-lg border border-dashed border-[#1e307d]"></div>'}
+                <div class="min-w-0">
+                    <p class="truncate font-bold text-white">${escapeTeamName(stadium.name)}</p>
+                    <p class="text-xs ${stadium.hasImage ? 'text-[#05fda3]' : 'text-amber-300'}">${stadium.hasImage ? 'WebP nahrán' : 'Doplňte obrázek WebP'}</p>
+                </div>
+            </div>
+            <button type="button" onclick="prepareStadiumImageUpload(${Number(stadium.id)})" class="shrink-0 rounded-lg border border-[#1e307d] px-3 py-2 text-xs font-bold text-white hover:bg-[#13236b]">
+                ${stadium.hasImage ? 'Změnit obrázek' : 'Nahrát WebP'}
+            </button>
+        </div>
+    `).join('');
 }
 
 export async function toggleExtraSection(secId, isShown) {
@@ -148,6 +267,7 @@ export async function toggleExtraSection(secId, isShown) {
 export function renderAdmin() {
     updateAdminStats();
     updateCreateMatchTeams();
+    updateCreateMatchStadiumSelect();
     ['nadstavba', 'baraz', 'molcup'].forEach(section => {
         const checkbox = document.getElementById(`toggle-sec-${section}`);
         const button = document.getElementById(`comp-btn-${section}`);
@@ -168,6 +288,7 @@ export function renderAdmin() {
     const maintenanceToggle = document.getElementById('admin-maintenance-toggle');
     if (maintenanceToggle) maintenanceToggle.checked = state.isMaintenanceMode;
     renderAdminTeamsList();
+    renderAdminStadiumsList();
     renderDiscordRoleManagement();
     onAdminMatchFilterChange(true);
     renderAdminMatchesDeleteList();
