@@ -341,7 +341,7 @@ window.openStatsModal = function(statKey = 'goals', { updateHistory = true } = {
 window.closeStatsModal = function() {
     if (window.location.pathname === '/statistiky-hracu') {
         if (window.history.state?.cvflDirectStatsEntry) {
-            window.history.replaceState(null, '', '/statistiky');
+            window.history.replaceState(null, '', '/');
             hideStatsPage();
             window.switchTab('dashboard', { updateHistory: false });
             return;
@@ -594,13 +594,12 @@ function renderDashboardMatchCards(matchList) {
 function renderDashboardNextMatch(match) {
     const container = document.getElementById('dashboard-next-match');
     if (!container) return;
-    const dashboard = document.getElementById('tab-dashboard');
     if (nextMatchCountdownInterval !== null) {
         window.clearInterval(nextMatchCountdownInterval);
         nextMatchCountdownInterval = null;
     }
     if (!match) {
-        if (dashboard) dashboard.style.setProperty('--dashboard-stadium-image', 'url("/assets/juliska.webp")');
+        container.style.setProperty('--dashboard-stadium-image', 'url("/assets/juliska.webp")');
         container.innerHTML = `
             <div class="dashboard-next-match-empty">
                 <div>
@@ -615,7 +614,7 @@ function renderDashboardNextMatch(match) {
     const away = teamsData.find(team => team.id === match.awayTeamId);
     const stadium = stadiumsData.find(item => item.name === match.stadium && item.hasImage);
     const backgroundImage = stadium ? getStadiumImageUrl(stadium.id) : '/assets/juliska.webp';
-    if (dashboard) dashboard.style.setProperty('--dashboard-stadium-image', `url("${backgroundImage}")`);
+    container.style.setProperty('--dashboard-stadium-image', `url("${backgroundImage}")`);
     const matchDate = new Date(match.matchDate);
     const validDate = !Number.isNaN(matchDate.getTime());
     const dateLabel = validDate

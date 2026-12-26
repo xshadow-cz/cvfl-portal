@@ -133,7 +133,56 @@ main .grid > * {
 }
 
 #app-header.nav-compact #header-content > div {
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 0.5rem;
+}
+
+#app-header.nav-compact #header-brand img {
+    width: clamp(96px, 28vw, 140px);
+}
+
+#app-header.nav-compact #mobile-nav-toggle {
+    width: 3.5rem;
+    height: 3.5rem;
+}
+
+#app-header.nav-compact #header-tools {
+    margin-left: auto;
+    gap: 0.35rem;
+}
+
+#app-header.nav-compact #header-tools > .relative > button {
+    gap: 0.4rem;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.75rem;
+}
+
+#app-header.nav-compact #active-role-badge {
+    max-width: 6rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 479px) {
+    #app-header.nav-compact #header-brand img {
+        width: clamp(80px, 24vw, 100px);
+    }
+
+    #app-header.nav-compact #mobile-nav-toggle {
+        width: 2.8rem;
+        height: 2.8rem;
+    }
+
+    #app-header.nav-compact #header-tools > .relative > button {
+        gap: 0.25rem;
+        padding: 0.3rem 0.4rem;
+    }
+
+    #app-header.nav-compact #active-role-badge {
+        max-width: 3.6rem;
+        padding: 0.2rem 0.3rem;
+        font-size: 0.5rem;
+    }
 }
 
 #app-header.nav-compact #global-search {
@@ -170,9 +219,9 @@ main .grid > * {
 
 #nav-links.mobile-nav-panel a {
     display: flex;
-    min-height: 2.75rem;
+    min-height: 3.5rem;
     align-items: center;
-    padding: 0.65rem 0.75rem;
+    padding: 0.85rem 1rem;
 }
 
 #nav-links.mobile-nav-panel a.hidden {

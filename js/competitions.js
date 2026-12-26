@@ -4,6 +4,118 @@
 
 import { state, teamsData, matchesData } from './state.js';
 import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
+import { getMatchStatusLabel } from './match-status.js';
+
+const selectedLeagueFixtureRounds = new Map();
+
+function getRegularLeagueMatches(competition) {
+    return matchesData.filter(match =>
+        match.competition === competition &&
+        !String(match.cupStage || '').startsWith('Skupina o ') &&
+        Number.isInteger(Number(match.round)) &&
+        Number(match.round) > 0
+    );
+}
+
+function getLeagueFixtureRounds(competition) {
+    return [...new Set(getRegularLeagueMatches(competition).map(match => Number(match.round)))]
+        .sort((a, b) => a - b);
+}
+
+function formatLeagueFixtureDate(match) {
+    const rawDate = String(match.matchDate || '').trim();
+    if (!rawDate || ['TBA', 'TBD'].includes(rawDate.toUpperCase())) return 'Termín bude upřesněn';
+    const date = new Date(rawDate);
+    if (Number.isNaN(date.getTime())) return escapeTeamName(rawDate);
+    return `${date.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short' })} · ${date.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+function renderLeagueFixtures(competition) {
+    const matches = getRegularLeagueMatches(competition);
+    const rounds = getLeagueFixtureRounds(competition);
+    if (!rounds.length) {
+        return `<section class="mt-8 border-t border-[#1e307d] pt-5">
+            <h3 class="text-lg font-black text-white">Utkání ligy</h3>
+            <p class="mt-3 text-sm text-gray-400">Zatím nejsou naplánována žádná utkání této soutěže.</p>
+        </section>`;
+    }
+
+    let selectedRound = selectedLeagueFixtureRounds.get(competition);
+    if (!rounds.includes(selectedRound)) {
+        const now = Date.now();
+        const scheduled = matches
+            .filter(match => match.status === 'Scheduled')
+            .sort((a, b) => {
+                const aTime = Date.parse(a.matchDate);
+                const bTime = Date.parse(b.matchDate);
+                const aFuture = Number.isFinite(aTime) && aTime > now;
+                const bFuture = Number.isFinite(bTime) && bTime > now;
+                if (aFuture && bFuture) return aTime - bTime;
+                if (aFuture !== bFuture) return aFuture ? -1 : 1;
+                return Number(a.round) - Number(b.round);
+            })[0];
+        selectedRound = scheduled ? Number(scheduled.round) : rounds[rounds.length - 1];
+        selectedLeagueFixtureRounds.set(competition, selectedRound);
+    }
+
+    const roundIndex = rounds.indexOf(selectedRound);
+    const roundMatches = matches
+        .filter(match => Number(match.round) === selectedRound)
+        .sort((a, b) => {
+            const aTime = Date.parse(a.matchDate);
+            const bTime = Date.parse(b.matchDate);
+            const aValid = Number.isFinite(aTime);
+            const bValid = Number.isFinite(bTime);
+            if (aValid && bValid) return aTime - bTime;
+            if (aValid !== bValid) return aValid ? -1 : 1;
+            return Number(a.id) - Number(b.id);
+        });
+
+    return `<section class="mt-8 border-t border-[#1e307d] pt-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="flex items-center gap-2 text-lg font-black text-white">
+                ${getCompetitionLogoMarkup(competition, 'h-6 w-6')}
+                <span>Utkání ligy</span>
+            </h3>
+            <div class="flex items-center gap-3">
+                <button type="button" data-fixture-round-step="-1" data-fixture-competition="${competition}" data-fixture-round="${selectedRound}" aria-label="Zobrazit předchozí kolo" ${roundIndex === 0 ? 'disabled' : ''} class="inline-flex items-center gap-2 rounded-lg border border-[#1e307d] px-3 py-2 text-sm font-bold text-gray-200 transition hover:bg-[#13236b] disabled:cursor-not-allowed disabled:opacity-40">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Předchozí kolo</span>
+                </button>
+                <strong class="whitespace-nowrap text-sm text-white">${selectedRound}. kolo</strong>
+                <button type="button" data-fixture-round-step="1" data-fixture-competition="${competition}" data-fixture-round="${selectedRound}" aria-label="Zobrazit následující kolo" ${roundIndex === rounds.length - 1 ? 'disabled' : ''} class="inline-flex items-center gap-2 rounded-lg border border-[#1e307d] px-3 py-2 text-sm font-bold text-gray-200 transition hover:bg-[#13236b] disabled:cursor-not-allowed disabled:opacity-40">
+                    <span>Další kolo</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+        <div class="mt-4 divide-y divide-[#1e307d]">
+            ${roundMatches.length ? roundMatches.map(match => {
+                const home = teamsData.find(team => String(team.id) === String(match.homeTeamId));
+                const away = teamsData.find(team => String(team.id) === String(match.awayTeamId));
+                const hasScore = ['Completed', 'In_Progress'].includes(match.status) &&
+                    match.homeScore !== null && match.homeScore !== undefined && match.homeScore !== '' &&
+                    match.awayScore !== null && match.awayScore !== undefined && match.awayScore !== '';
+                const score = hasScore
+                    ? `${match.homeScore}:${match.awayScore}`
+                    : match.status === 'Postponed' ? 'Odloženo' : '—';
+                const status = getMatchStatusLabel(match.status);
+                return `<article class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-4 sm:gap-x-6">
+                    <div class="min-w-0 justify-self-end text-right">
+                        ${home ? getTeamProfileLinkMarkup(home, { useShortName: true, logoClassName: 'h-6 w-6 sm:h-7 sm:w-7' }) : '<span class="text-sm text-gray-300">Domácí</span>'}
+                    </div>
+                    <strong class="whitespace-nowrap rounded-lg bg-[#13236b] px-3 py-2 text-center font-mono text-base font-black text-white sm:px-4 sm:text-lg">${score}</strong>
+                    <div class="min-w-0 justify-self-start">
+                        ${away ? getTeamProfileLinkMarkup(away, { useShortName: true, logoClassName: 'h-6 w-6 sm:h-7 sm:w-7' }) : '<span class="text-sm text-gray-300">Hosté</span>'}
+                    </div>
+                    <div class="col-span-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-400">
+                        <span>${status}</span>
+                        <span>${formatLeagueFixtureDate(match)}</span>
+                        ${match.stadium && !['TBA', 'TBD'].includes(String(match.stadium).trim().toUpperCase()) ? `<span><i class="fa-solid fa-location-dot mr-1" aria-hidden="true"></i>${escapeTeamName(match.stadium)}</span>` : ''}
+                    </div>
+                </article>`;
+            }).join('') : '<p class="py-5 text-sm text-gray-400">Pro toto kolo zatím nejsou evidována žádná utkání.</p>'}
+        </div>
+    </section>`;
+}
 
 export function getCompetitionLogoMarkup(competition, className = 'h-5 w-5') {
     const name = String(competition || '');
@@ -411,7 +523,19 @@ export function renderCompetitions() {
             ` : ''}
 
             ${renderDeductionsFooter(teams)}
+            ${renderLeagueFixtures(targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga')}
         `;
+        container.querySelectorAll('[data-fixture-round-step]').forEach(button => {
+            button.addEventListener('click', () => {
+                const competition = button.dataset.fixtureCompetition;
+                const rounds = getLeagueFixtureRounds(competition);
+                const currentIndex = rounds.indexOf(Number(button.dataset.fixtureRound));
+                const nextRound = rounds[currentIndex + Number(button.dataset.fixtureRoundStep)];
+                if (nextRound === undefined) return;
+                selectedLeagueFixtureRounds.set(competition, nextRound);
+                renderCompetitions();
+            });
+        });
     } else if (state.activeCompTab === 'nadstavba') {
         const leagueTeams = getBaseLeagueTable('1_Liga');
         const titleGroup = getPlayoffGroupTable('Skupina o titul', leagueTeams.slice(0, 4));

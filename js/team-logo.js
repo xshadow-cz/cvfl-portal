@@ -1,6 +1,6 @@
 export function getTeamLogoMarkup(team, className = 'h-6 w-6') {
     if (!team?.logo) return '';
-    return `<img src="${team.logo}" alt="" class="inline-block ${className} shrink-0 rounded-md object-contain bg-[#0e1a4f] align-middle">`;
+    return `<img src="${team.logo}" alt="" class="inline-block ${className} shrink-0 rounded-md object-contain align-middle">`;
 }
 
 export function getTeamShortName(team) {

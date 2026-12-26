@@ -195,6 +195,24 @@ html.dark #app-header.page-scrolled {
     );
 }
 
+html.dark #app-header.page-over-black {
+    background-image: linear-gradient(
+        to bottom,
+        rgba(5, 6, 8, 0.98) 0%,
+        rgba(5, 6, 8, 0.88) 55%,
+        rgba(5, 6, 8, 0.55) 100%
+    );
+}
+
+html.dark #app-header.page-over-black.page-scrolled {
+    background-image: linear-gradient(
+        to bottom,
+        rgba(5, 6, 8, 0.94) 0%,
+        rgba(5, 6, 8, 0.8) 65%,
+        rgba(5, 6, 8, 0.5) 100%
+    );
+}
+
 html.dark #header-content {
     width: 100%;
     max-width: none;
@@ -202,9 +220,13 @@ html.dark #header-content {
     padding-right: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right));
 }
 
+html.dark #header-brand img {
+    width: clamp(112px, 38vw, 160px);
+}
+
 @media (min-width: 640px) {
     html.dark #header-brand img {
-        width: clamp(90px, 7.5vw, 108px);
+        width: clamp(160px, 13vw, 192px);
     }
 }
 
@@ -326,38 +348,35 @@ html.dark main .divide-y > :not(:first-child) {
 
 .involvement-section {
     padding-top: 1.5rem;
+    padding-bottom: clamp(8rem, 18vh, 14rem);
 }
 
-#tab-dashboard {
+#tab-dashboard > .dashboard-overview-stats {
     position: relative;
     isolation: isolate;
 }
 
-#tab-dashboard::before {
+#tab-dashboard > .dashboard-overview-stats::before {
     position: absolute;
     z-index: -1;
-    top: -8rem;
+    top: 0;
     bottom: 0;
     left: calc(50% - 50vw);
     width: 100vw;
     background-image:
         linear-gradient(
             to bottom,
-            rgba(5, 6, 8, 0.38) 0%,
-            rgba(5, 6, 8, 0.3) 32%,
-            rgba(5, 6, 8, 0.52) 66%,
-            rgba(5, 6, 8, 0.94) 88%,
+            rgba(5, 6, 8, 0.5) 0%,
+            rgba(5, 6, 8, 0.4) 40%,
+            rgba(5, 6, 8, 0.75) 72%,
             #050608 100%
         ),
         linear-gradient(rgba(5, 6, 8, 0.55), rgba(5, 6, 8, 0.55)),
         var(--dashboard-stadium-image, url('/assets/juliska.webp'));
-    background-position: center, center, center;
+    background-position: center, center, center bottom;
     background-repeat: no-repeat;
     background-size: 100% 100%, 100% 100%, cover;
-    background-attachment: scroll, scroll, fixed;
     content: '';
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
     pointer-events: none;
 }
 
@@ -374,7 +393,33 @@ html.dark main .divide-y > :not(:first-child) {
 
 .dashboard-next-match-hero {
     position: relative;
+    isolation: isolate;
     min-height: clamp(28rem, 48vw, 40rem);
+}
+
+.dashboard-next-match-hero::before,
+.dashboard-next-match-empty::before {
+    position: absolute;
+    z-index: -1;
+    top: -12rem;
+    bottom: 0;
+    left: calc(50% - 50vw);
+    width: 100vw;
+    background-image:
+        linear-gradient(
+            to bottom,
+            rgba(5, 6, 8, 0.42) 0%,
+            rgba(5, 6, 8, 0.35) 48%,
+            rgba(5, 6, 8, 0.62) 76%,
+            #050608 100%
+        ),
+        linear-gradient(rgba(5, 6, 8, 0.48), rgba(5, 6, 8, 0.48)),
+        var(--dashboard-stadium-image, url('/assets/juliska.webp'));
+    background-position: center, center, center bottom;
+    background-repeat: no-repeat;
+    background-size: 100% 100%, 100% 100%, cover;
+    content: '';
+    pointer-events: none;
 }
 
 .dashboard-next-match-content {
@@ -405,7 +450,7 @@ html.dark main .divide-y > :not(:first-child) {
 
 .dashboard-next-match-team-link {
     color: #fff;
-    font-size: clamp(1.7rem, 4vw, 3.5rem);
+    font-size: clamp(2.5rem, 6vw, 5.25rem);
     font-weight: 900;
     line-height: 1.1;
     text-decoration-color: transparent;
@@ -426,7 +471,7 @@ html.dark main .divide-y > :not(:first-child) {
 
 .dashboard-next-match-meta span {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
 }
 
 .dashboard-next-match-action {
@@ -520,6 +565,8 @@ html.dark main .divide-y > :not(:first-child) {
 
 .dashboard-next-match-empty {
     display: flex;
+    position: relative;
+    isolation: isolate;
     min-height: clamp(22rem, 38vw, 32rem);
     align-items: flex-end;
     padding: clamp(1.5rem, 4vw, 4rem);
@@ -590,10 +637,6 @@ html.dark main .divide-y > :not(:first-child) {
 }
 
 @media (max-width: 639px) {
-    #tab-dashboard::before {
-        top: -6rem;
-    }
-
     .dashboard-next-match-hero {
         min-height: 34rem;
     }

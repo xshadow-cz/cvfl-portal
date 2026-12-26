@@ -72,41 +72,40 @@
     <!-- Main Navigation Bar -->
     <header id="app-header" class="sticky top-0 z-30">
         <div id="header-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16 items-center gap-3">
-                <button id="mobile-nav-toggle" type="button" aria-label="Otevřít navigaci" aria-controls="nav-links" aria-expanded="false" class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#1e307d] text-white hover:bg-[#13236b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#aefb12]">
-                    <i class="fa-solid fa-bars text-lg"></i>
+            <div class="flex justify-between h-32 items-center gap-3">
+                <button id="mobile-nav-toggle" type="button" aria-label="Otevřít navigaci" aria-controls="nav-links" aria-expanded="false" class="hidden h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-[#1e307d] text-white hover:bg-[#13236b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#aefb12]">
+                    <i class="fa-solid fa-bars text-2xl"></i>
                 </button>
                 <!-- Logo & Brand -->
-                <a id="header-brand" href="/statistiky" class="flex shrink-0 items-center space-x-3 cursor-pointer" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('dashboard'); }">
+                <a id="header-brand" href="/" class="flex shrink-0 items-center space-x-3 cursor-pointer" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('dashboard'); }">
                     <img src="/assets/cvfl-portal-logo.webp" alt="CVFL Portál" class="h-auto w-32 object-contain">
                 </a>
 
                 <!-- Desktop Navigation Links -->
-                <nav id="nav-links" aria-label="Hlavní navigace" class="flex shrink-0 items-center space-x-1 lg:space-x-2 text-sm font-bold">
-                    <a href="/statistiky" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('dashboard'); }" id="nav-dashboard" class="px-3 py-2 text-[#aefb12] transition-colors"><i class="fa-solid fa-chart-pie mr-2"></i>Přehled</a>
-                    <a href="/souteze" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('competitions'); }" id="nav-competitions" class="px-3 py-2 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-list mr-2"></i>Soutěže</a>
-                    <a href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" id="nav-matches" class="px-3 py-2 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-calendar-days mr-2"></i>Zápasy</a>
-                    <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-3 py-2 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
-                    <a href="/rozhodci" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-3 py-2 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Rozhodčí</a>
-                    <a href="/komise" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('disciplinary'); }" id="nav-disciplinary" class="px-3 py-2 text-gray-300 transition-colors hover:text-white role-perm-admin role-perm-dk role-perm-ref-mgr role-perm-team-mgr role-perm-referee role-perm-delegate"><i class="fa-solid fa-gavel mr-2"></i>Disciplinárka</a>
+                <nav id="nav-links" aria-label="Hlavní navigace" class="flex shrink-0 items-center space-x-1 lg:space-x-2 text-xl font-bold">
+                    <a href="/souteze" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('competitions'); }" id="nav-competitions" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-list mr-2"></i>Soutěže</a>
+                    <a href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" id="nav-matches" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-calendar-days mr-2"></i>Zápasy</a>
+                    <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
+                    <a href="/rozhodci" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Rozhodčí</a>
+                    <a href="/komise" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('disciplinary'); }" id="nav-disciplinary" class="px-4 py-3 text-gray-300 transition-colors hover:text-white role-perm-admin role-perm-dk role-perm-ref-mgr role-perm-team-mgr role-perm-referee role-perm-delegate"><i class="fa-solid fa-gavel mr-2"></i>Disciplinárka</a>
                 </nav>
 
                 <!-- Search & User Role Badge -->
-                <div id="header-tools" class="flex shrink-0 items-center space-x-3">
+                <div id="header-tools" class="flex shrink-0 items-center space-x-4">
                     <div id="header-search" role="search" class="relative">
-                        <input type="text" id="global-search" oninput="handleGlobalSearch(this.value)" placeholder="Hledat hráče, tým..." class="w-40 lg:w-56 bg-[#13236b] border border-[#1e307d] text-xs rounded-lg pl-8 pr-3 py-2 text-white focus:outline-none focus:border-[#aefb12]">
-                        <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-gray-400 text-xs"></i>
-                        <div id="search-results" class="hidden absolute left-0 right-0 top-10 bg-[#0e1a4f] border border-[#1e307d] rounded-lg shadow-2xl z-50 max-h-60 overflow-y-auto text-xs p-2"></div>
+                        <input type="text" id="global-search" oninput="handleGlobalSearch(this.value)" placeholder="Hledat hráče, tým..." class="w-56 lg:w-72 bg-[#13236b] border border-[#1e307d] text-base rounded-lg pl-10 pr-4 py-3 text-white focus:outline-none focus:border-[#aefb12]">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-4 text-gray-400 text-base"></i>
+                        <div id="search-results" class="hidden absolute left-0 right-0 top-16 bg-[#0e1a4f] border border-[#1e307d] rounded-lg shadow-2xl z-50 max-h-60 overflow-y-auto text-sm p-3"></div>
                     </div>
 
-                    <div class="relative flex shrink-0 items-center gap-2">
-                        <button onclick="toggleRoleSelector()" class="flex items-center space-x-2 bg-[#13236b] hover:bg-[#1e307d] p-1.5 pl-3 rounded-lg text-xs font-bold border border-[#1e307d]">
-                            <span id="active-role-badge" class="px-2 py-0.5 rounded text-[10px] bg-[#e91e63] text-white uppercase font-black">Vedení Ligy</span>
-                            <i class="fa-solid fa-chevron-down text-[10px] text-gray-400"></i>
+                    <div class="relative flex shrink-0 items-center gap-3">
+                        <button onclick="toggleRoleSelector()" class="flex items-center space-x-3 bg-[#13236b] hover:bg-[#1e307d] p-3 pl-5 rounded-lg text-base font-bold border border-[#1e307d]">
+                            <span id="active-role-badge" class="px-3 py-1 rounded text-xs bg-[#e91e63] text-white uppercase font-black">Vedení Ligy</span>
+                            <i class="fa-solid fa-chevron-down text-sm text-gray-400"></i>
                         </button>
-                        <div id="role-dropdown" class="hidden absolute right-0 top-10 w-64 bg-[#0e1a4f] border border-[#1e307d] rounded-xl shadow-2xl z-50 p-2 text-xs">
-                            <div class="px-2 py-1 font-black text-gray-400 uppercase text-[10px] border-b border-[#1e307d] mb-1">Přepnout Uživatelskou Roli</div>
-                            <button data-role-option="Admin" onclick="setUserRole('Admin')" class="w-full text-left px-2 py-1.5 rounded hover:bg-[#e91e63]/20 hover:text-[#e91e63] flex justify-between items-center text-white">
+                        <div id="role-dropdown" class="hidden absolute right-0 top-20 w-72 bg-[#0e1a4f] border border-[#1e307d] rounded-xl shadow-2xl z-50 p-3 text-sm">
+                            <div class="px-3 py-2 font-black text-gray-400 uppercase text-xs border-b border-[#1e307d] mb-2">Přepnout Uživatelskou Roli</div>
+                            <button data-role-option="Admin" onclick="setUserRole('Admin')" class="w-full text-left px-3 py-2 rounded hover:bg-[#e91e63]/20 hover:text-[#e91e63] flex justify-between items-center text-white">
                                 <span>Vedení Ligy</span> <i class="fa-solid fa-crown text-[#e91e63]"></i>
                             </button>
                             <button data-role-option="Referee_Manager" onclick="setUserRole('Referee_Manager')" class="w-full text-left px-2 py-1.5 rounded hover:bg-[#7f7f7f]/20 hover:text-gray-300 flex justify-between items-center text-white">
@@ -621,7 +620,7 @@
     <footer class="site-footer">
         <div class="site-footer-inner">
             <div class="site-footer-brand">
-                <a id="site-footer-brand" href="/statistiky" aria-label="CVFL">
+                <a id="site-footer-brand" href="/" aria-label="CVFL">
                     <img src="/assets/cvfl-landmark.png" alt="CVFL">
                 </a>
                 <p>Oficiální portál Czech Virtual Football League.</p>

@@ -14,7 +14,7 @@ import { renderAdmin } from './admin.js';
 import { getTeamShortName, escapeTeamName } from './team-logo.js';
 
 const tabPaths = {
-    dashboard: '/statistiky',
+    dashboard: '/',
     competitions: '/souteze',
     matches: '/zapasy',
     teams: '/tymy',
@@ -110,6 +110,8 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         closeSpecificModal('modal-match-protocol');
     }
     state.activeTab = tabId;
+    const header = document.getElementById('app-header');
+    if (header) header.classList.toggle('page-over-black', tabId !== 'dashboard');
     const tabPath = getTabPath(tabId);
     if (tabPath && window.location.pathname !== tabPath) {
         if (updateHistory) {
