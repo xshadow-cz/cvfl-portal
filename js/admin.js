@@ -868,6 +868,6 @@ export function updateAdminStats() {
     const elPlayers = document.getElementById('dash-stat-players');
     const elReferees = document.getElementById('dash-stat-referees');
 
-    if (elPlayers) elPlayers.textContent = `${playersData.filter(player => !player.isArchived).length} Hráčů`;
-    if (elReferees) elReferees.textContent = `${state.refereeCount || refereesData.length} Rozhodčích`;
+    if (elPlayers) elPlayers.textContent = String(playersData.filter(player => !player.isArchived).length);
+    if (elReferees) elReferees.textContent = String(state.refereeCount || refereesData.length);
 }

@@ -165,10 +165,21 @@ html.dark body {
     color: #e5e7eb;
 }
 
-html.dark #app-header,
 html.dark #system-banner {
     background-color: #090b0e;
     border-color: #202329;
+    box-shadow: none;
+}
+
+html.dark #app-header {
+    background-color: transparent;
+    background-image: linear-gradient(
+        to bottom,
+        rgba(5, 6, 8, 0.92) 0%,
+        rgba(5, 6, 8, 0.72) 55%,
+        rgba(5, 6, 8, 0) 100%
+    );
+    border-color: transparent;
     box-shadow: none;
 }
 
@@ -285,14 +296,14 @@ html.dark main .divide-y > :not(:first-child) {
     isolation: isolate;
     gap: 1.25rem;
     margin-block: 3rem;
-    padding-block: 3rem 6rem;
+    padding-block: 6rem;
 }
 
 #tab-dashboard > .dashboard-overview-stats::before {
     position: absolute;
     z-index: -1;
-    top: -2rem;
-    bottom: -2rem;
+    top: -4rem;
+    bottom: -4rem;
     left: 50%;
     width: 100vw;
     transform: translateX(-50%);
@@ -300,18 +311,20 @@ html.dark main .divide-y > :not(:first-child) {
         linear-gradient(
             to bottom,
             #050608 0%,
-            rgba(5, 6, 8, 0.94) 6%,
-            rgba(5, 6, 8, 0) 24%,
-            rgba(5, 6, 8, 0) 70%,
-            rgba(5, 6, 8, 0.94) 90%,
+            rgba(5, 6, 8, 0.94) 12%,
+            rgba(5, 6, 8, 0) 36%,
+            rgba(5, 6, 8, 0) 64%,
+            rgba(5, 6, 8, 0.94) 88%,
             #050608 100%
         ),
         linear-gradient(rgba(5, 6, 8, 0.72), rgba(5, 6, 8, 0.72)),
         url('/assets/juliska.webp');
-    background-position: center;
+    background-position: center, center, center 30%;
     background-repeat: no-repeat;
     background-size: 100% 100%, 100% 100%, cover;
     content: '';
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 66%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 66%, transparent 100%);
     pointer-events: none;
 }
 

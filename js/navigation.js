@@ -124,7 +124,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         const nav = document.getElementById(`nav-${tab}`);
         if (el) el.classList.add('hidden');
         if (nav) {
-            nav.classList.remove('text-[#aefb12]', 'bg-[#aefb12]/10');
+            nav.classList.remove('text-[#aefb12]');
             nav.classList.add('text-gray-300');
         }
     });
@@ -133,7 +133,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     const activeNav = document.getElementById(`nav-${tabId}`);
     if (activeEl) activeEl.classList.remove('hidden');
     if (activeNav) {
-        activeNav.classList.add('text-[#aefb12]', 'bg-[#aefb12]/10');
+        activeNav.classList.add('text-[#aefb12]');
         activeNav.classList.remove('text-gray-300');
     }
 

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>CVFL Portál - Systém Vedení a Správy Soutěží</title>
+    <link rel="icon" type="image/webp" href="/assets/cvfl-portal-logo.webp">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -69,7 +70,7 @@
     </div>
 
     <!-- Main Navigation Bar -->
-    <header id="app-header" class="bg-[#0e1a4f] border-b border-[#1e307d] sticky top-0 z-30 shadow-lg">
+    <header id="app-header" class="sticky top-0 z-30">
         <div id="header-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16 items-center gap-3">
                 <button id="mobile-nav-toggle" type="button" aria-label="Otevřít navigaci" aria-controls="nav-links" aria-expanded="false" class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#1e307d] text-white hover:bg-[#13236b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#aefb12]">
@@ -77,20 +78,17 @@
                 </button>
                 <!-- Logo & Brand -->
                 <a id="header-brand" href="/statistiky" class="flex shrink-0 items-center space-x-3 cursor-pointer" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('dashboard'); }">
-                    <img src="assets/cvfl-logo.png" alt="CVFL" class="h-10 w-10 object-contain">
-                    <div>
-                        <span class="font-black text-xl tracking-wider text-white">CVFL <span class="text-[#aefb12]">PORTÁL</span></span>
-                    </div>
+                    <img src="/assets/cvfl-portal-logo.webp" alt="CVFL Portál" class="h-auto w-32 object-contain">
                 </a>
 
                 <!-- Desktop Navigation Links -->
                 <nav id="nav-links" aria-label="Hlavní navigace" class="flex shrink-0 items-center space-x-1 lg:space-x-2 text-sm font-bold">
-                    <a href="/statistiky" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('dashboard'); }" id="nav-dashboard" class="px-3 py-2 rounded-lg text-[#aefb12] bg-[#aefb12]/10"><i class="fa-solid fa-chart-pie mr-2"></i>Přehled</a>
-                    <a href="/souteze" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('competitions'); }" id="nav-competitions" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300"><i class="fa-solid fa-list mr-2"></i>Soutěže</a>
-                    <a href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" id="nav-matches" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300"><i class="fa-solid fa-calendar-days mr-2"></i>Zápasy</a>
-                    <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
-                    <a href="/rozhodci" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300"><i class="fa-solid fa-user-ninja mr-2"></i>Rozhodčí</a>
-                    <a href="/komise" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('disciplinary'); }" id="nav-disciplinary" class="px-3 py-2 rounded-lg hover:bg-white/5 text-gray-300 role-perm-admin role-perm-dk role-perm-ref-mgr role-perm-team-mgr role-perm-referee role-perm-delegate"><i class="fa-solid fa-gavel mr-2"></i>Disciplinárka</a>
+                    <a href="/statistiky" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('dashboard'); }" id="nav-dashboard" class="px-3 py-2 text-[#aefb12] transition-colors"><i class="fa-solid fa-chart-pie mr-2"></i>Přehled</a>
+                    <a href="/souteze" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('competitions'); }" id="nav-competitions" class="px-3 py-2 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-list mr-2"></i>Soutěže</a>
+                    <a href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" id="nav-matches" class="px-3 py-2 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-calendar-days mr-2"></i>Zápasy</a>
+                    <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-3 py-2 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
+                    <a href="/rozhodci" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-3 py-2 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Rozhodčí</a>
+                    <a href="/komise" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('disciplinary'); }" id="nav-disciplinary" class="px-3 py-2 text-gray-300 transition-colors hover:text-white role-perm-admin role-perm-dk role-perm-ref-mgr role-perm-team-mgr role-perm-referee role-perm-delegate"><i class="fa-solid fa-gavel mr-2"></i>Disciplinárka</a>
                 </nav>
 
                 <!-- Search & User Role Badge -->
@@ -169,15 +167,15 @@
             <section aria-label="Statistiky portálu" class="dashboard-overview-stats grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div class="bg-[#0e1a4f] p-4 rounded-xl border border-[#1e307d] shadow-md">
                     <div class="text-gray-400 text-xs font-semibold uppercase"><i class="fa-solid fa-users mr-1 text-[#aefb12]"></i> Počet Registrovaných Hráčů</div>
-                    <div id="dash-stat-players" class="text-2xl font-black text-[#aefb12] mt-1">0 Hráčů</div>
+                    <div id="dash-stat-players" class="text-2xl font-black text-white mt-1">0</div>
                 </div>
                 <div class="bg-[#0e1a4f] p-4 rounded-xl border border-[#1e307d] shadow-md">
                     <div class="text-gray-400 text-xs font-semibold uppercase"><i class="fa-solid fa-user-ninja mr-1 text-[#05fda3]"></i> Počet Rozhodčích</div>
-                    <div id="dash-stat-referees" class="text-2xl font-black text-[#05fda3] mt-1">0 Rozhodčích</div>
+                    <div id="dash-stat-referees" class="text-2xl font-black text-white mt-1">0</div>
                 </div>
                 <div class="bg-[#0e1a4f] p-4 rounded-xl border border-[#1e307d] shadow-md">
                     <div class="text-gray-400 text-xs font-semibold uppercase"><i class="fa-solid fa-shield-halved mr-1 text-purple-400"></i> Počet Klubů</div>
-                    <div id="dash-stat-teams" class="text-2xl font-black text-purple-400 mt-1">0 Klubů</div>
+                    <div id="dash-stat-teams" class="text-2xl font-black text-white mt-1">0</div>
                 </div>
             </section>
 

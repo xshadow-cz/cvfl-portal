@@ -144,10 +144,6 @@ main .grid > * {
     display: inline-flex;
 }
 
-#app-header.nav-compact #header-brand.brand-title-hidden > div {
-    display: none;
-}
-
 #nav-links.mobile-nav-panel {
     position: fixed;
     z-index: 50;
@@ -257,12 +253,8 @@ main textarea,
     }
 
     #header-brand img {
-        width: 2.25rem;
-        height: 2.25rem;
-    }
-
-    #header-brand span {
-        font-size: 0.95rem;
+        width: min(6.5rem, 28vw);
+        height: auto;
     }
 
     #header-tools {

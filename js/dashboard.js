@@ -600,9 +600,9 @@ export function renderDashboard() {
     const rStat = document.getElementById('dash-stat-referees');
     const tStat = document.getElementById('dash-stat-teams');
 
-    if (pStat) pStat.textContent = `${playersData.filter(player => !player.isArchived).length} Hráčů`;
-    if (rStat) rStat.textContent = `${state.refereeCount || refereesData.length} Rozhodčích`;
-    if (tStat) tStat.textContent = `${teamsData.length} Klubů`;
+    if (pStat) pStat.textContent = String(playersData.filter(player => !player.isArchived).length);
+    if (rStat) rStat.textContent = String(state.refereeCount || refereesData.length);
+    if (tStat) tStat.textContent = String(teamsData.length);
 
     renderDashboardLeaderboards();
     renderDashboardLeagueTables();

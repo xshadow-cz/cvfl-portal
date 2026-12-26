@@ -599,7 +599,6 @@ function setupResponsiveNavigation() {
     const header = document.getElementById('app-header');
     const headerContent = document.getElementById('header-content');
     const brand = document.getElementById('header-brand');
-    const brandTitle = brand?.querySelector(':scope > div');
     const nav = document.getElementById('nav-links');
     const headerRow = nav?.parentElement;
     const tools = document.getElementById('header-tools');
@@ -607,7 +606,7 @@ function setupResponsiveNavigation() {
     const roleControl = document.getElementById('role-dropdown')?.parentElement;
     const toggle = document.getElementById('mobile-nav-toggle');
     const backdrop = document.getElementById('mobile-nav-backdrop');
-    if (!header || !headerContent || !brand || !brandTitle || !nav || !headerRow || !tools || !search || !roleControl || !toggle || !backdrop) return;
+    if (!header || !headerContent || !brand || !nav || !headerRow || !tools || !search || !roleControl || !toggle || !backdrop) return;
 
     let updateScheduled = false;
     let compactLayout = false;
@@ -622,7 +621,6 @@ function setupResponsiveNavigation() {
             header.classList.remove('nav-compact');
             compactLayout = false;
         }
-        brand.classList.remove('brand-title-hidden');
         const availableWidth = headerContent.clientWidth;
         const navWidth = Array.from(nav.children).reduce((total, link) => {
             if (!(link instanceof HTMLElement) || link.getClientRects().length === 0) return total;
@@ -637,9 +635,6 @@ function setupResponsiveNavigation() {
             document.body.append(nav);
             nav.classList.add('mobile-nav-panel');
             nav.prepend(search);
-            const compactHeaderWidth = toggle.getBoundingClientRect().width +
-                brand.getBoundingClientRect().width + tools.getBoundingClientRect().width + 32;
-            brand.classList.toggle('brand-title-hidden', compactHeaderWidth > availableWidth);
             if (wasOpen) {
                 nav.inert = false;
                 nav.setAttribute('aria-hidden', 'false');
@@ -754,8 +749,6 @@ async function initializeApp() {
         const brand = document.getElementById('header-brand');
         if (brand) {
             brand.href = '/';
-            const brandLabel = brand.querySelector('span span');
-            if (brandLabel) brandLabel.textContent = 'ADMIN';
         }
         const footerBrand = document.getElementById('site-footer-brand');
         if (footerBrand) footerBrand.href = '/';
