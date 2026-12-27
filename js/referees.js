@@ -112,7 +112,7 @@ export function renderRefereesMainTable() {
                     ${r.isRegistered ? '' : '<i class="fa-solid fa-xmark shrink-0 text-gray-500" title="Rozhodčí není zaregistrován do systému"></i>'}
                 </button>
             </td>
-            <td class="p-3 font-mono text-gray-300">${escapeTeamName(r.discordNick)}</td>
+            <td class="p-3 font-sans text-gray-300">${escapeTeamName(r.discordNick)}</td>
             <td class="p-3">${r.isRegistered
                 ? '<span class="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">Přihlášen</span>'
                 : '<span class="rounded bg-gray-800 px-2 py-0.5 text-[10px] font-bold text-gray-400">Nepřihlášen</span>'}</td>
@@ -471,7 +471,7 @@ export function openSlotPicker(matchId, role) {
                 <div onclick="selectRefereeForSlotById(${r.id})" class="p-3 bg-[#13236b] hover:bg-[#1e307d] rounded-xl cursor-pointer border border-[#1e307d] flex justify-between items-center transition">
                     <div>
                         <div class="font-bold text-white text-sm">${escapeTeamName(r.robloxNick)}</div>
-                        <div class="text-[10px] text-gray-400 font-mono">${escapeTeamName(r.discordNick)}</div>
+                        <div class="text-[10px] text-gray-400 font-sans">${escapeTeamName(r.discordNick)}</div>
                     </div>
                     <div class="flex items-center space-x-2">
                         <span class="px-2 py-0.5 bg-[#aefb12]/20 text-[#aefb12] rounded font-bold text-[10px]">Licence ${r.license}</span>

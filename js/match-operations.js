@@ -9,7 +9,7 @@ import { renderMatches } from './matches.js';
 import { renderDashboard } from './dashboard.js';
 import { renderCompetitions } from './competitions.js';
 import { renderTeams } from './teams.js';
-import { apiForfeitMatch, apiCancelMatchForfeit } from './api.js';
+import { apiForfeitMatch, apiCancelMatchForfeit, apiSaveMatch } from './api.js';
 import { getTeamShortName, escapeTeamName } from './team-logo.js';
 import { getRoundFilterOptions, matchesRoundFilter } from './match-rounds.js';
 
@@ -231,10 +231,15 @@ export function onRescheduleRoundChange() {
     }
 }
 
-export function executeReschedule() {
-    const matchId = parseInt(document.getElementById('reschedule-match-select').value);
+export async function executeReschedule() {
+    const matchId = Number(document.getElementById('reschedule-match-select').value);
     const newDateVal = document.getElementById('reschedule-new-date-input').value;
     const reason = document.getElementById('reschedule-reason-input').value.trim();
+
+    if (!Number.isSafeInteger(matchId) || matchId < 1) {
+        showToast('Vyberte platný zápas.', true);
+        return;
+    }
 
     if (!newDateVal) {
         showToast("Musíte vybrat nové datum a čas konání utkání!", true);
@@ -248,15 +253,24 @@ export function executeReschedule() {
 
     const match = matchesData.find(m => m.id === matchId);
 
-    if (match) {
-        match.status = 'Scheduled';
-        match.matchDate = newDateVal;
-
-        const formattedDate = new Date(newDateVal).toLocaleString('cs-CZ');
-        logDKAction("PŘELOŽENÍ_UTKÁNÍ", `Zápas #${matchId}`, `Utkání přeloženo na ${formattedDate}. Důvod: ${reason}`);
-        showToast(`Utkání bylo úspěšně přeloženo na ${formattedDate}.`);
-        closeSpecificModal('modal-reschedule');
-        renderMatches();
-        renderDashboard();
+    if (!match) {
+        showToast('Vybraný zápas už není dostupný.', true);
+        return;
     }
+
+    const updatedMatch = { ...match, status: 'Scheduled', matchDate: newDateVal };
+    try {
+        await apiSaveMatch(updatedMatch);
+    } catch (error) {
+        showToast(`Zápas se nepodařilo přeložit: ${error.message}`, true);
+        return;
+    }
+
+    Object.assign(match, updatedMatch);
+    const formattedDate = new Date(newDateVal).toLocaleString('cs-CZ');
+    logDKAction("PŘELOŽENÍ_UTKÁNÍ", `Zápas #${matchId}`, `Utkání přeloženo na ${formattedDate}. Důvod: ${reason}`);
+    showToast(`Utkání bylo úspěšně přeloženo na ${formattedDate}.`);
+    closeSpecificModal('modal-reschedule');
+    renderMatches();
+    renderDashboard();
 }

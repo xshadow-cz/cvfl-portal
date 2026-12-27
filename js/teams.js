@@ -218,7 +218,7 @@ export function renderSelectedTeamView() {
                             <span>${escapeTeamName(match.competition)}</span><span>${escapeTeamName(round)}</span>
                         </div>
                         <div class="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-bold text-white">
-                            <span class="shrink-0">${isHome ? 'Doma' : 'Venku'} vs</span>
+                            <span class="shrink-0">vs</span>
                             <span class="min-w-0 overflow-hidden">${opponent ? getTeamProfileLinkMarkup(opponent, { truncate: true }) : 'Soupeř'}</span>
                         </div>
                         <div class="mt-1 text-[10px] text-gray-400">${completed ? dateText : `<i class="fa-regular fa-calendar mr-1"></i>${dateText}`}</div>
@@ -251,7 +251,7 @@ export function renderSelectedTeamView() {
                         ${trainers.map(trainer => `
                             <tr class="hover:bg-[#13236b]/60">
                                         <td class="p-2 font-bold text-amber-300">${trainer.role === 'Owner' ? 'Majitel' : 'Trenér'} — ${escapeTeamName(trainer.robloxNick)}</td>
-                                <td class="p-2 font-mono text-gray-400">${escapeTeamName(trainer.discordNick)}</td>
+                                <td class="p-2 font-sans text-gray-400">${escapeTeamName(trainer.discordNick)}</td>
                             </tr>
                         `).join('')}
                     </tbody>
@@ -293,7 +293,7 @@ export function renderSelectedTeamView() {
                             return `
                             <tr class="hover:bg-[#13236b]/60">
                                 <td class="p-2 font-bold text-[#05fda3] cursor-pointer hover:underline" onclick="openPlayerCard(${p.id})">${escapeTeamName(p.robloxNick)}</td>
-                                <td class="p-2 font-mono text-gray-400">${escapeTeamName(p.discordNick)}</td>
+                                <td class="p-2 font-sans text-gray-400">${escapeTeamName(p.discordNick)}</td>
                                 <td class="p-2 font-bold text-[#aefb12]">${p.goals || 0}</td>
                                 <td class="p-2 font-bold text-[#05fda3]">${p.assists || 0}</td>
                                 <td class="p-2 font-bold text-amber-400">${p.cleanSheets || 0}</td>
