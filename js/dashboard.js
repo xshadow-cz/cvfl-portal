@@ -23,6 +23,7 @@ const statsModalState = {
     sortKey: 'goals',
     sortAscending: false
 };
+let dashboardStatsCompetition = 'all';
 let nextMatchCountdownInterval = null;
 
 function matchMinute(timeStr) {
@@ -89,13 +90,7 @@ function getMatchCleanSheetPlayerIds(match) {
                 return scoringSide !== side && minute >= interval.start &&
                     (minute < interval.end || (interval.end === 20 && minute === interval.end));
             });
-            // Check for red card (or second yellow) before minute 10 for this keeper
-            const redCardBeforeTen = events.some(ev =>
-                (ev.type === 'Red_Card' || ev.type === 'Second_Yellow_Card') &&
-                Number(ev.playerId) === Number(interval.playerId) &&
-                matchMinute(ev.timeStr || `${ev.minute || 0}:00`) < 10
-            );
-            if (interval.end - interval.start >= 10 && !conceded && !redCardBeforeTen) {
+            if (interval.end - interval.start >= 10 && !conceded) {
                 playerIds.push(interval.playerId);
             }
         });
@@ -104,155 +99,70 @@ function getMatchCleanSheetPlayerIds(match) {
     return playerIds;
 }
 
-function collectLeaderboardStats() {
-    const completedMatches = matchesData.filter(match => match.status === 'Completed');
-
-    const DISPLAY_GROUPS = [
-        { label: 'CVFL 1. Liga', competitions: ['CVFL 1. Liga', 'Nadstavba'] },
-        { label: 'CVFL 2. Liga', competitions: ['CVFL 2. Liga'] },
-        { label: 'MOL Cup', competitions: ['MOL Cup'] },
-    ];
-
-    const statsByGroup = new Map();
-    const overallStats = new Map();
-
-    const addStat = (target, playerId, key) => {
-        const player = playersData.find(item => item.id === playerId);
-        if (!player) return;
-        if (!target.has(playerId)) {
-            target.set(playerId, {
-                player,
-                goals: 0,
-                assists: 0,
-                cleanSheets: 0,
-                yellowCards: 0,
-                redCards: 0,
-                matchesPlayed: 0
-            });
-        }
-        target.get(playerId)[key] += 1;
-    };
-
-    DISPLAY_GROUPS.forEach(g => statsByGroup.set(g.label, new Map()));
-
-    completedMatches.forEach(match => {
-        const group = DISPLAY_GROUPS.find(g => g.competitions.includes(match.competition));
-        const groupStats = group ? statsByGroup.get(group.label) : null;
-
-        const events = Array.isArray(match.events) ? match.events : [];
-        getMatchAppearancePlayerIds(match).forEach(playerId => {
-            if (groupStats) addStat(groupStats, playerId, 'matchesPlayed');
-            addStat(overallStats, playerId, 'matchesPlayed');
-        });
-
-        events.forEach(event => {
-            if (event.type === 'Goal' && event.goalType !== 'Own') {
-                if (groupStats) addStat(groupStats, event.playerId, 'goals');
-                addStat(overallStats, event.playerId, 'goals');
-            }
-            if (event.type === 'Goal' && event.goalType === 'Regular' && event.secondaryPlayerId) {
-                if (groupStats) addStat(groupStats, event.secondaryPlayerId, 'assists');
-                addStat(overallStats, event.secondaryPlayerId, 'assists');
-            }
-            if (event.targetType === 'player' && event.playerId) {
-                if (event.type === 'Yellow_Card' || event.type === 'Second_Yellow_Card') {
-                    if (groupStats) addStat(groupStats, event.playerId, 'yellowCards');
-                    addStat(overallStats, event.playerId, 'yellowCards');
-                }
-                if (event.type === 'Red_Card' || event.type === 'Second_Yellow_Card') {
-                    if (groupStats) addStat(groupStats, event.playerId, 'redCards');
-                    addStat(overallStats, event.playerId, 'redCards');
-                }
-            }
-        });
-
-        getMatchCleanSheetPlayerIds(match).forEach(playerId => {
-            if (groupStats) addStat(groupStats, playerId, 'cleanSheets');
-            addStat(overallStats, playerId, 'cleanSheets');
-        });
-    });
-
-    return { displayGroups: DISPLAY_GROUPS, statsByGroup, overallStats };
-}
-
 function renderDashboardLeaderboards() {
     const container = document.getElementById('dashboard-stat-leaders');
     if (!container) return;
 
-    const { displayGroups, statsByGroup, overallStats } = collectLeaderboardStats();
-    const groups = [
-        ...displayGroups.map(g => [g.label, statsByGroup.get(g.label)]),
-        ['Celá liga · všechny soutěže', overallStats]
+    const categories = [
+        { key: 'goals', label: 'Góly', icon: 'fa-futbol', color: 'text-[#aefb12]' },
+        { key: 'assists', label: 'Asistence', icon: 'fa-handshake', color: 'text-[#05fda3]' }
+    ];
+    const competitions = [
+        ['all', 'Všechny soutěže'],
+        ['CVFL 1. Liga', 'CVFL 1. Liga'],
+        ['CVFL 2. Liga', 'CVFL 2. Liga'],
+        ['MOL Cup', 'MOL Cup'],
+        ['Nadstavba', 'Nadstavba'],
+        ['Baráž o 1. Ligu', 'Baráž o 1. Ligu']
     ];
 
-    const appearanceLeaders = collectFilteredPlayerStats('all')
-        .filter(item => item.matchesPlayed > 0)
-        .sort((a, b) => b.matchesPlayed - a.matchesPlayed ||
-            a.player.robloxNick.localeCompare(b.player.robloxNick, 'cs'))
-        .slice(0, 5);
-
-    container.innerHTML = `${STAT_CATEGORIES.map(category => `
-        <section class="rounded-xl border border-[#1e307d] bg-[#13236b]/40 p-4 space-y-3">
-            <h3 class="font-black text-sm ${category.color} cursor-pointer hover:underline flex items-center justify-between group" 
-                onclick="openStatsModal('${category.key}')" 
-                title="Klikněte pro otevření kompletní tabulky statistik">
-                <span><i class="fa-solid ${category.icon} mr-2"></i>${category.label}</span>
-                <i class="fa-solid fa-up-right-from-square text-xs opacity-50 group-hover:opacity-100 transition"></i>
-            </h3>
-            <div class="space-y-3">
-                ${groups.map(([groupName, stats]) => {
-                    const leaders = [...(stats?.values() || [])]
-                        .filter(item => item[category.key] > 0)
-                        .sort((a, b) => b[category.key] - a[category.key] ||
-                            a.player.robloxNick.localeCompare(b.player.robloxNick, 'cs'))
-                        .slice(0, 5);
-                    return `
-                        <div class="border-t border-[#1e307d] pt-2">
-                            <h4 class="flex items-center gap-1.5 text-[11px] font-bold uppercase text-gray-400">${getCompetitionLogoMarkup(groupName, 'h-4 w-4')}<span>${escapeTeamName(groupName)}</span></h4>${leaders.length ? `
-                                <ol class="mt-1 space-y-1">
-                                    ${leaders.map((item, index) => {
-                                        const team = teamsData.find(candidate => candidate.id === item.player.teamId);
-                                        return `<li class="flex items-center justify-between gap-3 text-xs">
-                                            <span class="min-w-0 truncate text-gray-200">
-                                                <span class="mr-1 font-mono text-gray-500">${index + 1}.</span>
-                                                ${escapeTeamName(item.player.robloxNick)}${team ? `<span class="text-gray-500">· ${escapeTeamName(getTeamShortName(team))}</span>` : ''}
-                                            </span>
-                                            <strong class="shrink-0 ${category.color}">${item[category.key]}</strong>
-                                        </li>`;
-                                    }).join('')}
-                                </ol>
-                            ` : '<p class="mt-1 text-xs text-gray-500">Zatím bez statistik.</p>'}
-                        </div>`;
-                }).join('')}
-            </div>
-        </section>
-    `).join('')}
-        <section class="rounded-xl border border-[#1e307d] bg-[#13236b]/40 p-4">
-            <h3 class="mb-3 flex items-center justify-between gap-3 border-b border-[#1e307d] pb-2 font-black text-sm text-cyan-300">
-                <span><i class="fa-solid fa-stopwatch mr-2"></i>Nejvíce odehraných utkání</span>
-                <button type="button" aria-label="Otevřít statistiky hráčů" title="Otevřít statistiky hráčů" onclick="openStatsModal('matchesPlayed')" class="shrink-0 rounded-lg p-2 font-normal text-cyan-300 opacity-50 transition hover:bg-white/10 hover:opacity-100">
-                    <i class="fa-solid fa-up-right-from-square text-xs"></i>
+    container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3 xl:col-span-2">
+            <h2 class="flex items-center gap-2 text-lg font-black text-white"><i class="fa-solid fa-chart-line text-[#aefb12]"></i> Statistiky hráčů</h2>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="openStatsModal('goals')" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-gray-300 transition hover:bg-white/10 hover:text-white">
+                    Celá statistika <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
                 </button>
-            </h3>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                    <thead class="text-[10px] uppercase text-gray-400">
-                        <tr><th class="p-2 text-center">#</th><th class="p-2">Hráč</th><th class="p-2">Tým</th><th class="p-2 text-right">Z</th></tr>
-                    </thead>
-                    <tbody class="divide-y divide-[#1e307d]">
-                        ${appearanceLeaders.length ? appearanceLeaders.map((item, index) => {
-                            const team = teamsData.find(candidate => candidate.id === item.player.teamId);
-                            return `<tr class="hover:bg-[#13236b]/60">
-                                <td class="p-2 text-center font-mono text-gray-500">${index + 1}.</td>
-                                <td class="p-2 font-bold text-white">${escapeTeamName(item.player.robloxNick)}</td>
-                                <td class="p-2 text-gray-300">${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-4 w-4' }) : 'Bez klubu'}</td>
-                                <td class="p-2 text-right font-black text-cyan-300">${item.matchesPlayed}</td>
-                            </tr>`;
-                        }).join('') : '<tr><td colspan="4" class="p-3 text-center text-gray-500">Zatím nejsou odehraná utkání.</td></tr>'}
-                    </tbody>
-                </table>
+                <label class="flex items-center gap-2 text-xs font-bold text-gray-300">
+                    Soutěž
+                    <select id="dashboard-stats-competition" class="rounded-lg border border-[#1e307d] bg-[#0e1a4f] px-3 py-2 text-xs text-white">
+                        ${competitions.map(([value, label]) => `<option value="${escapeTeamName(value)}" ${dashboardStatsCompetition === value ? 'selected' : ''}>${escapeTeamName(label)}</option>`).join('')}
+                    </select>
+                </label>
             </div>
-        </section>`;
+        </div>
+        <div class="grid grid-cols-1 gap-4 xl:col-span-2 xl:grid-cols-2">
+            ${categories.map(category => {
+                const leaders = collectFilteredPlayerStats(dashboardStatsCompetition)
+                    .filter(item => item[category.key] > 0)
+                    .sort((a, b) => b[category.key] - a[category.key] ||
+                        a.player.robloxNick.localeCompare(b.player.robloxNick, 'cs'))
+                    .slice(0, 5);
+                return `
+                    <section class="rounded-xl border border-[#1e307d] bg-[#13236b]/40 p-4">
+                        <h3 class="mb-3 flex items-center gap-2 border-b border-[#1e307d] pb-2 font-black text-sm ${category.color}">
+                            <i class="fa-solid ${category.icon}"></i>${category.label}
+                        </h3>
+                        ${leaders.length ? `<ol class="space-y-2">
+                            ${leaders.map((item, index) => {
+                                const team = teamsData.find(candidate => Number(candidate.id) === Number(item.player.teamId));
+                                return `<li class="flex items-center justify-between gap-3 text-sm">
+                                    <span class="min-w-0 truncate text-gray-200">
+                                        <span class="mr-2 text-gray-500">${index + 1}.</span>${escapeTeamName(item.player.robloxNick)}
+                                        ${team ? `<span class="text-gray-400">· ${escapeTeamName(getTeamShortName(team))}</span>` : ''}
+                                    </span>
+                                    <strong class="shrink-0 ${category.color}">${item[category.key]}</strong>
+                                </li>`;
+                            }).join('')}
+                        </ol>` : '<p class="text-xs text-gray-500">Zatím bez statistik v této soutěži.</p>'}
+                    </section>`;
+            }).join('')}
+        </div>`;
+
+    container.querySelector('#dashboard-stats-competition')?.addEventListener('change', event => {
+        dashboardStatsCompetition = event.currentTarget.value;
+        renderDashboardLeaderboards();
+    });
 }
 
 /* ==========================================================================
@@ -528,11 +438,11 @@ function renderDashboardLeagueTables() {
                         <tbody class="divide-y divide-[#1e307d]">
                             ${teams.slice(0, 4).map((team, index) => `
                                 <tr class="hover:bg-[#13236b]/60">
-                                    <td class="p-2 text-center font-mono text-gray-400">${index + 1}.</td>
+                                    <td class="p-2 text-center font-sans text-gray-400">${index + 1}.</td>
                                     <td class="p-2 font-bold text-white"><div class="max-w-full overflow-hidden">${getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5' })}</div></td>
-                                    <td class="p-2 text-center text-gray-300">${team.played}</td>
-                                    <td class="p-2 text-center font-mono text-gray-300">${team.gf}:${team.ga}</td>
-                                    <td class="p-2 text-center font-mono text-gray-300">${team.gf - team.ga > 0 ? `+${team.gf - team.ga}` : team.gf - team.ga}</td>
+                                    <td class="p-2 text-center font-sans text-gray-300">${team.played}</td>
+                                    <td class="p-2 text-center font-sans text-gray-300">${team.gf}:${team.ga}</td>
+                                    <td class="p-2 text-center font-sans text-gray-300">${team.gf - team.ga > 0 ? `+${team.gf - team.ga}` : team.gf - team.ga}</td>
                                     <td class="p-2 text-right font-black" style="color:${league.accent}">${team.finalPoints}</td>
                                 </tr>
                             `).join('') || '<tr><td colspan="6" class="p-3 text-center text-gray-500">Tabulka zatím není k dispozici.</td></tr>'}
@@ -617,8 +527,14 @@ function renderDashboardNextMatch(match) {
     container.style.setProperty('--dashboard-stadium-image', `url("${backgroundImage}")`);
     const matchDate = new Date(match.matchDate);
     const validDate = !Number.isNaN(matchDate.getTime());
+    const localizedDate = validDate
+        ? matchDate.toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+        : '';
+    const capitalizedDate = localizedDate
+        ? `${localizedDate.charAt(0).toLocaleUpperCase('cs-CZ')}${localizedDate.slice(1)}`
+        : '';
     const dateLabel = validDate
-        ? `${matchDate.toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${matchDate.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}`
+        ? `${capitalizedDate} · ${matchDate.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}`
         : 'Čas utkání bude upřesněn';
     const stadiumLabel = match.stadium && !['TBA', 'TBD'].includes(String(match.stadium).trim().toUpperCase())
         ? match.stadium
@@ -630,12 +546,12 @@ function renderDashboardNextMatch(match) {
                 <div>
                     <p class="dashboard-next-match-kicker">${getCompetitionLogoMarkup(match.competition, 'h-6 w-6')}<span>${escapeTeamName(match.competition)}</span><span aria-hidden="true">·</span><span>${escapeTeamName(match.cupStage || `${match.round || 1}. kolo`)}</span></p>
                     <div class="dashboard-next-match-teams">
-                        <div>${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-12 w-12 sm:h-16 sm:w-16', useShortName: true, linkClassName: 'dashboard-next-match-team-link' }) : '<span class="dashboard-next-match-team-link">Domácí tým</span>'}</div>
-                        <div>${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-12 w-12 sm:h-16 sm:w-16', useShortName: true, linkClassName: 'dashboard-next-match-team-link' }) : '<span class="dashboard-next-match-team-link">Hostující tým</span>'}</div>
+                        <div>${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-12 w-12 sm:h-16 sm:w-16', className: 'gap-5 sm:gap-6', useShortName: true, linkClassName: 'dashboard-next-match-team-link' }) : '<span class="dashboard-next-match-team-link">Domácí tým</span>'}</div>
+                        <div>${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-12 w-12 sm:h-16 sm:w-16', className: 'gap-5 sm:gap-6', useShortName: true, linkClassName: 'dashboard-next-match-team-link' }) : '<span class="dashboard-next-match-team-link">Hostující tým</span>'}</div>
                     </div>
                     <div class="dashboard-next-match-meta">
-                        <span><i class="fa-regular fa-calendar mr-2 text-white"></i>${escapeTeamName(dateLabel)}</span>
-                        <span><i class="fa-solid fa-location-dot mr-2 text-white"></i>${escapeTeamName(stadiumLabel)}</span>
+                        <span><i class="fa-regular fa-calendar mr-2"></i>${escapeTeamName(dateLabel)}</span>
+                        <span><i class="fa-solid fa-location-dot mr-2"></i>${escapeTeamName(stadiumLabel)}</span>
                     </div>
                     <button type="button" onclick="switchTab('matches')" class="dashboard-next-match-action">
                         Zápasový přehled <i class="fa-solid fa-arrow-right"></i>

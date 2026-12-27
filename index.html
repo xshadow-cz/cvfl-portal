@@ -270,11 +270,11 @@
         <!-- TEAMS TAB -->
         <section id="tab-teams" class="hidden space-y-6">
             <div class="flex justify-between items-center">
-                <h2 class="text-xl font-bold text-white">Správa Týmů a Kádru</h2>
+                <h2 class="text-xl font-bold text-white">Správa týmů</h2>
             </div>
 
             <div id="teams-selector" class="flex overflow-x-auto space-x-2 pb-2 custom-scrollbar"></div>
-            <div id="team-detail-view" class="bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-6 shadow-xl space-y-6"></div>
+            <div id="team-detail-view" class="space-y-6"></div>
         </section>
 
         <!-- REFEREES TAB -->
@@ -518,13 +518,16 @@
 
             <section class="admin-section space-y-4">
                 <h2><i class="fa-solid fa-shield-halved"></i> Týmy a ligy</h2>
-                <form onsubmit="submitAdminAddTeam(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem_minmax(0,1fr)_auto] gap-2">
+                <form onsubmit="submitAdminAddTeam(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem_3rem_minmax(0,1fr)_auto] gap-2">
                     <input id="admin-add-team-name" type="text" required maxlength="100" placeholder="Celý oficiální název" aria-label="Celý oficiální název týmu" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">
                     <input id="admin-add-team-short-name" type="text" maxlength="40" placeholder="Krátký název (volitelné)" aria-label="Krátký název týmu" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">
                     <select id="admin-add-team-league" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-bold">
                         <option value="1_Liga">CVFL 1. Liga</option>
                         <option value="2_Liga">CVFL 2. Liga</option>
                     </select>
+                    <label class="text-xs text-gray-300">Barva
+                        <input id="admin-add-team-color" type="color" value="#13236b" aria-label="Barva týmu" class="mt-1 h-10 w-full rounded border border-[#1e307d] bg-[#13236b] p-1">
+                    </label>
                     <label class="text-xs text-gray-300">Logo týmu (čtvercové PNG, do 1 MB)
                         <input id="admin-add-team-logo" type="file" accept="image/png,.png" class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-1.5 text-white">
                     </label>
@@ -793,7 +796,7 @@
         </div>
 
         <!-- PLAYER CAREER PROFIL MODAL -->
-        <div id="modal-player-card" class="hidden bg-[#0e1a4f] border border-[#aefb12]/40 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl relative z-[120]">
+        <div id="modal-player-card" class="hidden bg-[#0e1a4f] rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl relative z-[120]">
             <div id="player-card-content"></div>
         </div>
 

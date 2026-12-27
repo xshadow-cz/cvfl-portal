@@ -101,7 +101,6 @@ import {
     closeMatchProtocolWithoutSave,
     markUnsavedChanges,
     saveDelegateReview,
-    calculateMatchStats,
     saveMatchProtocol
 } from './matches.js';
 
@@ -359,7 +358,6 @@ Object.assign(window, {
     closeMatchProtocolWithoutSave,
     markUnsavedChanges,
     saveDelegateReview,
-    calculateMatchStats,
     saveMatchProtocol,
 
     // Match Operations

@@ -4,7 +4,10 @@
 
 import { state, teamsData, playersData, trainersData, matchesData, suspensionsData } from './state.js';
 import { openModal, closeSpecificModal } from './ui.js';
-import { getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
+import {
+    getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, getTeamColor,
+    getContrastTextColor, escapeTeamName
+} from './team-logo.js';
 import { apiGetRobloxPlayerAvatar } from './api.js';
 
 /**
@@ -144,12 +147,16 @@ function getPlayerMatchHistory(playerId) {
 export function renderTeams() {
     const selector = document.getElementById('teams-selector');
     if (!selector) return;
+    const sortedTeams = [...teamsData].sort((a, b) =>
+        getTeamShortName(a).localeCompare(getTeamShortName(b), 'cs', { sensitivity: 'base' }) ||
+        a.name.localeCompare(b.name, 'cs', { sensitivity: 'base' })
+    );
 
     if (!teamsData.some(team => team.id === state.activeTeamId)) {
-        state.activeTeamId = teamsData[0]?.id ?? null;
+        state.activeTeamId = sortedTeams[0]?.id ?? null;
     }
 
-    selector.innerHTML = teamsData.map(t => `
+    selector.innerHTML = sortedTeams.map(t => `
         <button onclick="selectTeam(${t.id})" class="inline-flex max-w-[16rem] shrink-0 items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${t.id === state.activeTeamId ? 'bg-[#aefb12] text-[#13236b] font-black shadow' : 'bg-[#13236b] text-gray-300 hover:bg-[#1e307d]'}">
             ${getTeamNameMarkup(t, { className: 'gap-2', useShortName: true })}
         </button>
@@ -212,7 +219,7 @@ export function renderSelectedTeamView() {
                 const teamPenaltyScore = Number(isHome ? match.homePenaltyScore : match.awayPenaltyScore) || 0;
                 const opponentPenaltyScore = Number(isHome ? match.awayPenaltyScore : match.homePenaltyScore) || 0;
                 const round = match.cupStage || `${match.round}. kolo`;
-                return `<article class="flex w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-[#1e307d] bg-[#13236b]/60 p-3">
+                return `<article class="flex w-full min-w-0 items-center justify-between gap-3 border-b border-[#1e307d]/60 py-3 last:border-b-0">
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-gray-400">
                             <span>${escapeTeamName(match.competition)}</span><span>${escapeTeamName(round)}</span>
@@ -223,14 +230,14 @@ export function renderSelectedTeamView() {
                         </div>
                         <div class="mt-1 text-[10px] text-gray-400">${completed ? dateText : `<i class="fa-regular fa-calendar mr-1"></i>${dateText}`}</div>
                     </div>
-                    <div class="shrink-0 min-w-[3.75rem] rounded-lg border border-[#1e307d] bg-[#0e1a4f] px-3 py-2 text-center">
-                        <span class="block font-mono text-lg font-black ${completed ? 'text-[#aefb12]' : 'text-gray-400'}">${completed ? `${teamScore}:${opponentScore}` : '-'}</span>
+                    <div class="shrink-0 min-w-[3.75rem] px-3 py-2 text-center">
+                        <span class="block font-sans text-lg font-black ${completed ? 'text-[#aefb12]' : 'text-gray-400'}">${completed ? `${teamScore}:${opponentScore}` : '-'}</span>
                         ${hasPenaltyWinner ? `<span class="text-[9px] font-bold text-amber-300">pen. ${teamPenaltyScore}:${opponentPenaltyScore}</span>` : ''}
                     </div>
                 </article>`;
             }).join('')}
         </div>
-    ` : '<p class="rounded-lg border border-[#1e307d] bg-[#13236b]/40 p-3 text-center text-xs text-gray-400">Zatím žádná utkání.</p>';
+    ` : '<p class="py-3 text-center text-xs text-gray-400">Zatím žádná utkání.</p>';
 
     container.innerHTML = `
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[#1e307d] pb-4">
@@ -245,12 +252,13 @@ export function renderSelectedTeamView() {
             <div class="overflow-x-auto">
                 <table class="w-full text-xs text-left">
                     <thead class="bg-[#13236b] text-gray-400 uppercase">
-                        <tr><th class="p-2">Roblox Username</th><th class="p-2">Discord Username</th></tr>
+                        <tr><th class="p-2">Pozice</th><th class="p-2">Roblox Username</th><th class="p-2">Discord Username</th></tr>
                     </thead>
                     <tbody class="divide-y divide-[#1e307d]">
                         ${trainers.map(trainer => `
                             <tr class="hover:bg-[#13236b]/60">
-                                        <td class="p-2 font-bold text-amber-300">${trainer.role === 'Owner' ? 'Majitel' : 'Trenér'} — ${escapeTeamName(trainer.robloxNick)}</td>
+                                <td class="p-2 text-gray-400">${trainer.role === 'Owner' ? 'Majitel' : 'Trenér'}</td>
+                                <td class="p-2 font-bold text-gray-300">${escapeTeamName(trainer.robloxNick)}</td>
                                 <td class="p-2 font-sans text-gray-400">${escapeTeamName(trainer.discordNick)}</td>
                             </tr>
                         `).join('')}
@@ -279,6 +287,7 @@ export function renderSelectedTeamView() {
                         <tr>
                             <th class="p-2">Roblox Username</th>
                             <th class="p-2">Discord Username</th>
+                            <th class="p-2">Zápasy</th>
                             <th class="p-2">Góly</th>
                             <th class="p-2">Asistence</th>
                             <th class="p-2">Čistá konta</th>
@@ -290,13 +299,16 @@ export function renderSelectedTeamView() {
                     <tbody class="divide-y divide-[#1e307d]">
                         ${roster.map(p => {
                             const cards = getPlayerCardStats(p.id);
+                            const playerMatchHistory = getPlayerMatchHistory(p.id);
+                            const playerStats = getPlayerProfileStats(p.id, playerMatchHistory);
                             return `
                             <tr class="hover:bg-[#13236b]/60">
                                 <td class="p-2 font-bold text-[#05fda3] cursor-pointer hover:underline" onclick="openPlayerCard(${p.id})">${escapeTeamName(p.robloxNick)}</td>
                                 <td class="p-2 font-sans text-gray-400">${escapeTeamName(p.discordNick)}</td>
-                                <td class="p-2 font-bold text-[#aefb12]">${p.goals || 0}</td>
-                                <td class="p-2 font-bold text-[#05fda3]">${p.assists || 0}</td>
-                                <td class="p-2 font-bold text-amber-400">${p.cleanSheets || 0}</td>
+                                <td class="p-2 font-sans text-gray-300">${playerMatchHistory.length}</td>
+                                <td class="p-2 font-bold text-[#aefb12]">${playerStats.goals}</td>
+                                <td class="p-2 font-bold text-[#05fda3]">${playerStats.assists}</td>
+                                <td class="p-2 font-bold text-amber-400">${playerStats.cleanSheets}</td>
                                 <td class="p-2 text-center font-bold text-yellow-300">${cards.yellowCards || 0}</td>
                                 <td class="p-2 text-center font-bold text-red-400">${cards.redCards || 0}</td>
                                 <td class="p-2 text-right">
@@ -322,20 +334,22 @@ export function openPlayerCard(playerId) {
     const activeSuspensions = suspensionsData.filter(suspension =>
         Number(suspension.playerId) === Number(player.id) && suspension.isActive
     );
+    const playerCardBackgroundColor = getTeamColor(team);
+    const playerCardTextColor = getContrastTextColor(playerCardBackgroundColor);
 
     const content = document.getElementById('player-card-content');
     content.innerHTML = `
-        <div class="bg-gradient-to-r from-[#13236b] to-[#0e1a4f] p-5 sm:p-6 border-b border-[#aefb12]/30 flex justify-between items-start gap-4">
+        <div class="flex justify-between items-start gap-4 p-5 sm:p-6" style="background-color:${playerCardBackgroundColor}">
             <div class="flex min-w-0 items-center gap-4">
                 <div class="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-[#aefb12]/40 bg-[#0e1a4f] shadow-lg sm:h-24 sm:w-24">
                     <img id="player-card-avatar-${player.id}" alt="${escapeTeamName(player.robloxNick)} Roblox avatar" class="hidden h-full w-full object-cover">
                     <div class="flex h-full w-full items-center justify-center text-3xl text-gray-500"><i class="fa-solid fa-user"></i></div>
                 </div>
                 <div class="min-w-0">
-                <div class="max-w-full overflow-x-auto text-xs font-bold uppercase text-[#aefb12]">
+                <div class="max-w-full overflow-x-auto text-xs font-bold uppercase" style="color:${playerCardTextColor}">
                     ${team ? getTeamNameMarkup(team, { logoClassName: 'h-4 w-4', className: 'gap-1.5' }) : '<span class="whitespace-nowrap">Bez klubu</span>'}
                 </div>
-                <h2 class="mt-1 break-words text-xl font-black text-white sm:text-2xl">${escapeTeamName(player.robloxNick)}</h2>
+                <h2 class="mt-1 break-words text-xl font-black sm:text-2xl" style="color:${playerCardTextColor}">${escapeTeamName(player.robloxNick)}</h2>
                 <p class="mt-1 flex items-center gap-1.5 truncate text-xs text-gray-300"><i class="fa-brands fa-discord text-gray-300"></i><span>${escapeTeamName(player.discordNick)}</span></p>
                 ${player.isArchived ? '<span class="mt-2 inline-flex rounded border border-gray-500/40 bg-gray-500/10 px-2 py-1 text-[10px] font-bold uppercase text-gray-300">Archivovaný hráč</span>' : ''}
                 </div>
@@ -374,12 +388,12 @@ export function openPlayerCard(playerId) {
                 </div>
             </div>
 
-            <section class="space-y-2">
+            ${activeSuspensions.length ? `<section class="space-y-2">
                 <div class="flex items-center justify-between gap-2 border-b border-[#1e307d] pb-2">
                     <h3 class="font-black uppercase tracking-wide text-white"><i class="fa-solid fa-ban mr-1 text-red-400"></i>Aktivní disciplinární tresty</h3>
                     <span class="rounded-full bg-red-500/15 px-2.5 py-1 font-bold text-red-300">${activeSuspensions.length}</span>
                 </div>
-                ${activeSuspensions.length ? activeSuspensions.map(suspension => {
+                ${activeSuspensions.map(suspension => {
                     const suspensionEnd = suspension.untilDate ? new Date(suspension.untilDate) : null;
                     const timeLimit = suspensionEnd && !Number.isNaN(suspensionEnd.getTime())
                         ? suspensionEnd.toLocaleDateString('cs-CZ')
@@ -402,8 +416,8 @@ export function openPlayerCard(playerId) {
                             <p class="mt-1 text-gray-300">${escapeTeamName(suspension.reason || 'Důvod nebyl uveden.')}</p>
                         </article>
                     `;
-                }).join('') : '<p class="rounded-xl border border-[#1e307d] bg-[#13236b]/50 p-3 text-gray-400">Hráč nemá žádný aktivní disciplinární trest.</p>'}
-            </section>
+                }).join('')}
+            </section>` : ''}
 
             <section class="space-y-3">
                 <div class="flex items-center justify-between gap-2 border-b border-[#1e307d] pb-2">
@@ -442,7 +456,7 @@ export function openPlayerCard(playerId) {
                                             <div class="max-w-full overflow-hidden font-bold text-white">${ownTeam ? getTeamNameMarkup(ownTeam, { logoClassName: 'h-5 w-5', className: 'gap-1.5', useShortName: true }) : escapeTeamName('Tým')}</div>
                                             <div class="mt-1 truncate text-[10px] text-gray-400">vs ${escapeTeamName(getTeamShortName(opponent) || 'Soupeř')}</div>
                                         </div>
-                                        <strong class="flex shrink-0 flex-col items-center rounded-lg border border-[#1e307d] bg-[#0e1a4f] px-2 py-1.5 font-mono text-base text-[#aefb12] sm:px-3 sm:text-lg">
+                                        <strong class="flex shrink-0 flex-col items-center px-2 py-1.5 font-sans text-base text-[#aefb12] sm:px-3 sm:text-lg">
                                             <span class="whitespace-nowrap">${score}</span>
                                             ${match.isForfeited ? '<span class="font-sans text-[9px] font-black uppercase text-amber-400">Kontumace</span>' : ''}
                                         </strong>

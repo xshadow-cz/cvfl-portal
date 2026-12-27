@@ -250,6 +250,7 @@ async function initPostgresDatabase() {
                 short_name TEXT NOT NULL DEFAULT '',
                 league TEXT NOT NULL,
                 logo TEXT,
+                color TEXT NOT NULL DEFAULT '#13236b',
                 base_points INT DEFAULT 0,
                 deducted_points INT DEFAULT 0,
                 deduction_reason TEXT DEFAULT '',
@@ -421,6 +422,7 @@ async function initPostgresDatabase() {
         await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_status TEXT');
         await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_is_locked BOOLEAN');
         await dbClient.query("ALTER TABLE teams ADD COLUMN IF NOT EXISTS short_name TEXT NOT NULL DEFAULT ''");
+        await dbClient.query("ALTER TABLE teams ADD COLUMN IF NOT EXISTS color TEXT NOT NULL DEFAULT '#13236b'");
         await dbClient.query("UPDATE teams SET short_name = name WHERE trim(short_name) = ''");
         await dbClient.query(`
             CREATE TABLE IF NOT EXISTS stadiums (
@@ -481,6 +483,7 @@ function initSqliteDatabase() {
         ensureDatabaseColumn('teams', 'short_name', "TEXT NOT NULL DEFAULT ''");
         dbClient.prepare("UPDATE teams SET short_name = name WHERE trim(short_name) = ''").run();
         ensureDatabaseColumn('teams', 'logo', 'TEXT');
+        ensureDatabaseColumn('teams', 'color', "TEXT NOT NULL DEFAULT '#13236b'");
         ensureDatabaseColumn('players', 'is_transfer_banned', 'BOOLEAN DEFAULT 0');
         ensureDatabaseColumn('players', 'discord_id', 'TEXT');
         ensureDatabaseColumn('players', 'roblox_id', 'TEXT');
@@ -2281,6 +2284,7 @@ app.get('/api/state', async (req, res) => {
             shortName: t.short_name || t.name,
             league: t.league,
             logo: t.logo || null,
+            color: t.color || '#13236b',
             basePoints: t.base_points,
             deducted: t.deducted_points,
             deductionReason: t.deduction_reason || '',
@@ -2625,14 +2629,18 @@ app.post('/api/teams', requireRoles('Admin'), async (req, res) => {
         const shortName = typeof req.body.shortName === 'string' ? req.body.shortName.trim() : '';
         const finalShortName = shortName || name;
         const league = req.body.league;
+        const color = req.body.color === undefined ? '#13236b' : req.body.color;
         const logo = validateTeamLogo(req.body.logo);
         if (!name || name.length > 100 || !finalShortName || finalShortName.length > 40 || !['1_Liga', '2_Liga'].includes(league)) {
             return res.status(400).json({ success: false, error: 'Zadejte celý název, krátký název do 40 znaků a platnou ligu.' });
         }
+        if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) {
+            return res.status(400).json({ success: false, error: 'Barva týmu musí být platná hexadecimální barva.' });
+        }
         if (!logo.valid) return res.status(400).json({ success: false, error: 'Logo musí být čtvercový PNG do 1 MB.' });
         const result = await dbRun(
-            'INSERT INTO teams (name, short_name, league, logo) VALUES (?, ?, ?, ?)',
-            [name, finalShortName, league, logo.value]
+            'INSERT INTO teams (name, short_name, league, logo, color) VALUES (?, ?, ?, ?, ?)',
+            [name, finalShortName, league, logo.value, color.toUpperCase()]
         );
         res.status(201).json({ success: true, id: result.lastID });
     } catch (err) {
@@ -2643,28 +2651,31 @@ app.post('/api/teams', requireRoles('Admin'), async (req, res) => {
 app.put('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
     try {
         const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
-        const existingTeam = req.body.shortName === undefined
-            ? await dbGet('SELECT short_name FROM teams WHERE id = ?', [req.params.id])
-            : null;
+        const existingTeam = await dbGet('SELECT short_name, color FROM teams WHERE id = ?', [req.params.id]);
+        if (!existingTeam) return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });
         const shortName = req.body.shortName === undefined
             ? (existingTeam?.short_name || name)
             : (typeof req.body.shortName === 'string' ? req.body.shortName.trim() : '');
         const league = req.body.league;
+        const color = req.body.color === undefined ? existingTeam.color || '#13236b' : req.body.color;
         if (!name || name.length > 100 || !shortName || shortName.length > 40 || !['1_Liga', '2_Liga'].includes(league)) {
             return res.status(400).json({ success: false, error: 'Zadejte celý název, krátký název do 40 znaků a platnou ligu.' });
+        }
+        if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) {
+            return res.status(400).json({ success: false, error: 'Barva týmu musí být platná hexadecimální barva.' });
         }
         let result;
         if (req.body.logo !== undefined) {
             const logo = validateTeamLogo(req.body.logo);
             if (!logo.valid) return res.status(400).json({ success: false, error: 'Logo musí být čtvercový PNG do 1 MB.' });
             result = await dbRun(
-                'UPDATE teams SET name = ?, short_name = ?, league = ?, logo = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                [name, shortName, league, logo.value, req.params.id]
+                'UPDATE teams SET name = ?, short_name = ?, league = ?, logo = ?, color = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                [name, shortName, league, logo.value, color.toUpperCase(), req.params.id]
             );
         } else {
             result = await dbRun(
-                'UPDATE teams SET name = ?, short_name = ?, league = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                [name, shortName, league, req.params.id]
+                'UPDATE teams SET name = ?, short_name = ?, league = ?, color = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                [name, shortName, league, color.toUpperCase(), req.params.id]
             );
         }
         if (!result.changes) return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });

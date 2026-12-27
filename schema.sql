@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS teams (
     base_points INTEGER DEFAULT 0,
     deducted_points INTEGER DEFAULT 0,
     deduction_reason TEXT DEFAULT '',
+    color TEXT NOT NULL DEFAULT '#13236b',
     played INTEGER DEFAULT 0,
     won INTEGER DEFAULT 0,
     drawn INTEGER DEFAULT 0,

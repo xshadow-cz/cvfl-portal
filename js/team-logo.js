@@ -9,6 +9,20 @@ export function getTeamShortName(team) {
     return shortName || String(team.name || '').trim();
 }
 
+export function getTeamColor(team) {
+    const color = String(team?.color || '').trim();
+    return /^#[0-9a-f]{6}$/i.test(color) ? color.toUpperCase() : '#13236B';
+}
+
+export function getContrastTextColor(color) {
+    const channels = color.slice(1).match(/.{2}/g)?.map(channel => Number.parseInt(channel, 16) / 255);
+    if (!channels || channels.length !== 3 || channels.some(channel => !Number.isFinite(channel))) return '#FFFFFF';
+    const luminance = channels
+        .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+        .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+    return luminance > 0.179 ? '#000000' : '#FFFFFF';
+}
+
 export function getTeamNameMarkup(team, {
     logoClassName = 'h-6 w-6',
     className = '',

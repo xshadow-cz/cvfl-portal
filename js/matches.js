@@ -2155,61 +2155,6 @@ export function saveDelegateReview(matchId) {
     showToast("Hodnocení delegáta bylo zapsáno do rozpracovaného protokolu (uložte zápas).");
 }
 
-export function calculateMatchStats(match) {
-    match.events.forEach(e => {
-        if (e.type === 'Goal') {
-            if (e.playerId) {
-                const scorer = playersData.find(p => p.id === e.playerId);
-                if (scorer) scorer.goals = (scorer.goals || 0) + 1;
-            }
-            if (e.secondaryPlayerId) {
-                const assist = playersData.find(p => p.id === e.secondaryPlayerId);
-                if (assist) assist.assists = (assist.assists || 0) + 1;
-            }
-        }
-    });
-
-    const matchDurationMinutes = 20;
-    for (const side of ['home', 'away']) {
-        const roster = side === 'home' ? match.homeRoster : match.awayRoster;
-        const goalkeeperIds = new Set(roster.filter(item => item.isGK).map(item => item.playerId));
-        const substitutions = match.events
-            .filter(event => event.type === 'Substitution' && event.teamSide === side)
-            .sort((a, b) => matchMinute(a.timeStr) - matchMinute(b.timeStr) || a.id - b.id);
-        const keeperIntervals = [];
-        let activeKeeper = roster.find(item => item.isGK && item.isStarter)?.playerId ?? null;
-        let intervalStart = 0;
-        substitutions.forEach(event => {
-            const changeTime = matchMinute(event.timeStr);
-            if (event.playerOutId === activeKeeper) {
-                keeperIntervals.push({ playerId: activeKeeper, start: intervalStart, end: changeTime });
-                activeKeeper = goalkeeperIds.has(event.playerInId) ? event.playerInId : null;
-                intervalStart = changeTime;
-            } else if (event.playerInId === activeKeeper) {
-                keeperIntervals.push({ playerId: activeKeeper, start: intervalStart, end: changeTime });
-                activeKeeper = null;
-            } else if (activeKeeper === null && goalkeeperIds.has(event.playerInId)) {
-                activeKeeper = event.playerInId;
-                intervalStart = changeTime;
-            }
-        });
-        if (activeKeeper !== null) keeperIntervals.push({ playerId: activeKeeper, start: intervalStart, end: matchDurationMinutes });
-        keeperIntervals.forEach(interval => {
-            const conceded = match.events.some(event =>
-                event.type === 'Goal' && event.goalType !== 'Penalty' &&
-                (event.teamSide || (match.homeRoster.some(item => item.playerId === event.playerId) ? 'home' : 'away')) !== side &&
-                matchMinute(event.timeStr || `${event.minute || 0}:00`) >= interval.start &&
-                (matchMinute(event.timeStr || `${event.minute || 0}:00`) < interval.end ||
-                    (interval.end === matchDurationMinutes && matchMinute(event.timeStr || `${event.minute || 0}:00`) === interval.end))
-            );
-            const player = playersData.find(item => item.id === interval.playerId);
-            if (player && interval.end - interval.start >= 10 && !conceded) {
-                player.cleanSheets = (player.cleanSheets || 0) + 1;
-            }
-        });
-    }
-}
-
 export async function saveMatchProtocol(matchId, { keepOpen = false } = {}) {
     // Než cokoliv uděláme, pro jistotu nasosáme nejnovější data z DOM prvků, pokud něco nebylo zachyceno onchangem
     updateMatchDetails(matchId);
@@ -2298,10 +2243,6 @@ export async function saveMatchProtocol(matchId, { keepOpen = false } = {}) {
     if (match.sendStatementToDK && match.punishmentStatement) {
         logDKAction("ODESLANÉ_VYJÁDŘENÍ", `Zápas #${matchId}`, `Zpráva k DK: ${match.punishmentStatement}`);
         showToast("Vyjádření k trestům bylo úspěšně odesláno k DK.");
-    }
-
-    if (match.status === 'Completed' && !match.suspensionsDeducted) {
-        calculateMatchStats(match);
     }
 
     state.unsavedChangesGuard = false;

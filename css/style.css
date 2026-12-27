@@ -287,7 +287,7 @@ html.dark main h1 {
     width: 100vw;
     height: 16rem;
     background-image:
-        linear-gradient(to bottom, transparent 0%, transparent 42%, #050608 100%),
+        linear-gradient(to bottom, transparent 0%, transparent 42%, rgba(5, 6, 8, 0.75) 67%, #050608 100%),
         var(--tab-page-background);
     background-position: center top;
     background-repeat: no-repeat;
@@ -452,7 +452,15 @@ html.dark main .divide-y > :not(:first-child) {
     left: calc(50% - 50vw);
     width: 100vw;
     background-image:
-        linear-gradient(to bottom, #050608 0%, transparent 20%, transparent 80%, #050608 100%),
+        linear-gradient(
+            to bottom,
+            #050608 0%,
+            rgba(5, 6, 8, 0.75) 18%,
+            transparent 36%,
+            transparent 64%,
+            rgba(5, 6, 8, 0.75) 89%,
+            #050608 100%
+        ),
         url('/assets/juliska.webp');
     background-position: center, center bottom;
     background-repeat: no-repeat;
@@ -487,7 +495,15 @@ html.dark main .divide-y > :not(:first-child) {
     left: calc(50% - 50vw);
     width: 100vw;
     background-image:
-        linear-gradient(to bottom, transparent 0%, transparent 58%, rgba(5, 6, 8, 0.45) 78%, #050608 100%),
+        linear-gradient(
+            to bottom,
+            #050608 0%,
+            rgba(5, 6, 8, 0.75) 18%,
+            transparent 36%,
+            transparent 64%,
+            rgba(5, 6, 8, 0.75) 89%,
+            #050608 100%
+        ),
         var(--dashboard-stadium-image, url('/assets/juliska.webp'));
     background-position: center, center bottom;
     background-repeat: no-repeat;
@@ -538,7 +554,7 @@ html.dark main .divide-y > :not(:first-child) {
     display: grid;
     gap: 0.55rem;
     margin-top: 1.5rem;
-    color: #fff;
+    color: #cbd5e1;
     font-size: 1rem;
     font-weight: 600;
 }

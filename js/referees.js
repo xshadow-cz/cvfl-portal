@@ -106,10 +106,9 @@ export function renderRefereesMainTable() {
 
     body.innerHTML = refereesData.map(r => `
         <tr class="hover:bg-[#13236b]/60">
-            <td class="p-3 font-bold ${r.isRegistered ? 'text-[#05fda3]' : 'text-gray-400'}">
+            <td class="p-3 font-bold ${r.isRegistered ? 'text-gray-400' : 'text-red-400'}">
                 <button type="button" onclick="openRefereeCard(${r.id})" class="inline-flex max-w-full items-center gap-1.5 text-left hover:underline">
                     <span class="truncate">${escapeTeamName(r.robloxNick)}</span>
-                    ${r.isRegistered ? '' : '<i class="fa-solid fa-xmark shrink-0 text-gray-500" title="Rozhodčí není zaregistrován do systému"></i>'}
                 </button>
             </td>
             <td class="p-3 font-sans text-gray-300">${escapeTeamName(r.discordNick)}</td>
@@ -200,9 +199,8 @@ export function openRefereeCard(refereeId) {
                 </div>
                 <div class="min-w-0">
                     <span class="inline-flex rounded bg-[#aefb12] px-2 py-1 text-[10px] font-black uppercase text-[#13236b]">Licence ${escapeTeamName(referee.license || '—')}</span>
-                    <h2 class="mt-2 flex min-w-0 items-center gap-2 break-words text-xl font-black sm:text-2xl ${referee.isRegistered ? 'text-white' : 'text-gray-400'}">
+                    <h2 class="mt-2 flex min-w-0 items-center gap-2 break-words text-xl font-black sm:text-2xl ${referee.isRegistered ? 'text-gray-400' : 'text-red-400'}">
                         <span>${escapeTeamName(referee.robloxNick)}</span>
-                        ${referee.isRegistered ? '' : '<i class="fa-solid fa-xmark shrink-0 text-gray-500" title="Rozhodčí není zaregistrován do systému"></i>'}
                     </h2>
                     <p class="mt-1 flex items-center gap-1.5 truncate text-xs text-gray-300"><i class="fa-brands fa-discord text-gray-300"></i><span>${escapeTeamName(referee.discordNick || 'Discord účet není propojen')}</span></p>
                 </div>
@@ -330,19 +328,21 @@ export function renderRefereeAssignments() {
             : 'Termín TBD';
 
         return `
-            <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] space-y-3">
+            <div class="border-b border-[#1e307d]/60 py-4 last:border-b-0 space-y-3">
                 <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
                     <span class="font-bold text-[#aefb12]">${escapeTeamName(m.competition)} — ${escapeTeamName(roundLabel)}</span>
-                    <span class="inline-flex items-center gap-1.5 text-gray-300"><i class="fa-regular fa-calendar text-[#aefb12]"></i>${escapeTeamName(matchDateFormatted)}</span>
                 </div>
-                <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 font-bold text-white text-sm">
-                    <span class="min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { truncate: true }) : ''}</span>
-                    <span class="text-gray-400 font-normal">vs</span>
-                    <span class="min-w-0 overflow-hidden text-right">${away ? getTeamProfileLinkMarkup(away, { truncate: true, className: 'justify-end' }) : ''}</span>
+                <div class="min-w-0 space-y-1 font-bold text-white text-sm">
+                    <div class="min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { truncate: true }) : ''}</div>
+                    <div class="min-w-0 overflow-hidden">${away ? getTeamProfileLinkMarkup(away, { truncate: true }) : ''}</div>
                 </div>
                 <div class="flex min-w-0 items-center gap-1.5 text-xs text-gray-400">
                     <i class="fa-solid fa-location-dot shrink-0 text-[#aefb12]"></i>
                     <span class="min-w-0 truncate" title="${escapeTeamName(m.stadium && m.stadium !== 'TBD' ? m.stadium : 'Stadion zatím není určen')}">${escapeTeamName(m.stadium && m.stadium !== 'TBD' ? m.stadium : 'Stadion zatím není určen')}</span>
+                </div>
+                <div class="flex min-w-0 items-center gap-1.5 text-xs text-gray-300">
+                    <i class="fa-regular fa-calendar shrink-0 text-[#aefb12]"></i>
+                    <span>${escapeTeamName(matchDateFormatted)}</span>
                 </div>
                 
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-xs">

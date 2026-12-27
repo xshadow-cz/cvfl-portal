@@ -13,7 +13,9 @@ import { renderRefereeAssignments } from './referees.js';
 import { renderTeams } from './teams.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getMatchRoundLabel, getRoundFilterOptions, matchesRoundFilter } from './match-rounds.js';
-import { getTeamLogoMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
+import {
+    getTeamLogoMarkup, getTeamProfileLinkMarkup, getTeamShortName, getTeamColor, escapeTeamName
+} from './team-logo.js';
 import {
     apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTrainer, apiCreateTeam,
     apiUpdateTeam, apiDeleteTeam, apiCreateStadium, apiDeleteStadium, getStadiumImageUrl, apiGetDiscordUsers, apiSetDiscordUserRoles,
@@ -842,7 +844,7 @@ export function renderAdminTeamsList() {
     }
 
     list.innerHTML = teamsData.map(team => `
-        <div class="admin-data-row grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_minmax(12rem,1.3fr)_minmax(10rem,1fr)_12rem_minmax(10rem,1fr)_auto_auto] gap-2 items-center">
+        <div class="admin-data-row grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_minmax(12rem,1.3fr)_minmax(10rem,1fr)_3rem_minmax(10rem,1fr)_auto_auto] gap-2 items-center">
             ${getTeamLogoMarkup(team, 'h-9 w-9')}
             <div class="min-w-0 space-y-1">
                 <div class="max-w-full overflow-hidden text-xs">${getTeamProfileLinkMarkup(team, { logoClassName: 'h-4 w-4' })}</div>
@@ -853,6 +855,7 @@ export function renderAdminTeamsList() {
                 <option value="1_Liga" ${team.league === '1_Liga' ? 'selected' : ''}>CVFL 1. Liga</option>
                 <option value="2_Liga" ${team.league === '2_Liga' ? 'selected' : ''}>CVFL 2. Liga</option>
             </select>
+            <input id="admin-team-color-${team.id}" type="color" value="${getTeamColor(team)}" aria-label="Barva týmu ${escapeHtml(team.name)}" class="h-10 w-full rounded border border-[#1e307d] bg-[#0e1a4f] p-1">
             <input id="admin-team-logo-${team.id}" type="file" accept="image/png,.png" aria-label="Nahrát čtvercové PNG logo týmu" class="min-w-0 bg-[#0e1a4f] border border-[#1e307d] rounded p-1.5 text-xs text-white">
             <button onclick="saveAdminTeam(${team.id})" class="px-3 py-2 bg-[#05fda3] text-[#13236b] font-bold rounded"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit</button>
             <button onclick="deleteAdminTeam(${team.id})" class="px-3 py-2 bg-[#f33332] text-white font-bold rounded"><i class="fa-solid fa-trash-can mr-1"></i> Smazat</button>
@@ -874,6 +877,7 @@ export async function submitAdminAddTeam(event) {
     const nameInput = document.getElementById('admin-add-team-name');
     const shortNameInput = document.getElementById('admin-add-team-short-name');
     const league = document.getElementById('admin-add-team-league').value;
+    const color = document.getElementById('admin-add-team-color').value;
     const name = nameInput.value.trim();
     const shortName = shortNameInput.value.trim() || name;
     if (!name) {
@@ -883,10 +887,11 @@ export async function submitAdminAddTeam(event) {
 
     try {
         const logo = await readSquareTeamLogo(document.getElementById('admin-add-team-logo'));
-        const id = await apiCreateTeam({ name, shortName, league, logo });
-        teamsData.push({ id, name, shortName, league, logo: logo || null, basePoints: 0, deducted: 0, deductionReason: '', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 });
+        const id = await apiCreateTeam({ name, shortName, league, color, logo });
+        teamsData.push({ id, name, shortName, league, color, logo: logo || null, basePoints: 0, deducted: 0, deductionReason: '', played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 });
         nameInput.value = '';
         shortNameInput.value = '';
+        document.getElementById('admin-add-team-color').value = '#13236b';
         document.getElementById('admin-add-team-logo').value = '';
         refreshTeamDataViews();
         showToast(`Tým ${name} byl přidán.`);
@@ -900,9 +905,11 @@ export async function saveAdminTeam(teamId) {
     const nameInput = document.getElementById(`admin-team-name-${teamId}`);
     const shortNameInput = document.getElementById(`admin-team-short-name-${teamId}`);
     const leagueInput = document.getElementById(`admin-team-league-${teamId}`);
+    const colorInput = document.getElementById(`admin-team-color-${teamId}`);
     const name = nameInput.value.trim();
     const shortName = shortNameInput.value.trim();
     const league = leagueInput.value;
+    const color = colorInput.value;
     if (!team || !name || !shortName) {
         showToast('Zadejte celý i krátký název týmu.', true);
         return;
@@ -910,10 +917,11 @@ export async function saveAdminTeam(teamId) {
 
     try {
         const logo = await readSquareTeamLogo(document.getElementById(`admin-team-logo-${teamId}`));
-        await apiUpdateTeam({ id: teamId, name, shortName, league, ...(logo !== undefined ? { logo } : {}) });
+        await apiUpdateTeam({ id: teamId, name, shortName, league, color, ...(logo !== undefined ? { logo } : {}) });
         team.name = name;
         team.shortName = shortName;
         team.league = league;
+        team.color = color;
         if (logo !== undefined) team.logo = logo;
         refreshTeamDataViews();
         showToast(`Tým ${name} byl aktualizován.`);
