@@ -340,7 +340,7 @@ export function renderRefereeAssignments() {
                     <i class="fa-solid fa-location-dot shrink-0 text-[#aefb12]"></i>
                     <span class="min-w-0 truncate" title="${escapeTeamName(m.stadium && m.stadium !== 'TBD' ? m.stadium : 'Stadion zatím není určen')}">${escapeTeamName(m.stadium && m.stadium !== 'TBD' ? m.stadium : 'Stadion zatím není určen')}</span>
                 </div>
-                <div class="flex min-w-0 items-center gap-1.5 text-xs text-gray-300">
+                <div class="flex min-w-0 items-center gap-1.5 text-xs text-gray-400">
                     <i class="fa-regular fa-calendar shrink-0 text-[#aefb12]"></i>
                     <span>${escapeTeamName(matchDateFormatted)}</span>
                 </div>
@@ -380,7 +380,7 @@ export function renderRefereeAssignments() {
                 </div>
 
                 ${canManage ? `<div class="flex justify-end pt-2 border-t border-[#1e307d]">
-                    <button onclick="saveRefereeAssignmentsForMatch(${m.id})" class="px-4 py-1.5 bg-[#05fda3] hover:bg-opacity-90 text-[#13236b] font-black rounded-lg text-xs shadow">
+                    <button onclick="saveRefereeAssignmentsForMatch(${m.id})" class="px-4 py-1.5 bg-[#aefb12] hover:bg-opacity-90 text-[#13236b] font-black rounded-lg text-xs shadow">
                         <i class="fa-solid fa-floppy-disk mr-1"></i> Uložit Nominaci
                     </button>
                 </div>` : ''}

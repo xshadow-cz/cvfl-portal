@@ -5,8 +5,7 @@
 import { state, teamsData, playersData, trainersData, matchesData, suspensionsData } from './state.js';
 import { openModal, closeSpecificModal } from './ui.js';
 import {
-    getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, getTeamColor,
-    getContrastTextColor, escapeTeamName
+    getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, getTeamColor, escapeTeamName
 } from './team-logo.js';
 import { apiGetRobloxPlayerAvatar } from './api.js';
 
@@ -191,13 +190,15 @@ export function renderSelectedTeamView() {
     const recentMatches = teamMatches
         .filter(match => match.status === 'Completed')
         .sort((a, b) => matchTimestamp(b) - matchTimestamp(a) || Number(b.id) - Number(a.id))
-        .slice(0, 5);
+        .slice(0, 1);
+    const now = Date.now();
     const upcomingMatches = teamMatches
         .filter(match => match.status === 'Scheduled' && match.matchDate &&
             !['TBA', 'TBD'].includes(String(match.matchDate).trim().toUpperCase()) &&
-            !Number.isNaN(Date.parse(match.matchDate)))
+            !Number.isNaN(Date.parse(match.matchDate)) &&
+            matchTimestamp(match) > now)
         .sort((a, b) => matchTimestamp(a) - matchTimestamp(b) || Number(a.id) - Number(b.id))
-        .slice(0, 5);
+        .slice(0, 1);
     const renderTeamMatches = (matches, completed) => matches.length ? `
         <div class="space-y-2">
             ${matches.map(match => {
@@ -270,11 +271,11 @@ export function renderSelectedTeamView() {
 
         <section class="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <div class="min-w-0 space-y-3">
-                <h3 class="font-bold text-sm text-white"><i class="fa-solid fa-clock-rotate-left mr-2 text-[#aefb12]"></i>Poslední zápasy</h3>
+                <h3 class="font-bold text-sm text-white"><i class="fa-solid fa-clock-rotate-left mr-2 text-[#aefb12]"></i>Poslední utkání</h3>
                 ${renderTeamMatches(recentMatches, true)}
             </div>
             <div class="min-w-0 space-y-3">
-                <h3 class="font-bold text-sm text-white"><i class="fa-regular fa-calendar mr-2 text-[#05fda3]"></i>Program</h3>
+                <h3 class="font-bold text-sm text-white"><i class="fa-regular fa-calendar mr-2 text-[#05fda3]"></i>Následující utkání</h3>
                 ${renderTeamMatches(upcomingMatches, false)}
             </div>
         </section>
@@ -335,7 +336,6 @@ export function openPlayerCard(playerId) {
         Number(suspension.playerId) === Number(player.id) && suspension.isActive
     );
     const playerCardBackgroundColor = getTeamColor(team);
-    const playerCardTextColor = getContrastTextColor(playerCardBackgroundColor);
 
     const content = document.getElementById('player-card-content');
     content.innerHTML = `
@@ -346,11 +346,11 @@ export function openPlayerCard(playerId) {
                     <div class="flex h-full w-full items-center justify-center text-3xl text-gray-500"><i class="fa-solid fa-user"></i></div>
                 </div>
                 <div class="min-w-0">
-                <div class="max-w-full overflow-x-auto text-xs font-bold uppercase" style="color:${playerCardTextColor}">
-                    ${team ? getTeamNameMarkup(team, { logoClassName: 'h-4 w-4', className: 'gap-1.5' }) : '<span class="whitespace-nowrap">Bez klubu</span>'}
+                <div class="max-w-full overflow-x-auto text-xs font-bold uppercase text-white">
+                    ${team ? getTeamNameMarkup(team, { logoClassName: 'h-4 w-4', className: 'gap-1.5', textClassName: 'text-white' }) : '<span class="whitespace-nowrap">Bez klubu</span>'}
                 </div>
-                <h2 class="mt-1 break-words text-xl font-black sm:text-2xl" style="color:${playerCardTextColor}">${escapeTeamName(player.robloxNick)}</h2>
-                <p class="mt-1 flex items-center gap-1.5 truncate text-xs text-gray-300"><i class="fa-brands fa-discord text-gray-300"></i><span>${escapeTeamName(player.discordNick)}</span></p>
+                <h2 class="mt-1 break-words text-xl font-black text-white sm:text-2xl">${escapeTeamName(player.robloxNick)}</h2>
+                <p class="mt-1 flex items-center gap-1.5 truncate text-xs text-white"><i class="fa-brands fa-discord text-gray-300"></i><span>${escapeTeamName(player.discordNick)}</span></p>
                 ${player.isArchived ? '<span class="mt-2 inline-flex rounded border border-gray-500/40 bg-gray-500/10 px-2 py-1 text-[10px] font-bold uppercase text-gray-300">Archivovaný hráč</span>' : ''}
                 </div>
             </div>
@@ -453,8 +453,8 @@ export function openPlayerCard(playerId) {
                                     </div>
                                     <div class="mt-2 flex items-center justify-between gap-3">
                                         <div class="min-w-0">
-                                            <div class="max-w-full overflow-hidden font-bold text-white">${ownTeam ? getTeamNameMarkup(ownTeam, { logoClassName: 'h-5 w-5', className: 'gap-1.5', useShortName: true }) : escapeTeamName('Tým')}</div>
-                                            <div class="mt-1 truncate text-[10px] text-gray-400">vs ${escapeTeamName(getTeamShortName(opponent) || 'Soupeř')}</div>
+                                            <div class="max-w-full overflow-hidden font-bold text-white">${ownTeam ? getTeamNameMarkup(ownTeam, { logoClassName: 'h-5 w-5', className: 'gap-1.5', textClassName: 'text-white', useShortName: true }) : escapeTeamName('Tým')}</div>
+                                            <div class="mt-1 truncate text-[10px] text-white">vs ${escapeTeamName(getTeamShortName(opponent) || 'Soupeř')}</div>
                                         </div>
                                         <strong class="flex shrink-0 flex-col items-center px-2 py-1.5 font-sans text-base text-[#aefb12] sm:px-3 sm:text-lg">
                                             <span class="whitespace-nowrap">${score}</span>
