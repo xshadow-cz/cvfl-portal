@@ -375,7 +375,7 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
 
     const content = document.getElementById('player-profile-content');
     content.innerHTML = `
-        <div class="flex justify-between items-start gap-4 p-5 sm:p-6" style="background-color:${playerCardBackgroundColor}">
+        <div class="player-profile-hero flex justify-between items-start gap-4 p-5 sm:p-6" style="--player-team-color:${playerCardBackgroundColor}">
             <div class="flex min-w-0 items-center gap-4">
                 <div class="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-[#aefb12]/40 bg-[#0e1a4f] shadow-lg sm:h-24 sm:w-24">
                     <img id="player-card-avatar-${player.id}" alt="${escapeTeamName(player.robloxNick)} Roblox avatar" class="hidden h-full w-full object-cover">

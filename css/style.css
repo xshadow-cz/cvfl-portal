@@ -469,6 +469,32 @@ html.dark table thead.sticky {
     margin: 0 auto;
 }
 
+/* Barva týmu začíná nahoře u horní lišty, po stranách jde přes celou šířku a dole mizí nad statistikami */
+#player-profile-content {
+    isolation: isolate;
+}
+
+#player-profile-content .player-profile-hero {
+    position: relative;
+}
+
+#player-profile-content .player-profile-hero::before {
+    position: absolute;
+    z-index: -1;
+    top: -16rem;
+    bottom: 0;
+    left: calc(50% - 50vw);
+    width: 100vw;
+    background: linear-gradient(
+        to bottom,
+        var(--player-team-color, #13236b) 0%,
+        var(--player-team-color, #13236b) 45%,
+        transparent 100%
+    );
+    content: '';
+    pointer-events: none;
+}
+
 html.dark table tbody > tr + tr {
     border-top: 1px solid #2a2e36 !important;
 }
