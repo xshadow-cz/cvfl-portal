@@ -320,7 +320,7 @@ html.dark main h1 {
 
 .league-standings-table th:nth-child(n+3),
 .league-standings-table td:nth-child(n+3) {
-    text-align: right;
+    text-align: center;
 }
 
 .league-standings-table td:nth-child(2) > div {

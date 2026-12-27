@@ -116,9 +116,9 @@ function renderDashboardLeaderboards() {
         ['Baráž o 1. Ligu', 'Baráž o 1. Ligu']
     ];
 
-    container.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-3 xl:col-span-2">
-            <div class="flex flex-wrap items-center gap-2">
+    const controls = document.getElementById('dashboard-stat-controls');
+    if (controls) {
+        controls.innerHTML = `
                 <button type="button" onclick="openStatsModal('goals')" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-gray-300 transition hover:bg-white/10 hover:text-white">
                     Celá statistika <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
                 </button>
@@ -127,9 +127,14 @@ function renderDashboardLeaderboards() {
                     <select id="dashboard-stats-competition" class="rounded-lg border border-[#1e307d] bg-[#0e1a4f] px-3 py-2 text-xs text-white">
                         ${competitions.map(([value, label]) => `<option value="${escapeTeamName(value)}" ${dashboardStatsCompetition === value ? 'selected' : ''}>${escapeTeamName(label)}</option>`).join('')}
                     </select>
-                </label>
-            </div>
-        </div>
+                </label>`;
+        controls.querySelector('#dashboard-stats-competition')?.addEventListener('change', event => {
+            dashboardStatsCompetition = event.currentTarget.value;
+            renderDashboardLeaderboards();
+        });
+    }
+
+    container.innerHTML = `
         <div class="grid grid-cols-1 gap-4 xl:col-span-2 xl:grid-cols-2">
             ${categories.map(category => {
                 const leaders = collectFilteredPlayerStats(dashboardStatsCompetition)
@@ -158,10 +163,6 @@ function renderDashboardLeaderboards() {
             }).join('')}
         </div>`;
 
-    container.querySelector('#dashboard-stats-competition')?.addEventListener('change', event => {
-        dashboardStatsCompetition = event.currentTarget.value;
-        renderDashboardLeaderboards();
-    });
 }
 
 /* ==========================================================================
@@ -427,12 +428,13 @@ function renderDashboardLeagueTables() {
             <section class="h-full rounded-xl border border-[#1e307d] bg-[#0e1a4f] p-4 shadow-md">
                 <div class="mb-3 flex items-center justify-between gap-3 border-b border-[#1e307d] pb-2">
                     <h2 class="flex items-center gap-2 font-bold text-lg" style="color:${league.accent}">${getCompetitionLogoMarkup(league.title, 'h-6 w-6')}<span>${league.title} · Top 4</span></h2>
-                    <button type="button" aria-label="Otevřít hlavní tabulku" title="Otevřít hlavní tabulku" onclick="switchTab('competitions'); switchCompTab('${league.tab}')" class="shrink-0 rounded-lg p-2 transition hover:bg-white/10" style="color:${league.accent}" ><i class="fa-solid fa-up-right-from-square"></i></button>
+                    <button type="button" aria-label="Otevřít hlavní tabulku" title="Otevřít hlavní tabulku" onclick="switchTab('competitions'); switchCompTab('${league.tab}'); window.scrollTo({ top: 0, behavior: 'instant' })" class="shrink-0 rounded-lg p-2 transition hover:bg-white/10" style="color:${league.accent}" ><i class="fa-solid fa-up-right-from-square"></i></button>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs">
+                    <table class="league-standings-table text-left text-xs">
+                        <colgroup><col style="width:2.5rem"><col><col style="width:3rem"><col style="width:4.5rem"><col style="width:3.5rem"><col style="width:3.5rem"></colgroup>
                         <thead class="text-[10px] uppercase text-gray-400">
-                            <tr><th class="p-2 text-center">#</th><th class="p-2 text-left">Tým</th><th class="p-2 text-right">Z</th><th class="p-2 text-right">Skóre</th><th class="p-2 text-right">GD</th><th class="p-2 text-center">Body</th></tr>
+                            <tr><th class="p-2 text-left">#</th><th class="p-2 text-left">Tým</th><th class="p-2 text-center">Z</th><th class="p-2 text-center">Skóre</th><th class="p-2 text-center">GD</th><th class="p-2 text-center">Body</th></tr>
                         </thead>
                         <tbody class="divide-y divide-[#1e307d]">
                             ${teams.slice(0, 4).map((team, index) => `

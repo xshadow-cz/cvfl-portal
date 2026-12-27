@@ -9,7 +9,7 @@ import { getMatchStatusLabel } from './match-status.js';
 const selectedLeagueFixtureRounds = new Map();
 const selectedPlayoffFixtureRounds = new Map();
 // Pevné šířky sloupců; null = sloupec týmu, který zabere zbývající místo a ostatní sloupce tlačí doprava.
-const standingsColumnWidths = ['3rem', null, '3rem', '3rem', '3rem', '3rem', '5.5rem', '4rem', '11rem', '4.5rem'];
+const standingsColumnWidths = ['3rem', null, '3rem', '3rem', '3rem', '3rem', '4.5rem', '3.5rem', '11rem', '4rem'];
 
 function renderStandingsColgroup() {
     return `<colgroup>${standingsColumnWidths.map(width => `<col${width ? ` style="width:${width}"` : ''}>`).join('')}</colgroup>`;
@@ -278,7 +278,7 @@ export function switchCompTab(comp) {
                 if (c === 'molcup') btn.className = "inline-flex items-center gap-2 px-4 py-2 font-black text-sm rounded-lg bg-[#f33332] text-white shadow";
             } else {
                 const isHidden = btn.classList.contains('hidden');
-                btn.className = `inline-flex items-center gap-2 px-4 py-2 font-bold text-sm rounded-lg ${c === 'molcup' ? 'text-[#f33332] hover:bg-[#f33332]/15' : 'text-gray-300 hover:bg-[#1e307d]'} ${isHidden ? 'hidden' : ''}`;
+                btn.className = `inline-flex items-center gap-2 px-4 py-2 font-bold text-sm rounded-lg text-gray-300 hover:bg-[#1e307d] ${isHidden ? 'hidden' : ''}`;
             }
         }
     });
@@ -588,7 +588,7 @@ export function renderCompetitions() {
                             <td class="p-2.5 text-right text-gray-400">${t?.lost ?? ''}</td>
                             <td class="p-2.5 text-right text-gray-400">${t ? `${t.gf}:${t.ga}` : ''}</td>
                             <td class="p-2.5 text-right text-gray-400">${t ? (t.gf - t.ga > 0 ? `+${t.gf - t.ga}` : t.gf - t.ga) : ''}</td>
-                            <td class="p-2.5"><div class="flex justify-end">${t ? renderTeamFormGuide(t, targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga') : ''}</div></td>
+                            <td class="p-2.5"><div class="flex justify-center">${t ? renderTeamFormGuide(t, targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga') : ''}</div></td>
                             <td class="p-2.5 text-right font-black text-sm" style="color: ${accentColor}">${t?.finalPoints ?? ''}</td>
                         </tr>
                         `;
@@ -613,11 +613,11 @@ export function renderCompetitions() {
             ${state.activeCompTab === 'liga2' ? `
                 <div class="mt-4 pt-3 border-t border-[#1e307d] space-y-1 text-xs">
                     <div class="flex items-center space-x-2 text-gray-300">
-                        <span class="w-3 h-3 rounded-full bg-[#aefb12] inline-block"></span>
+                        <span class="w-5 h-5 rounded-full bg-[#aefb12] inline-block shrink-0"></span>
                         <span>Postup</span>
                     </div>
                     <div class="flex items-center space-x-2 text-gray-300">
-                        <span class="w-3 h-3 rounded-full bg-[#05fda3] inline-block"></span>
+                        <span class="w-5 h-5 rounded-full bg-[#05fda3] inline-block shrink-0"></span>
                         <span>Baráž o postup</span>
                     </div>
                 </div>
@@ -647,7 +647,7 @@ export function renderCompetitions() {
         const renderGroup = (title, group, { titleGroup = false, relegation = false } = {}) => `
             <section class="league-group-table">
                 <div class="flex items-center justify-between border-b border-[#1e307d] pb-3">
-                    <h3 class="flex items-center gap-2 font-black text-lg text-white">${getPlayoffGroupLogoMarkup(title)}<span>${title}</span></h3>
+                    <h3 class="flex items-center gap-2 font-black text-lg ${titleGroup ? 'text-[#aefb12]' : relegation ? 'text-[#ee5538]' : 'text-white'}">${getPlayoffGroupLogoMarkup(title)}<span>${title}</span></h3>
                 </div>
                 <div class="overflow-x-auto overscroll-x-contain touch-pan-x">
                     <table class="league-standings-table min-w-[64rem] text-xs text-left">
@@ -686,7 +686,7 @@ export function renderCompetitions() {
                                         <td class="p-2.5 text-right text-gray-400">${team?.lost ?? ''}</td>
                                         <td class="p-2.5 text-right text-gray-400">${team ? `${team.gf}:${team.ga}` : ''}</td>
                                         <td class="p-2.5 text-right text-gray-400">${team ? (team.gf - team.ga > 0 ? `+${team.gf - team.ga}` : team.gf - team.ga) : ''}</td>
-                                        <td class="p-2.5"><div class="flex justify-end">${team ? renderTeamFormGuide(team, 'CVFL 1. Liga', title) : ''}</div></td>
+                                        <td class="p-2.5"><div class="flex justify-center">${team ? renderTeamFormGuide(team, 'CVFL 1. Liga', title) : ''}</div></td>
                                         <td class="p-2.5 text-right font-black text-sm text-[#aefb12]">
                                             ${team ? `${team.finalPoints}<span class="sr-only"> bodů</span>` : ''}
                                         </td>
@@ -695,21 +695,18 @@ export function renderCompetitions() {
                         </tbody>
                     </table>
                 </div>
+                <div class="mt-3 flex flex-col gap-1 text-xs text-gray-300">
+                    ${titleGroup ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-amber-400"></i> 1. místo: mistr ligy</span>' : ''}
+                    ${relegation ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-500"></i> 2.–3. místo: baráž o sestup</span>' : ''}
+                    ${relegation ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-800"></i> 4. místo: sestup</span>' : ''}
+                </div>
+                <p class="mt-2 text-xs text-gray-400">Při rovnosti bodů v nadstavbě rozhoduje lepší umístění po základní části.</p>
                 ${renderPlayoffGroupFixtures(title)}
             </section>`;
         container.innerHTML = `
             <div class="space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1e307d] pb-3">
-                    <h3 class="font-black text-xl text-white">Nadstavba</h3>
-                </div>
                 ${renderGroup('Skupina o titul', titleGroup, { titleGroup: true })}
                 ${renderGroup('Skupina o udržení', relegationGroup, { relegation: true })}
-                <div class="flex flex-wrap gap-4 border-t border-[#1e307d] pt-3 text-xs text-gray-300">
-                    <span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-amber-400"></i> 1. místo skupiny o titul: mistr ligy</span>
-                    <span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-500"></i> Místa 2–3 skupiny o udržení: baráž o sestup</span>
-                    <span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-800"></i> 4. místo skupiny o udržení: sestup</span>
-                </div>
-                <p class="text-xs text-gray-400">Při rovnosti bodů v nadstavbě rozhoduje lepší umístění po základní části. To se určuje podle bodů, vzájemných utkání (body, brankový rozdíl a vstřelené góly), celkového brankového rozdílu a vstřelených gólů.</p>
                 ${renderDeductionsFooter(leagueTeams)}
             </div>`;
         container.querySelectorAll('[data-playoff-round-step]').forEach(button => {
@@ -833,7 +830,6 @@ export function renderCompetitions() {
                                         const score = match && ['Completed', 'In_Progress'].includes(match.status);
                                         return `
                                             <div class="self-center rounded-lg border border-[#1e307d] bg-[#0e1a4f] p-2 text-xs" style="grid-row: ${index * rowsPerMatch + 1} / span ${rowsPerMatch};">
-                                                <div class="mb-1 text-[9px] uppercase text-gray-500">${match ? `Utkání #${match.id}` : `Utkání ${index + 1}`}</div>
                                                 <div class="flex justify-between gap-2 ${match ? 'text-white' : 'text-gray-600'}">
                                                     <div class="max-w-[80%] min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
                                                     <strong>${score ? match.homeScore : '—'}</strong>

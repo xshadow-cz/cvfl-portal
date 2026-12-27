@@ -771,7 +771,9 @@ async function initializeApp() {
         document.getElementById('system-banner')?.classList.add('hidden');
         const brand = document.getElementById('header-brand');
         if (brand) {
-            brand.href = '/';
+            // Na admin/komise hostu logo vede zpět na hlavní portál (switchTab by na těchto hostech nic neudělal).
+            brand.href = 'https://portal.cvfl.cz/';
+            brand.removeAttribute('onclick');
         }
         const footerBrand = document.getElementById('site-footer-brand');
         if (footerBrand) footerBrand.href = '/';

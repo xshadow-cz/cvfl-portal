@@ -87,7 +87,6 @@
                     <a href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" id="nav-matches" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-calendar-days mr-2"></i>Zápasy</a>
                     <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
                     <a href="/rozhodci" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Rozhodčí</a>
-                    <a href="/komise" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('disciplinary'); }" id="nav-disciplinary" class="px-4 py-3 text-gray-300 transition-colors hover:text-white role-perm-admin role-perm-dk"><i class="fa-solid fa-gavel mr-2"></i>Disciplinárka</a>
                 </nav>
 
                 <!-- Search & User Role Badge -->
@@ -153,8 +152,9 @@
             </section>
 
             <section class="bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-4 shadow-md space-y-4">
-                <div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 class="font-bold text-lg flex items-center gap-2 text-white"><i class="fa-solid fa-ranking-star text-[#aefb12]"></i> Statistiky</h2>
+                    <div id="dashboard-stat-controls" class="flex flex-wrap items-center justify-end gap-2"></div>
                 </div>
                 <div id="dashboard-stat-leaders" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
             </section>
@@ -216,7 +216,7 @@
                 <button onclick="switchCompTab('liga2')" id="comp-btn-liga2" class="inline-flex items-center gap-2 px-4 py-2 font-black text-sm rounded-lg bg-[#05fda3]/10 text-[#05fda3] hover:bg-[#05fda3] hover:text-[#13236b]">CVFL 2. Liga</button>
                 <button onclick="switchCompTab('nadstavba')" id="comp-btn-nadstavba" class="px-4 py-2 font-bold text-sm rounded-lg text-gray-300 hover:bg-[#1e307d] hidden">Nadstavba</button>
                 <button onclick="switchCompTab('baraz')" id="comp-btn-baraz" class="px-4 py-2 font-bold text-sm rounded-lg text-gray-300 hover:bg-[#1e307d] hidden">Baráž o 1. Ligu</button>
-                <button onclick="switchCompTab('molcup')" id="comp-btn-molcup" class="inline-flex items-center gap-2 px-4 py-2 font-black text-sm rounded-lg text-[#f33332] hover:bg-[#f33332]/15 hidden">MOL Cup</button>
+                <button onclick="switchCompTab('molcup')" id="comp-btn-molcup" class="inline-flex items-center gap-2 px-4 py-2 font-bold text-sm rounded-lg text-gray-300 hover:bg-[#1e307d] hidden">MOL Cup</button>
             </div>
 
             <div id="comp-view-container" class="bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-4 shadow-xl overflow-x-auto"></div>
@@ -622,16 +622,16 @@
                 </a>
                 <p>Oficiální portál Czech Virtual Football League.</p>
             </div>
+            <nav class="site-footer-help" aria-label="Správa ligy">
+                <h2>Správa ligy</h2>
+                <a href="https://admin.cvfl.cz">Vedení ligy</a>
+                <a href="https://komise.cvfl.cz">Disciplinární komise</a>
+            </nav>
             <nav class="site-footer-help" aria-label="Podpora">
                 <h2>Podpora</h2>
                 <a href="https://discord.gg/3zPUydUhmt" target="_blank" rel="noopener noreferrer">Discord</a>
                 <a href="/terms-of-service.html">Podmínky používání</a>
                 <a href="/privacy-policy.html">Ochrana osobních údajů</a>
-            </nav>
-            <nav class="site-footer-help" aria-label="Správa ligy">
-                <h2>Správa ligy</h2>
-                <a href="https://admin.cvfl.cz">Vedení ligy</a>
-                <a href="https://komise.cvfl.cz">Disciplinární komise</a>
             </nav>
         </div>
     </footer>
