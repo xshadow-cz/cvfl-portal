@@ -6,6 +6,7 @@
 
 const express = require('express');
 const cors = require('cors');
+const compression = require('compression');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -68,6 +69,9 @@ const allowedOrigins = [
     'https://komise.cvfl.cz',
     process.env.APP_ORIGIN
 ].filter(Boolean);
+
+// Komprese odpovědí šetří přenesená data na Renderu
+app.use(compression());
 
 app.use(cors({
     origin(origin, callback) {

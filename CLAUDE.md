@@ -15,6 +15,10 @@ node --check server.js    # syntax check
 
 There is no build step, linter or test suite.
 
+## Deploy
+
+The backend runs on Render. The frontend is a Cloudflare Pages project built with `node scripts/build-web.js` (output `dist/`). Only paths listed in that script are published, so add new public files there.
+
 ## Architecture
 
 One Express backend (`server.js`, all routes and logic) and a vanilla ES-module frontend (`index.html` + `js/`, no bundler, Tailwind from CDN, styles in `css/`). `server.js` also serves the repository root as static files.
