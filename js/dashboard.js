@@ -431,7 +431,7 @@ function renderDashboardLeagueTables() {
                     <table class="league-standings-table text-left text-xs">
                         <colgroup><col style="width:2.5rem"><col><col style="width:3rem"><col style="width:4.5rem"><col style="width:3.5rem"><col style="width:3.5rem"></colgroup>
                         <thead class="text-[10px] uppercase text-gray-400">
-                            <tr><th class="p-2 text-left">#</th><th class="p-2 text-left">Tým</th><th class="p-2 text-center">Z</th><th class="p-2 text-center">Skóre</th><th class="p-2 text-center">GD</th><th class="p-2 text-center">Body</th></tr>
+                            <tr><th class="p-2 text-center">#</th><th class="p-2 text-left">Tým</th><th class="p-2 text-center">Z</th><th class="p-2 text-center">Skóre</th><th class="p-2 text-center">GD</th><th class="p-2 text-center">Body</th></tr>
                         </thead>
                         <tbody class="divide-y divide-[#1e307d]">
                             ${teams.slice(0, 4).map((team, index) => `

@@ -106,10 +106,7 @@ function renderLeagueFixtures(competition) {
 
     return `<section class="mt-8 border-t border-[#1e307d] pt-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="flex items-center gap-2 text-lg font-black text-white">
-                ${getCompetitionLogoMarkup(competition, 'h-6 w-6')}
-                <span>Program soutěže</span>
-            </h3>
+            <h3 class="text-lg font-black text-white">Program soutěže</h3>
             <div class="flex items-center gap-3">
                 <button type="button" data-fixture-round-step="-1" data-fixture-competition="${competition}" data-fixture-round="${selectedRound}" aria-label="Zobrazit předchozí kolo" ${roundIndex === 0 ? 'disabled' : ''} class="inline-flex items-center gap-2 rounded-lg border border-[#1e307d] px-3 py-2 text-sm font-bold text-gray-200 transition hover:bg-[#13236b] disabled:cursor-not-allowed disabled:opacity-40">
                     <i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Předchozí kolo</span>
@@ -254,14 +251,14 @@ function renderTeamFormGuide(team, competition, playoffGroup = null) {
     </div>`;
 }
 
-function getPlayoffGroupLogoMarkup(groupName) {
+function getPlayoffGroupLogoMarkup(groupName, className = 'h-5 w-5') {
     const logo = groupName === 'Skupina o titul'
         ? '/assets/o-titul-logo.webp'
         : groupName === 'Skupina o udržení'
             ? '/assets/o-udrzeni-logo.webp'
             : '';
     return logo
-        ? `<img src="${logo}" alt="" aria-hidden="true" class="h-5 w-5 shrink-0 object-contain">`
+        ? `<img src="${logo}" alt="" aria-hidden="true" class="${className} shrink-0 object-contain">`
         : '';
 }
 
@@ -548,7 +545,7 @@ export function renderCompetitions() {
                 ${renderStandingsColgroup()}
                 <thead class="bg-[#13236b] text-gray-300 uppercase">
                     <tr>
-                        <th class="p-2.5 text-left">#</th>
+                        <th class="p-2.5 text-center">#</th>
                         <th class="p-2.5 text-left">Tým</th>
                         <th class="p-2.5 text-right">Z</th>
                         <th class="p-2.5 text-right">V</th>
@@ -574,7 +571,7 @@ export function renderCompetitions() {
                         }
                         return `
                         <tr class="hover:bg-[#13236b]/60 ${t ? '' : 'h-11'}">
-                            <td class="p-2.5 text-left font-bold">
+                            <td class="p-2.5 text-center font-bold">
                                 <span class="inline-flex min-w-6 h-6 items-center justify-center gap-0.5 rounded-full bg-[#13236b] px-1 text-center text-gray-300" style="${badgeStyle}">
                                     ${idx + 1}
                                 </span>
@@ -647,17 +644,17 @@ export function renderCompetitions() {
         const renderGroup = (title, group, { titleGroup = false, relegation = false, deductionTeams = [] } = {}) => `
             <section class="league-group-table">
                 <div class="flex items-center justify-between border-b border-[#1e307d] pb-3">
-                    <h3 class="flex items-center gap-2 font-black text-lg ${titleGroup ? 'text-[#aefb12]' : relegation ? 'text-[#ee5538]' : 'text-white'}">${getPlayoffGroupLogoMarkup(title)}<span>${title}</span></h3>
+                    <h3 class="flex items-center gap-2 font-black text-lg ${titleGroup ? 'text-[#aefb12]' : relegation ? 'text-[#ee5538]' : 'text-white'}">${getPlayoffGroupLogoMarkup(title, 'h-7 w-7')}<span>${title}</span></h3>
                 </div>
                 <div class="overflow-x-auto overscroll-x-contain touch-pan-x">
                     <table class="league-standings-table min-w-[64rem] text-xs text-left">
                         ${renderStandingsColgroup()}
                         <thead class="bg-[#13236b] text-gray-300 uppercase"><tr>
-                            <th class="p-2.5 text-left">#</th><th class="p-2.5 text-left">Tým</th>
+                            <th class="p-2.5 text-center">#</th><th class="p-2.5 text-left">Tým</th>
                             <th class="p-2.5 text-right">Z</th><th class="p-2.5 text-right">V</th>
                             <th class="p-2.5 text-right">R</th><th class="p-2.5 text-right">P</th>
                             <th class="p-2.5 text-right">Skóre</th><th class="p-2.5 text-right">GD</th>
-                            <th class="p-2.5 text-right">Forma</th><th class="p-2.5 text-right">Body</th>
+                            <th class="p-2.5 text-right">Forma</th><th class="p-2.5 text-right font-black" style="color: #aefb12">Body</th>
                         </tr></thead>
                         <tbody class="divide-y divide-[#1e307d]">
                             ${Array.from({ length: 4 }, (_, index) => {
@@ -672,9 +669,9 @@ export function renderCompetitions() {
                                             : '';
                                 return `
                                     <tr class="hover:bg-[#13236b]/60">
-                                        <td class="p-2.5 text-left font-bold">
-                                            <span class="inline-flex min-w-6 h-6 items-center justify-center gap-1 rounded-full bg-[#13236b] px-1 text-center font-black ${isConfirmedChampion ? 'text-amber-300' : 'text-gray-300'}" style="${badgeStyle}">
-                                                ${index + 1}${titleGroup && index === 0 ? '<i class="fa-solid fa-trophy text-black" aria-label="Mistr ligy"></i>' : ''}
+                                        <td class="p-2.5 text-center font-bold">
+                                            <span class="inline-flex min-w-6 h-6 items-center justify-center gap-0.5 rounded-full bg-[#13236b] px-1 text-center ${isConfirmedChampion ? 'text-amber-300' : 'text-gray-300'}" style="${badgeStyle}">
+                                                ${index + 1}
                                             </span>
                                         </td>
                                         <td class="max-w-0 p-2.5 font-bold text-white">
@@ -695,12 +692,12 @@ export function renderCompetitions() {
                         </tbody>
                     </table>
                 </div>
-                ${renderDeductionsFooter(deductionTeams)}
                 <div class="mt-3 flex flex-col gap-1 text-xs text-gray-300">
                     ${titleGroup ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-amber-400"></i> Mistr ligy</span>' : ''}
                     ${relegation ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-500"></i> Baráž o sestup</span>' : ''}
                     ${relegation ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-800"></i> Sestup</span>' : ''}
                 </div>
+                ${renderDeductionsFooter(deductionTeams)}
                 ${renderPlayoffGroupFixtures(title)}
             </section>`;
         container.innerHTML = `
@@ -818,7 +815,7 @@ export function renderCompetitions() {
                         const rowsPerMatch = 8 / stage.size;
                         return `
                             <section class="min-w-0 flex flex-col rounded-xl border border-[#f33332]/30 bg-[#13236b]/60 p-3">
-                                <h4 class="mb-3 text-center text-xs font-black uppercase tracking-wide text-[#f33332]">${stage.name}</h4>
+                                <h4 class="mb-3 text-center text-sm font-bold text-white">${stage.name}</h4>
                                 <div class="grid h-[38rem] flex-1 grid-cols-1 gap-y-2" style="grid-template-rows: repeat(8, minmax(0, 1fr));">
                                     ${Array.from({ length: stage.size }, (_, index) => {
                                         const match = matches[index];
@@ -829,12 +826,12 @@ export function renderCompetitions() {
                                             <div class="self-center rounded-lg border border-[#1e307d] bg-[#0e1a4f] p-2 text-xs" style="grid-row: ${index * rowsPerMatch + 1} / span ${rowsPerMatch};">
                                                 <div class="flex justify-between gap-2 ${match ? 'text-white' : 'text-gray-600'}">
                                                     <div class="max-w-[80%] min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">TBD</span>'}</div>
-                                                    <strong class="w-6 shrink-0 text-center">${score ? match.homeScore : '—'}</strong>
+                                                    ${match ? `<button type="button" onclick="openMatchProtocol(${match.id})" title="Otevřít zápis utkání" class="w-6 shrink-0 text-center font-bold text-white transition hover:text-[#aefb12]">${score ? match.homeScore : '—'}</button>` : '<strong class="w-6 shrink-0 text-center">—</strong>'}
                                                 </div>
                                                 <div class="my-1 border-t border-[#1e307d]"></div>
                                                 <div class="flex justify-between gap-2 ${match ? 'text-white' : 'text-gray-600'}">
                                                     <div class="max-w-[80%] min-w-0 overflow-hidden">${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">TBD</span>'}</div>
-                                                    <strong class="w-6 shrink-0 text-center">${score ? match.awayScore : '—'}</strong>
+                                                    ${match ? `<button type="button" onclick="openMatchProtocol(${match.id})" title="Otevřít zápis utkání" class="w-6 shrink-0 text-center font-bold text-white transition hover:text-[#aefb12]">${score ? match.awayScore : '—'}</button>` : '<strong class="w-6 shrink-0 text-center">—</strong>'}
                                                 </div>
                                                 ${match ? `
                                                     ${match.status === 'Completed' && match.periodChecks?.penaltiesEnded && Number(match.homePenaltyScore) !== Number(match.awayPenaltyScore) ? `<div class="mt-1 text-[10px] font-bold text-amber-300">Rozhodly penalty ${match.homePenaltyScore}:${match.awayPenaltyScore} · postupuje ${escapeTeamName(getTeamShortName(match.homePenaltyScore > match.awayPenaltyScore ? home : away) || (match.homePenaltyScore > match.awayPenaltyScore ? 'domácí tým' : 'hostující tým'))}</div>` : ''}` : ''}

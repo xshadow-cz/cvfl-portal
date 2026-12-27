@@ -73,7 +73,7 @@ export function renderMatches() {
         return `
             <div class="min-w-0 bg-[#0e1a4f] p-4 sm:p-5 rounded-xl border border-[#1e307d] shadow-md flex flex-col justify-between space-y-4">
                 <div class="flex justify-between items-center text-xs">
-                    <span class="font-bold text-[#aefb12]">${escapeTeamName(m.competition)} — ${escapeTeamName(roundText)}</span>
+                    <span class="font-bold text-[#aefb12]">${escapeTeamName(m.competition)} - ${escapeTeamName(roundText)}</span>
                     <span class="text-gray-400">${m.stadium ? `<i class="fa-solid fa-location-dot mr-1"></i>${escapeTeamName(m.stadium)} | ` : ''}${matchDateFormatted}</span>
                 </div>
                 <div class="flex justify-between items-center">

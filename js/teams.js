@@ -244,9 +244,20 @@ export function renderSelectedTeamView() {
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[#1e307d] pb-4">
             <div>
                 <span class="text-xs font-bold uppercase ${team.league === '1_Liga' ? 'text-[#aefb12]' : 'text-blue-400'}">${team.league === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span>
-                <h2 class="mt-1 max-w-full overflow-hidden text-2xl font-black text-white">${getTeamNameMarkup(team, { logoClassName: 'h-10 w-10', className: 'gap-3' })}</h2>
+                <h2 class="mt-1 max-w-full overflow-hidden text-5xl font-black text-white">${getTeamNameMarkup(team, { logoClassName: 'h-20 w-20', className: 'gap-3' })}</h2>
             </div>
         </div>
+
+        <section class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <div class="min-w-0 space-y-3">
+                <h3 class="font-bold text-sm text-white"><i class="fa-solid fa-clock-rotate-left mr-2 text-[#aefb12]"></i>Poslední utkání</h3>
+                ${renderTeamMatches(recentMatches, true)}
+            </div>
+            <div class="min-w-0 space-y-3">
+                <h3 class="font-bold text-sm text-white"><i class="fa-regular fa-calendar mr-2 text-[#aefb12]"></i>Následující utkání</h3>
+                ${renderTeamMatches(upcomingMatches, false)}
+            </div>
+        </section>
 
         <div>
             <h3 class="font-bold text-sm mb-3 text-white">Realizační tým (${trainers.length})</h3>
@@ -268,17 +279,6 @@ export function renderSelectedTeamView() {
                 ${trainers.length === 0 ? '<p class="p-2 text-xs text-gray-400">Tým zatím nemá členy realizačního týmu.</p>' : ''}
             </div>
         </div>
-
-        <section class="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <div class="min-w-0 space-y-3">
-                <h3 class="font-bold text-sm text-white"><i class="fa-solid fa-clock-rotate-left mr-2 text-[#aefb12]"></i>Poslední utkání</h3>
-                ${renderTeamMatches(recentMatches, true)}
-            </div>
-            <div class="min-w-0 space-y-3">
-                <h3 class="font-bold text-sm text-white"><i class="fa-regular fa-calendar mr-2 text-[#aefb12]"></i>Následující utkání</h3>
-                ${renderTeamMatches(upcomingMatches, false)}
-            </div>
-        </section>
 
         <div>
             <h3 class="font-bold text-sm mb-3 text-white">Hráčský Kádr (${roster.length} Hráčů)</h3>

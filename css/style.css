@@ -439,7 +439,19 @@ a[onclick*="selectTeam"]:hover,
 a[onclick*="selectTeam"]:hover span,
 [onclick*="open"]:hover {
     text-decoration: underline;
+    text-decoration-thickness: 1px;
     text-underline-offset: 3px;
+}
+
+/* Tabulky: bez pozadí záhlaví a těla, jen jemné linky mezi řádky */
+html.dark table,
+html.dark table thead:not(.sticky),
+html.dark table tbody {
+    background-color: transparent !important;
+}
+
+html.dark table tbody > tr + tr {
+    border-top: 1px solid #2a2e36 !important;
 }
 
 .involvement-section {

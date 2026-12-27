@@ -15,7 +15,7 @@
 
 /* Výběr týmů v záložce Týmy: jemnější posuvník */
 #teams-selector.custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(174, 251, 18, 0.2);
+    background: rgba(156, 163, 175, 0.35);
 }
 
 #teams-selector.custom-scrollbar::-webkit-scrollbar-track {

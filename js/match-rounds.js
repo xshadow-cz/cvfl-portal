@@ -1,10 +1,10 @@
 export function getMatchRoundLabel(match) {
     if (match.competition === 'MOL Cup') return match.cupStage || 'MOL Cup';
     if (match.competition === 'Baráž o 1. Ligu') {
-        return `Baráž — ${Number(match.round) === 2 ? 'Odveta' : '1. zápas'}`;
+        return `Baráž - ${Number(match.round) === 2 ? 'Odveta' : '1. zápas'}`;
     }
     return match.cupStage?.startsWith('Skupina o ')
-        ? match.cupStage
+        ? match.cupStage.replace(' — ', ' - ')
         : `${match.round}. Kolo`;
 }
 
@@ -16,8 +16,8 @@ export function getRoundFilterOptions(competition, { includeAll = true } = {}) {
     }
     if (competition === 'Baráž o 1. Ligu') {
         return options.concat([
-            { value: '1', label: 'Baráž — 1. zápasy' },
-            { value: '2', label: 'Baráž — odvety' }
+            { value: '1', label: 'Baráž - 1. zápasy' },
+            { value: '2', label: 'Baráž - odvety' }
         ]);
     }
     if (competition === 'CVFL 1. Liga') {
@@ -28,7 +28,7 @@ export function getRoundFilterOptions(competition, { includeAll = true } = {}) {
         ['Skupina o titul', 'Skupina o udržení'].forEach(group => {
             for (let round = 1; round <= 4; round++) {
                 const stage = `${group} — ${round}. kolo`;
-                options.push({ value: `stage:${stage}`, label: stage });
+                options.push({ value: `stage:${stage}`, label: stage.replace(' — ', ' - ') });
             }
         });
         return options;
