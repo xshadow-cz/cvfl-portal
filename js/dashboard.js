@@ -432,17 +432,17 @@ function renderDashboardLeagueTables() {
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
                         <thead class="text-[10px] uppercase text-gray-400">
-                            <tr><th class="p-2 text-center">#</th><th class="p-2">Tým</th><th class="p-2 text-center">Z</th><th class="p-2 text-center">Skóre</th><th class="p-2 text-center">GD</th><th class="p-2 text-right">Body</th></tr>
+                            <tr><th class="p-2 text-center">#</th><th class="p-2 text-left">Tým</th><th class="p-2 text-right">Z</th><th class="p-2 text-right">Skóre</th><th class="p-2 text-right">GD</th><th class="p-2 text-center">Body</th></tr>
                         </thead>
                         <tbody class="divide-y divide-[#1e307d]">
                             ${teams.slice(0, 4).map((team, index) => `
                                 <tr class="hover:bg-[#13236b]/60">
                                     <td class="p-2 text-center font-sans text-gray-400">${index + 1}.</td>
                                     <td class="p-2 font-bold text-white"><div class="max-w-full overflow-hidden">${getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5' })}</div></td>
-                                    <td class="p-2 text-center font-sans text-gray-300">${team.played}</td>
-                                    <td class="p-2 text-center font-sans text-gray-300">${team.gf}:${team.ga}</td>
-                                    <td class="p-2 text-center font-sans text-gray-300">${team.gf - team.ga > 0 ? `+${team.gf - team.ga}` : team.gf - team.ga}</td>
-                                    <td class="p-2 text-right font-black" style="color:${league.accent}">${team.finalPoints}</td>
+                                    <td class="p-2 text-right font-sans text-gray-300">${team.played}</td>
+                                    <td class="p-2 text-right font-sans text-gray-300">${team.gf}:${team.ga}</td>
+                                    <td class="p-2 text-right font-sans text-gray-300">${team.gf - team.ga > 0 ? `+${team.gf - team.ga}` : team.gf - team.ga}</td>
+                                    <td class="p-2 text-center font-black" style="color:${league.accent}">${team.finalPoints}</td>
                                 </tr>
                             `).join('') || '<tr><td colspan="6" class="p-3 text-center text-gray-500">Tabulka zatím není k dispozici.</td></tr>'}
                         </tbody>
@@ -450,54 +450,6 @@ function renderDashboardLeagueTables() {
                 </div>
             </section>`;
     });
-}
-
-function renderDashboardMatchCards(matchList) {
-    return matchList.map(m => {
-        const home = teamsData.find(t => t.id === m.homeTeamId);
-        const away = teamsData.find(t => t.id === m.awayTeamId);
-
-        const hasDate = m.matchDate && !['TBA', 'TBD'].includes(String(m.matchDate).trim().toUpperCase());
-        const d = hasDate ? new Date(m.matchDate) : null;
-        const dateFormatted = d && !Number.isNaN(d.getTime()) ? `${d.getDate()}.${d.getMonth() + 1}.` : 'TBD';
-        const timeFormatted = d && !Number.isNaN(d.getTime())
-            ? d.toLocaleTimeString('cs-CZ', {hour: '2-digit', minute:'2-digit'})
-            : 'TBD';
-        const stadiumFormatted = escapeTeamName(m.stadium || 'Stadion neuveden');
-        const penaltyResult = m.status === 'Completed' && m.periodChecks?.penaltiesEnded &&
-            Number(m.homePenaltyScore) !== Number(m.awayPenaltyScore)
-            ? `<span class="mt-1 block text-[9px] font-bold text-amber-300">pen. ${m.homePenaltyScore}:${m.awayPenaltyScore}</span>`
-            : '';
-
-        return `
-            <div class="bg-[#0e1a4f] p-4 rounded-xl border border-[#1e307d] flex flex-col sm:flex-row justify-between items-center gap-4 shadow-md hover:border-[#aefb12]/50 transition">
-                <div class="flex items-center space-x-4 w-full sm:w-auto justify-between sm:justify-start">
-                    <div class="w-5/12 min-w-0 overflow-hidden text-right font-bold text-sm text-white sm:w-32"><span class="inline-flex min-w-0 max-w-full items-center justify-end gap-2 whitespace-nowrap">${home ? getTeamProfileLinkMarkup(home, { useShortName: true }) : ''}</span></div>
-                    <div class="shrink-0 whitespace-nowrap px-2 py-1 bg-[#13236b] rounded-lg text-[#aefb12] font-mono font-black text-xs sm:px-3 sm:text-sm border border-[#1e307d]">
-                        <span class="whitespace-nowrap">${m.status === 'Completed' || m.status === 'In_Progress' ? `${m.homeScore}:${m.awayScore}` : (m.status === 'Postponed' ? 'Odloženo' : 'VS')}</span>
-                        ${penaltyResult}
-                    </div>
-                    <div class="w-5/12 min-w-0 overflow-hidden font-bold text-sm text-white sm:w-32">${away ? getTeamProfileLinkMarkup(away, { useShortName: true }) : ''}</div>
-                </div>
-                <div class="flex flex-col sm:flex-row items-end sm:items-center space-y-1 sm:space-y-0 sm:space-x-3 text-xs text-right sm:text-left">
-                    <div class="text-gray-300 font-medium">
-                        <div><i class="fa-regular fa-calendar mr-1 text-[#aefb12]"></i> ${dateFormatted} ${timeFormatted}</div>
-                        <div class="text-[11px] text-gray-400"><i class="fa-solid fa-location-dot mr-1 text-[#05fda3]"></i> ${stadiumFormatted}</div>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${m.status === 'Completed' ? 'bg-gray-800 text-gray-300' : (m.status === 'Postponed' ? 'bg-amber-500/20 text-amber-300' : 'bg-[#aefb12]/20 text-[#aefb12]')}">
-                            ${getMatchStatusLabel(m.status)}
-                        </span>
-                        ${(state.currentUserRole || '').startsWith('Team_Manager') &&
-                            state.activeTeamManagerTeamId !== m.homeTeamId &&
-                            state.activeTeamManagerTeamId !== m.awayTeamId ? '' : `<button onclick="openMatchProtocol(${m.id})" class="px-3 py-1 bg-[#aefb12] hover:bg-opacity-90 text-[#13236b] font-black rounded-lg transition">
-                            Zápis Utkání
-                        </button>`}
-                    </div>
-                </div>
-            </div>
-        `;
-    }).join('');
 }
 
 function renderDashboardNextMatch(match) {
@@ -596,9 +548,6 @@ function renderDashboardNextMatch(match) {
 }
 
 export function renderDashboard() {
-    const list = document.getElementById('dashboard-matches-list');
-    const moreMatchesSection = document.getElementById('dashboard-upcoming-more');
-
     const pStat = document.getElementById('dash-stat-players');
     const rStat = document.getElementById('dash-stat-referees');
     const tStat = document.getElementById('dash-stat-teams');
@@ -620,11 +569,6 @@ export function renderDashboard() {
             const dateB = Date.parse(b.matchDate);
             return dateA - dateB || Number(a.id) - Number(b.id);
         })
-        .slice(0, 3);
+        .slice(0, 1);
     renderDashboardNextMatch(upcomingMatches[0] || null);
-    const additionalMatches = upcomingMatches.slice(1);
-    if (moreMatchesSection) moreMatchesSection.classList.toggle('hidden', additionalMatches.length === 0);
-    if (list) {
-        list.innerHTML = renderDashboardMatchCards(additionalMatches);
-    }
 }

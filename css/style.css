@@ -237,8 +237,8 @@ html.dark main {
     max-width: 98rem;
     margin-left: auto;
     margin-right: auto;
-    padding-left: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-left));
-    padding-right: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right));
+    padding-left: max(clamp(2.5rem, 8vw, 7rem), env(safe-area-inset-left));
+    padding-right: max(clamp(2.5rem, 8vw, 7rem), env(safe-area-inset-right));
 }
 
 html.dark main h1 {
@@ -387,7 +387,7 @@ html.dark main .divide-y > :not(:first-child) {
 .site-footer-inner {
     display: grid;
     width: min(100%, 100rem);
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem) minmax(12rem, 16rem);
     gap: 3rem;
     margin: 0 auto;
 }
@@ -462,10 +462,11 @@ html.dark main .divide-y > :not(:first-child) {
             #050608 100%
         ),
         linear-gradient(rgba(5, 6, 8, 0.12), rgba(5, 6, 8, 0.12)),
+        linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)),
         url('/assets/juliska.webp');
-    background-position: center, center, center bottom;
+    background-position: center, center, center, center bottom;
     background-repeat: no-repeat;
-    background-size: 100% 100%, 100% 100%, cover;
+    background-size: 100% 100%, 100% 100%, 100% 100%, cover;
     content: '';
     pointer-events: none;
 }
@@ -505,10 +506,11 @@ html.dark main .divide-y > :not(:first-child) {
             rgba(5, 6, 8, 0.75) 89%,
             #050608 100%
         ),
+        linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)),
         var(--dashboard-stadium-image, url('/assets/juliska.webp'));
-    background-position: center, center bottom;
+    background-position: center, center, center bottom;
     background-repeat: no-repeat;
-    background-size: 100% 100%, cover;
+    background-size: 100% 100%, 100% 100%, cover;
     content: '';
     pointer-events: none;
 }

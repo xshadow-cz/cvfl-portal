@@ -8,10 +8,11 @@ import { getMatchStatusLabel } from './match-status.js';
 
 const selectedLeagueFixtureRounds = new Map();
 const selectedPlayoffFixtureRounds = new Map();
-const standingsColumnWidths = ['5%', '29%', '5.5%', '5.5%', '5.5%', '5.5%', '8%', '6%', '18%', '12%'];
+// Pevné šířky sloupců; null = sloupec týmu, který zabere zbývající místo a ostatní sloupce tlačí doprava.
+const standingsColumnWidths = ['3rem', null, '3rem', '3rem', '3rem', '3rem', '5.5rem', '4rem', '11rem', '4.5rem'];
 
 function renderStandingsColgroup() {
-    return `<colgroup>${standingsColumnWidths.map(width => `<col style="width:${width}">`).join('')}</colgroup>`;
+    return `<colgroup>${standingsColumnWidths.map(width => `<col${width ? ` style="width:${width}"` : ''}>`).join('')}</colgroup>`;
 }
 
 function getRegularLeagueMatches(competition) {
