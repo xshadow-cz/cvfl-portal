@@ -118,7 +118,6 @@ function renderDashboardLeaderboards() {
 
     container.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-3 xl:col-span-2">
-            <h2 class="flex items-center gap-2 text-lg font-black text-white"><i class="fa-solid fa-chart-line text-[#aefb12]"></i> Statistiky hráčů</h2>
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="openStatsModal('goals')" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-gray-300 transition hover:bg-white/10 hover:text-white">
                     Celá statistika <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
