@@ -243,7 +243,7 @@ export function renderSelectedTeamView() {
     container.innerHTML = `
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[#1e307d] pb-4">
             <div>
-                <span class="text-xs text-[#aefb12] font-bold uppercase">${team.league === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span>
+                <span class="text-xs font-bold uppercase ${team.league === '1_Liga' ? 'text-[#aefb12]' : 'text-blue-400'}">${team.league === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span>
                 <h2 class="mt-1 max-w-full overflow-hidden text-2xl font-black text-white">${getTeamNameMarkup(team, { logoClassName: 'h-10 w-10', className: 'gap-3' })}</h2>
             </div>
         </div>
@@ -275,7 +275,7 @@ export function renderSelectedTeamView() {
                 ${renderTeamMatches(recentMatches, true)}
             </div>
             <div class="min-w-0 space-y-3">
-                <h3 class="font-bold text-sm text-white"><i class="fa-regular fa-calendar mr-2 text-[#05fda3]"></i>Následující utkání</h3>
+                <h3 class="font-bold text-sm text-white"><i class="fa-regular fa-calendar mr-2 text-[#aefb12]"></i>Následující utkání</h3>
                 ${renderTeamMatches(upcomingMatches, false)}
             </div>
         </section>
@@ -288,13 +288,13 @@ export function renderSelectedTeamView() {
                         <tr>
                             <th class="p-2">Roblox Username</th>
                             <th class="p-2">Discord Username</th>
-                            <th class="p-2">Zápasy</th>
-                            <th class="p-2">Góly</th>
-                            <th class="p-2">Asistence</th>
-                            <th class="p-2">Čistá konta</th>
-                            <th class="p-2 text-center">🟨</th>
-                            <th class="p-2 text-center">🟥</th>
-                            <th class="p-2 text-right">Akce</th>
+                            <th class="w-px whitespace-nowrap p-2 text-center">Zápasy</th>
+                            <th class="w-px whitespace-nowrap p-2 text-center">Góly</th>
+                            <th class="w-px whitespace-nowrap p-2 text-center">Asistence</th>
+                            <th class="w-px whitespace-nowrap p-2 text-center">Čistá konta</th>
+                            <th class="w-px whitespace-nowrap p-2 text-center">🟨</th>
+                            <th class="w-px whitespace-nowrap p-2 text-center">🟥</th>
+                            <th class="w-px whitespace-nowrap p-2 text-center">Akce</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#1e307d]">
@@ -304,15 +304,15 @@ export function renderSelectedTeamView() {
                             const playerStats = getPlayerProfileStats(p.id, playerMatchHistory);
                             return `
                             <tr class="hover:bg-[#13236b]/60">
-                                <td class="p-2 font-bold text-[#05fda3] cursor-pointer hover:underline" onclick="openPlayerCard(${p.id})">${escapeTeamName(p.robloxNick)}</td>
+                                <td class="p-2 font-bold text-gray-400 cursor-pointer hover:underline" onclick="openPlayerCard(${p.id})">${escapeTeamName(p.robloxNick)}</td>
                                 <td class="p-2 font-sans text-gray-400">${escapeTeamName(p.discordNick)}</td>
-                                <td class="p-2 font-sans text-gray-300">${playerMatchHistory.length}</td>
-                                <td class="p-2 font-bold text-[#aefb12]">${playerStats.goals}</td>
-                                <td class="p-2 font-bold text-[#05fda3]">${playerStats.assists}</td>
-                                <td class="p-2 font-bold text-amber-400">${playerStats.cleanSheets}</td>
-                                <td class="p-2 text-center font-bold text-yellow-300">${cards.yellowCards || 0}</td>
-                                <td class="p-2 text-center font-bold text-red-400">${cards.redCards || 0}</td>
-                                <td class="p-2 text-right">
+                                <td class="w-px whitespace-nowrap p-2 text-center font-bold text-gray-400">${playerMatchHistory.length}</td>
+                                <td class="w-px whitespace-nowrap p-2 text-center font-bold text-gray-400">${playerStats.goals}</td>
+                                <td class="w-px whitespace-nowrap p-2 text-center font-bold text-gray-400">${playerStats.assists}</td>
+                                <td class="w-px whitespace-nowrap p-2 text-center font-bold text-gray-400">${playerStats.cleanSheets}</td>
+                                <td class="w-px whitespace-nowrap p-2 text-center font-bold text-gray-400">${cards.yellowCards || 0}</td>
+                                <td class="w-px whitespace-nowrap p-2 text-center font-bold text-gray-400">${cards.redCards || 0}</td>
+                                <td class="w-px whitespace-nowrap p-2 text-center">
                                     <button onclick="openPlayerCard(${p.id})" class="px-2 py-1 bg-[#13236b] hover:bg-[#1e307d] text-gray-200 rounded">Profil</button>
                                 </td>
                             </tr>`;

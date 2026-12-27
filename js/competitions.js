@@ -37,7 +37,7 @@ function formatLeagueFixtureDate(match) {
     return `${date.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'short' })} · ${date.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
-function renderLeagueFixtureMatch(match) {
+function renderLeagueFixtureMatch(match, { compact = false } = {}) {
     const home = teamsData.find(team => String(team.id) === String(match.homeTeamId));
     const away = teamsData.find(team => String(team.id) === String(match.awayTeamId));
     const hasScore = ['Completed', 'In_Progress'].includes(match.status) &&
@@ -49,14 +49,14 @@ function renderLeagueFixtureMatch(match) {
     const status = getMatchStatusLabel(match.status);
     return `<article class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-4 sm:gap-x-6">
         <div class="min-w-0 justify-self-end text-right">
-            ${home ? getTeamProfileLinkMarkup(home, { useShortName: true, logoClassName: 'h-6 w-6 sm:h-7 sm:w-7' }) : '<span class="text-sm text-gray-300">Domácí</span>'}
+            ${home ? getTeamProfileLinkMarkup(home, { useShortName: true, logoClassName: 'h-6 w-6 sm:h-7 sm:w-7' }) : `<span class="text-sm text-gray-300">${compact ? 'TBD' : 'Domácí'}</span>`}
         </div>
         <strong class="whitespace-nowrap rounded-lg bg-[#13236b] px-3 py-2 text-center font-mono text-base font-black text-white sm:px-4 sm:text-lg">${score}</strong>
         <div class="min-w-0 justify-self-start">
-            ${away ? getTeamProfileLinkMarkup(away, { useShortName: true, logoClassName: 'h-6 w-6 sm:h-7 sm:w-7' }) : '<span class="text-sm text-gray-300">Hosté</span>'}
+            ${away ? getTeamProfileLinkMarkup(away, { useShortName: true, logoClassName: 'h-6 w-6 sm:h-7 sm:w-7' }) : `<span class="text-sm text-gray-300">${compact ? 'TBD' : 'Hosté'}</span>`}
         </div>
         <div class="col-span-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-400">
-            <span>${status}</span>
+            ${compact ? '' : `<span>${status}</span>`}
             <span>${formatLeagueFixtureDate(match)}</span>
             ${match.stadium && !['TBA', 'TBD'].includes(String(match.stadium).trim().toUpperCase()) ? `<span><i class="fa-solid fa-location-dot mr-1" aria-hidden="true"></i>${escapeTeamName(match.stadium)}</span>` : ''}
         </div>
@@ -145,8 +145,8 @@ function renderPlayoffGroupFixtures(groupName) {
         .sort((a, b) => a - b);
 
     if (!rounds.length) {
-        return `<section class="mt-5 border-t border-[#1e307d] pt-4">
-            <h4 class="text-sm font-black text-white">Program skupiny</h4>
+        return `<section class="mt-8 border-t border-[#1e307d] pt-5">
+            <h3 class="text-lg font-black text-white">Program skupiny</h3>
             <p class="mt-3 text-sm text-gray-400">Zatím nejsou naplánována žádná utkání této skupiny.</p>
         </section>`;
     }
@@ -182,9 +182,9 @@ function renderPlayoffGroupFixtures(groupName) {
             return Number(a.id) - Number(b.id);
         });
 
-    return `<section class="mt-5 border-t border-[#1e307d] pt-4">
+    return `<section class="mt-8 border-t border-[#1e307d] pt-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h4 class="text-sm font-black text-white">Program skupiny</h4>
+            <h3 class="text-lg font-black text-white">Program skupiny</h3>
             <div class="flex items-center gap-3">
                 <button type="button" data-playoff-round-step="-1" data-playoff-group="${escapeTeamName(groupName)}" aria-label="Zobrazit předchozí kolo" ${roundIndex === 0 ? 'disabled' : ''} class="inline-flex items-center gap-2 rounded-lg border border-[#1e307d] px-3 py-2 text-sm font-bold text-gray-200 transition hover:bg-[#13236b] disabled:cursor-not-allowed disabled:opacity-40">
                     <i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Předchozí kolo</span>
@@ -195,8 +195,8 @@ function renderPlayoffGroupFixtures(groupName) {
                 </button>
             </div>
         </div>
-        <div class="mt-2 divide-y divide-[#1e307d]">
-            ${roundMatches.length ? roundMatches.map(renderLeagueFixtureMatch).join('') : '<p class="py-5 text-sm text-gray-400">Pro toto kolo zatím nejsou evidována žádná utkání.</p>'}
+        <div class="mt-4 divide-y divide-[#1e307d]">
+            ${roundMatches.length ? roundMatches.map(match => renderLeagueFixtureMatch(match, { compact: true })).join('') : '<p class="py-5 text-sm text-gray-400">Pro toto kolo zatím nejsou evidována žádná utkání.</p>'}
         </div>
     </section>`;
 }
@@ -541,7 +541,7 @@ export function renderCompetitions() {
 
         container.innerHTML = `
             <div class="flex justify-between items-center mb-4 border-b border-[#1e307d] pb-3">
-                <h3 class="flex items-center gap-2 font-black text-lg" style="color: ${accentColor}">${getCompetitionLogoMarkup(state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga', 'h-7 w-7')}<span>Tabulka ${state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span></h3>
+                <h3 class="flex items-center gap-2 font-black text-lg" style="color: ${accentColor}">${getCompetitionLogoMarkup(state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga', 'h-7 w-7')}<span>${state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span></h3>
             </div>
             <div class="overflow-x-auto">
             <table class="league-standings-table min-w-[64rem] text-xs text-left">
@@ -583,7 +583,7 @@ export function renderCompetitions() {
                                 ${t ? `<div class="max-w-full overflow-hidden">${getTeamProfileLinkMarkup(t)}</div>` : '<span class="text-gray-700">—</span>'}
                             </td>
                             <td class="p-2.5 text-right text-gray-400">${t?.played ?? ''}</td>
-                            <td class="p-2.5 text-right font-bold text-gray-400">${t?.won ?? ''}</td>
+                            <td class="p-2.5 text-right text-gray-400">${t?.won ?? ''}</td>
                             <td class="p-2.5 text-right text-gray-400">${t?.drawn ?? ''}</td>
                             <td class="p-2.5 text-right text-gray-400">${t?.lost ?? ''}</td>
                             <td class="p-2.5 text-right text-gray-400">${t ? `${t.gf}:${t.ga}` : ''}</td>
@@ -644,7 +644,7 @@ export function renderCompetitions() {
             ? leagueTeams.slice(-4)
             : leagueTeams.slice(4, 8);
         const relegationGroup = getPlayoffGroupTable('Skupina o udržení', relegationTeams);
-        const renderGroup = (title, group, { titleGroup = false, relegation = false } = {}) => `
+        const renderGroup = (title, group, { titleGroup = false, relegation = false, deductionTeams = [] } = {}) => `
             <section class="league-group-table">
                 <div class="flex items-center justify-between border-b border-[#1e307d] pb-3">
                     <h3 class="flex items-center gap-2 font-black text-lg ${titleGroup ? 'text-[#aefb12]' : relegation ? 'text-[#ee5538]' : 'text-white'}">${getPlayoffGroupLogoMarkup(title)}<span>${title}</span></h3>
@@ -681,7 +681,7 @@ export function renderCompetitions() {
                                             ${team ? `<div class="flex max-w-full items-center overflow-hidden">${getTeamProfileLinkMarkup(team)}</div>` : '—'}
                                         </td>
                                         <td class="p-2.5 text-right text-gray-400">${team?.played ?? ''}</td>
-                                        <td class="p-2.5 text-right font-bold text-gray-400">${team?.won ?? ''}</td>
+                                        <td class="p-2.5 text-right text-gray-400">${team?.won ?? ''}</td>
                                         <td class="p-2.5 text-right text-gray-400">${team?.drawn ?? ''}</td>
                                         <td class="p-2.5 text-right text-gray-400">${team?.lost ?? ''}</td>
                                         <td class="p-2.5 text-right text-gray-400">${team ? `${team.gf}:${team.ga}` : ''}</td>
@@ -695,19 +695,19 @@ export function renderCompetitions() {
                         </tbody>
                     </table>
                 </div>
+                ${renderDeductionsFooter(deductionTeams)}
                 <div class="mt-3 flex flex-col gap-1 text-xs text-gray-300">
-                    ${titleGroup ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-amber-400"></i> 1. místo: mistr ligy</span>' : ''}
-                    ${relegation ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-500"></i> 2.–3. místo: baráž o sestup</span>' : ''}
-                    ${relegation ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-800"></i> 4. místo: sestup</span>' : ''}
+                    ${titleGroup ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-amber-400"></i> Mistr ligy</span>' : ''}
+                    ${relegation ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-500"></i> Baráž o sestup</span>' : ''}
+                    ${relegation ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-800"></i> Sestup</span>' : ''}
                 </div>
-                <p class="mt-2 text-xs text-gray-400">Při rovnosti bodů v nadstavbě rozhoduje lepší umístění po základní části.</p>
                 ${renderPlayoffGroupFixtures(title)}
             </section>`;
         container.innerHTML = `
             <div class="space-y-5">
-                ${renderGroup('Skupina o titul', titleGroup, { titleGroup: true })}
-                ${renderGroup('Skupina o udržení', relegationGroup, { relegation: true })}
-                ${renderDeductionsFooter(leagueTeams)}
+                ${renderGroup('Skupina o titul', titleGroup, { titleGroup: true, deductionTeams: leagueTeams.slice(0, 4) })}
+                ${renderGroup('Skupina o udržení', relegationGroup, { relegation: true, deductionTeams: relegationTeams })}
+                ${renderDeductionsFooter(leagueTeams.filter(t => !leagueTeams.slice(0, 4).includes(t) && !relegationTeams.includes(t)))}
             </div>`;
         container.querySelectorAll('[data-playoff-round-step]').forEach(button => {
             button.addEventListener('click', () => {
@@ -811,9 +811,6 @@ export function renderCompetitions() {
 
         container.innerHTML = `
             <div class="space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#f33332]/40 pb-3">
-                    <h3 class="font-black text-xl text-[#f33332]">MOL CUP</h3>
-                </div>
                 <div class="overflow-x-auto">
                 <div class="grid min-w-[64rem] grid-cols-4 gap-4 items-stretch">
                     ${stages.map(stage => {
@@ -831,15 +828,15 @@ export function renderCompetitions() {
                                         return `
                                             <div class="self-center rounded-lg border border-[#1e307d] bg-[#0e1a4f] p-2 text-xs" style="grid-row: ${index * rowsPerMatch + 1} / span ${rowsPerMatch};">
                                                 <div class="flex justify-between gap-2 ${match ? 'text-white' : 'text-gray-600'}">
-                                                    <div class="max-w-[80%] min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
-                                                    <strong>${score ? match.homeScore : '—'}</strong>
+                                                    <div class="max-w-[80%] min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">TBD</span>'}</div>
+                                                    <strong class="w-6 shrink-0 text-center">${score ? match.homeScore : '—'}</strong>
                                                 </div>
                                                 <div class="my-1 border-t border-[#1e307d]"></div>
                                                 <div class="flex justify-between gap-2 ${match ? 'text-white' : 'text-gray-600'}">
-                                                    <div class="max-w-[80%] min-w-0 overflow-hidden">${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
-                                                    <strong>${score ? match.awayScore : '—'}</strong>
+                                                    <div class="max-w-[80%] min-w-0 overflow-hidden">${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">TBD</span>'}</div>
+                                                    <strong class="w-6 shrink-0 text-center">${score ? match.awayScore : '—'}</strong>
                                                 </div>
-                                                ${match ? `<div class="mt-2 text-[10px] text-gray-400">${match.status === 'Completed' ? 'Odehráno' : match.status === 'In_Progress' ? 'Probíhá' : match.status === 'Postponed' ? 'Odloženo' : 'Naplánováno'}</div>
+                                                ${match ? `
                                                     ${match.status === 'Completed' && match.periodChecks?.penaltiesEnded && Number(match.homePenaltyScore) !== Number(match.awayPenaltyScore) ? `<div class="mt-1 text-[10px] font-bold text-amber-300">Rozhodly penalty ${match.homePenaltyScore}:${match.awayPenaltyScore} · postupuje ${escapeTeamName(getTeamShortName(match.homePenaltyScore > match.awayPenaltyScore ? home : away) || (match.homePenaltyScore > match.awayPenaltyScore ? 'domácí tým' : 'hostující tým'))}</div>` : ''}` : ''}
                                             </div>`;
                                     }).join('')}

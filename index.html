@@ -92,14 +92,14 @@
                 <!-- Search & User Role Badge -->
                 <div id="header-tools" class="flex shrink-0 items-center space-x-4">
                     <div id="header-search" role="search" class="relative">
-                        <input type="text" id="global-search" oninput="handleGlobalSearch(this.value)" placeholder="Hledat hráče, tým..." class="w-56 lg:w-72 bg-[#13236b] border border-[#1e307d] text-base rounded-lg pl-10 pr-4 py-3 text-white focus:outline-none focus:border-[#aefb12]">
+                        <input type="text" id="global-search" oninput="handleGlobalSearch(this.value)" placeholder="Hledat" class="w-56 lg:w-72 bg-[#13236b] border border-[#1e307d] text-base rounded-lg pl-10 pr-4 py-3 text-white focus:outline-none focus:border-[#aefb12]">
                         <i class="fa-solid fa-magnifying-glass absolute left-3 top-4 text-gray-400 text-base"></i>
                         <div id="search-results" class="hidden absolute left-0 right-0 top-16 bg-[#0e1a4f] border border-[#1e307d] rounded-lg shadow-2xl z-50 max-h-60 overflow-y-auto text-sm p-3"></div>
                     </div>
 
                     <div class="relative flex shrink-0 items-center gap-3">
                         <button onclick="toggleRoleSelector()" class="flex items-center space-x-3 bg-[#13236b] hover:bg-[#1e307d] p-3 pl-5 rounded-lg text-base font-bold border border-[#1e307d]">
-                            <span id="active-role-badge" class="px-3 py-1 rounded text-xs bg-[#e91e63] text-white uppercase font-black">Vedení Ligy</span>
+                            <span id="active-role-badge" class="text-xs uppercase font-black" style="color: #e91e63">Vedení Ligy</span>
                             <i class="fa-solid fa-chevron-down text-sm text-gray-400"></i>
                         </button>
                         <div id="role-dropdown" class="hidden absolute right-0 top-20 w-72 bg-[#0e1a4f] border border-[#1e307d] rounded-xl shadow-2xl z-50 p-3 text-sm">
@@ -259,7 +259,7 @@
                 </div>
             </div>
 
-            <div id="matches-full-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            <div id="matches-full-list" class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-x-12"></div>
         </section>
 
         <!-- TEAMS TAB -->
@@ -624,7 +624,7 @@
             </div>
             <nav class="site-footer-help" aria-label="Správa ligy">
                 <h2>Správa ligy</h2>
-                <a href="https://admin.cvfl.cz">Vedení ligy</a>
+                <a href="https://admin.cvfl.cz">Vedení</a>
                 <a href="https://komise.cvfl.cz">Disciplinární komise</a>
             </nav>
             <nav class="site-footer-help" aria-label="Podpora">

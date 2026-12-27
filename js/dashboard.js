@@ -122,12 +122,9 @@ function renderDashboardLeaderboards() {
                 <button type="button" onclick="openStatsModal('goals')" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-gray-300 transition hover:bg-white/10 hover:text-white">
                     Celá statistika <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
                 </button>
-                <label class="flex items-center gap-2 text-xs font-bold text-gray-300">
-                    Soutěž
-                    <select id="dashboard-stats-competition" class="rounded-lg border border-[#1e307d] bg-[#0e1a4f] px-3 py-2 text-xs text-white">
-                        ${competitions.map(([value, label]) => `<option value="${escapeTeamName(value)}" ${dashboardStatsCompetition === value ? 'selected' : ''}>${escapeTeamName(label)}</option>`).join('')}
-                    </select>
-                </label>`;
+                <select id="dashboard-stats-competition" aria-label="Soutěž" class="rounded-lg border border-[#1e307d] bg-[#0e1a4f] px-3 py-2 text-xs text-white">
+                    ${competitions.map(([value, label]) => `<option value="${escapeTeamName(value)}" ${dashboardStatsCompetition === value ? 'selected' : ''}>${escapeTeamName(label)}</option>`).join('')}
+                </select>`;
         controls.querySelector('#dashboard-stats-competition')?.addEventListener('change', event => {
             dashboardStatsCompetition = event.currentTarget.value;
             renderDashboardLeaderboards();

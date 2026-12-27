@@ -1,6 +1,6 @@
 export function getTeamLogoMarkup(team, className = 'h-6 w-6') {
     if (!team?.logo) return '';
-    return `<img src="${team.logo}" alt="" class="inline-block ${className} shrink-0 rounded-md object-contain align-middle">`;
+    return `<img src="${team.logo}" alt="" class="inline-block ${className} shrink-0 object-contain align-middle">`;
 }
 
 export function getTeamShortName(team) {
@@ -31,7 +31,7 @@ export function getTeamNameMarkup(team, {
 export function getTeamProfileLinkMarkup(team, options = {}) {
     if (!team) return '';
     const { linkClassName = '', ...nameOptions } = options;
-    return `<a href="/tymy" onclick="event.preventDefault(); if (switchTab('teams')) selectTeam(${Number(team.id)});" aria-label="Otevřít profil týmu ${escapeTeamName(team.name)}" title="${escapeTeamName(team.name)}" class="inline-flex min-w-0 max-w-full items-center no-underline hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#aefb12] ${linkClassName}">
+    return `<a href="/tymy" onclick="event.preventDefault(); if (switchTab('teams')) selectTeam(${Number(team.id)});" aria-label="Otevřít profil týmu ${escapeTeamName(team.name)}" title="${escapeTeamName(team.name)}" class="inline-flex min-w-0 max-w-full items-center no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#aefb12] ${linkClassName}">
         ${getTeamNameMarkup(team, nameOptions)}
     </a>`;
 }

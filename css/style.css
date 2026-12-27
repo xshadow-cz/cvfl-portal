@@ -434,6 +434,14 @@ html.dark main .divide-y > :not(:first-child) {
     color: #aefb12;
 }
 
+/* Prvky, které otevírají profil nebo okno, se na najetí myší podtrhnou */
+a[onclick*="selectTeam"]:hover,
+a[onclick*="selectTeam"]:hover span,
+[onclick*="open"]:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
 .involvement-section {
     padding-top: 1.5rem;
     padding-bottom: clamp(4rem, 9vh, 7rem);
@@ -461,8 +469,8 @@ html.dark main .divide-y > :not(:first-child) {
             rgba(5, 6, 8, 0.75) 89%,
             #050608 100%
         ),
-        linear-gradient(rgba(5, 6, 8, 0.12), rgba(5, 6, 8, 0.12)),
-        linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)),
+        linear-gradient(rgba(5, 6, 8, 0.55), rgba(5, 6, 8, 0.55)),
+        linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
         url('/assets/juliska.webp');
     background-position: center, center, center, center bottom;
     background-repeat: no-repeat;
@@ -506,7 +514,7 @@ html.dark main .divide-y > :not(:first-child) {
             rgba(5, 6, 8, 0.75) 89%,
             #050608 100%
         ),
-        linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)),
+        linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
         var(--dashboard-stadium-image, url('/assets/juliska.webp'));
     background-position: center, center, center bottom;
     background-repeat: no-repeat;

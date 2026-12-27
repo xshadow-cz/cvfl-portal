@@ -77,13 +77,13 @@ export function renderMatches() {
                     <span class="text-gray-400">${m.stadium ? `<i class="fa-solid fa-location-dot mr-1"></i>${escapeTeamName(m.stadium)} | ` : ''}${matchDateFormatted}</span>
                 </div>
                 <div class="flex justify-between items-center">
-                    <div class="w-5/12 min-w-0 overflow-hidden text-center font-bold text-sm text-white"><div class="inline-flex min-w-0 max-w-full justify-center">${home ? getTeamProfileLinkMarkup(home, { useShortName: true }) : ''}</div></div>
+                    <div class="w-5/12 min-w-0 overflow-hidden text-left font-bold text-sm text-white"><div class="inline-flex min-w-0 max-w-full justify-start">${home ? getTeamProfileLinkMarkup(home, { useShortName: true }) : ''}</div></div>
                     <div class="shrink-0 whitespace-nowrap text-center font-black text-base sm:text-xl text-[#aefb12] px-2 sm:px-3 py-1 bg-[#13236b] border border-[#1e307d] rounded flex flex-col items-center">
                         <span class="whitespace-nowrap">${m.status === 'Completed' || m.status === 'In_Progress' ? `${m.homeScore}:${m.awayScore}` : (m.status === 'Postponed' ? 'Odloženo' : 'VS')}</span>
                         ${penaltyResult}
                         ${m.isForfeited ? '<span class="text-[9px] text-amber-400 uppercase font-black tracking-tight">Kontumováno</span>' : ''}
                     </div>
-                    <div class="w-5/12 min-w-0 overflow-hidden text-center font-bold text-sm text-white"><div class="inline-flex min-w-0 max-w-full justify-center">${away ? getTeamProfileLinkMarkup(away, { useShortName: true }) : ''}</div></div>
+                    <div class="w-5/12 min-w-0 overflow-hidden text-right font-bold text-sm text-white"><div class="inline-flex min-w-0 max-w-full justify-end">${away ? getTeamProfileLinkMarkup(away, { useShortName: true }) : ''}</div></div>
                 </div>
                 <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 border-t border-[#1e307d] pt-3 text-xs">
                     <div class="flex items-center gap-2">

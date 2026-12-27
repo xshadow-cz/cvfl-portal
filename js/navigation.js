@@ -191,12 +191,12 @@ export function setUserRole(role, teamId = null, { silent = false, skipTabSwitch
     // Vedoucí Mužstva = 11806a
 
     const baseConfig = {
-        'Admin': { label: 'Vedení Ligy', bg: 'bg-[#e91e63]', text: 'text-white' },
-        'Referee_Manager': { label: 'Vedení Rozhodčích', bg: 'bg-[#7f7f7f]', text: 'text-white' },
-        'DK': { label: 'Disciplinární komise', bg: 'bg-[#ffffff]', text: 'text-[#13236b]' },
-        'Delegate': { label: 'Delegát Utkání', bg: 'bg-[#71368a]', text: 'text-white' },
-        'Referee': { label: 'Rozhodčí', bg: 'bg-[#607d8b]', text: 'text-white' },
-        'Team_Manager': { label: 'Vedoucí Mužstva', bg: 'bg-[#11806a]', text: 'text-white' }
+        'Admin': { label: 'Vedení Ligy', color: '#e91e63' },
+        'Referee_Manager': { label: 'Vedení Rozhodčích', color: '#9e9e9e' },
+        'DK': { label: 'Disciplinární komise', color: '#ffffff' },
+        'Delegate': { label: 'Delegát Utkání', color: '#b07cc6' },
+        'Referee': { label: 'Rozhodčí', color: '#90a4ae' },
+        'Team_Manager': { label: 'Vedoucí Mužstva', color: '#2ec4a6' }
     };
 
     let cfg;
@@ -208,17 +208,17 @@ export function setUserRole(role, teamId = null, { silent = false, skipTabSwitch
         const teamName = getTeamShortName(team) || `Klub #${targetTeamId}`;
         cfg = {
             label: `Vedoucí: ${teamName}`,
-            bg: 'bg-[#11806a]',
-            text: 'text-white'
+            color: '#2ec4a6'
         };
     } else {
         state.currentUserRole = role;
-        cfg = baseConfig[role] || { label: role, bg: 'bg-[#e91e63]', text: 'text-white' };
+        cfg = baseConfig[role] || { label: role, color: '#e91e63' };
     }
 
     if (badge) {
         badge.textContent = cfg.label;
-        badge.className = `px-2 py-0.5 rounded text-[10px] ${cfg.bg} ${cfg.text} uppercase font-black`;
+        badge.className = 'text-xs uppercase font-black';
+        badge.style.color = cfg.color;
     }
 
     document.querySelectorAll('[data-role-option]').forEach(option => {
