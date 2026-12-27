@@ -150,7 +150,7 @@ export function toggleRoleSelector() {
 
 const nestedModalOrigins = new WeakMap();
 
-export function openModal(id, { updateHistory = true, fullscreen = false } = {}) {
+export function openModal(id, { updateHistory = true } = {}) {
     const backdrop = document.getElementById('modal-backdrop');
     const target = document.getElementById(id);
     if (!backdrop || !target) return;
@@ -191,10 +191,6 @@ export function openModal(id, { updateHistory = true, fullscreen = false } = {})
         backdrop.classList.add('match-protocol-backdrop');
         target.classList.add('match-protocol-fullscreen');
     }
-    if (fullscreen) {
-        backdrop.classList.add('match-protocol-backdrop');
-        target.classList.add('modal-fullscreen');
-    }
 }
 
 export function closeSpecificModal(id) {
@@ -205,10 +201,6 @@ export function closeSpecificModal(id) {
         target.classList.add('hidden');
         if (id === 'modal-match-protocol') {
             target.classList.remove('match-protocol-fullscreen');
-            backdrop.classList.remove('match-protocol-backdrop');
-        }
-        if (target.classList.contains('modal-fullscreen')) {
-            target.classList.remove('modal-fullscreen');
             backdrop.classList.remove('match-protocol-backdrop');
         }
         restoreNestedModal(target);

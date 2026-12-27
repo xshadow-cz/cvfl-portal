@@ -3,7 +3,7 @@
  */
 
 import { state, teamsData, playersData, trainersData, matchesData, suspensionsData } from './state.js';
-import { openModal, closeSpecificModal } from './ui.js';
+import { openModal, closeSpecificModal, showToast } from './ui.js';
 import {
     getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, getTeamColor, escapeTeamName
 } from './team-logo.js';
@@ -330,19 +330,32 @@ export function getPlayerIdFromPath(pathname) {
 }
 
 export function closePlayerProfile() {
-    const wasOpen = document.getElementById('modal-player-card') && !document.getElementById('modal-player-card').classList.contains('hidden');
-    closeSpecificModal('modal-player-card');
-    if (!wasOpen || !getPlayerIdFromPath(window.location.pathname)) return;
-    if (window.history.state?.cvflPlayerId) {
-        window.history.back();
-    } else {
-        window.history.replaceState(null, '', '/tymy');
-    }
+    document.getElementById('tab-player')?.classList.add('hidden');
+}
+
+function showPlayerPage() {
+    document.querySelectorAll('main > section').forEach(section => {
+        if (section.id !== 'tab-player') section.classList.add('hidden');
+    });
+    document.getElementById('tab-player')?.classList.remove('hidden');
+    document.getElementById('app-header')?.classList.add('page-over-black');
+    window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 export function openPlayerCard(playerId, { updateHistory = true } = {}) {
     const player = playersData.find(p => String(p.id) === String(playerId));
     if (!player) return false;
+
+    const protocolModal = document.getElementById('modal-match-protocol');
+    if (protocolModal && !protocolModal.classList.contains('hidden')) {
+        if (state.unsavedChangesGuard) {
+            showToast('Zápis obsahuje neuložené změny. Nejprve zápis uložte nebo zavřete.', true);
+            return false;
+        }
+        state.matchProtocolSnapshot = null;
+        state.matchProtocolSnapshotId = null;
+        closeSpecificModal('modal-match-protocol');
+    }
 
     const playerPath = `/player/${encodeURIComponent(player.id)}`;
     if (window.location.pathname !== playerPath) {
@@ -360,7 +373,7 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
     );
     const playerCardBackgroundColor = getTeamColor(team);
 
-    const content = document.getElementById('player-card-content');
+    const content = document.getElementById('player-profile-content');
     content.innerHTML = `
         <div class="flex justify-between items-start gap-4 p-5 sm:p-6" style="background-color:${playerCardBackgroundColor}">
             <div class="flex min-w-0 items-center gap-4">
@@ -377,9 +390,8 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                 ${player.isArchived ? '<span class="mt-2 inline-flex rounded border border-gray-500/40 bg-gray-500/10 px-2 py-1 text-[10px] font-bold uppercase text-gray-300">Archivovaný hráč</span>' : ''}
                 </div>
             </div>
-            <button onclick="closePlayerProfile()" aria-label="Zavřít profil hráče" class="shrink-0 text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
         </div>
-        <div class="player-profile-body max-h-[70vh] space-y-4 overflow-y-auto p-4 text-xs sm:p-6">
+        <div class="player-profile-body space-y-4 p-4 text-xs sm:p-6">
 
             <!-- Útočné statistiky -->
             <div class="grid grid-cols-3 gap-2 p-3 bg-[#13236b] rounded-xl border border-[#1e307d] text-center">
@@ -490,7 +502,7 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
         </div>
     `;
 
-    openModal('modal-player-card', { fullscreen: true });
+    showPlayerPage();
     const avatar = document.getElementById(`player-card-avatar-${player.id}`);
     apiGetRobloxPlayerAvatar(player.id).then(avatarUrl => {
         if (!avatar || !avatarUrl || !avatar.isConnected) return;

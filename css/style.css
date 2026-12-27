@@ -458,29 +458,15 @@ html.dark table thead.sticky {
     background-color: #050608 !important;
 }
 
-/* Profil hráče na celou obrazovku */
-#modal-backdrop > #modal-player-card.modal-fullscreen {
-    box-sizing: border-box;
-    width: 100vw;
-    height: 100vh;
-    height: 100dvh;
-    max-width: none;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
+/* Profil hráče je stránka stejně jako ostatní záložky */
+#tab-player {
+    position: relative;
+    isolation: isolate;
 }
 
-#modal-backdrop > #modal-player-card.modal-fullscreen .player-profile-body {
-    max-height: none;
-    overflow: visible;
+#tab-player .player-profile-body {
     width: min(100%, 56rem);
     margin: 0 auto;
-}
-
-#modal-backdrop > #modal-player-card.modal-fullscreen > div:first-child {
-    box-sizing: border-box;
 }
 
 html.dark table tbody > tr + tr {
