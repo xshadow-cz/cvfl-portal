@@ -151,6 +151,11 @@ app.get('/zapasy/:matchId', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+app.get('/player/:playerId', (req, res) => {
+    if (!/^\d+$/.test(req.params.playerId)) return res.sendStatus(404);
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 app.get('/zapasy/:matchId/hodnoceni-delegata', (req, res) => {
     if (!/^\d+$/.test(req.params.matchId)) return res.sendStatus(404);
     res.sendFile(path.join(__dirname, 'index.html'));

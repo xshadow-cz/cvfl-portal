@@ -156,7 +156,9 @@ import {
     renderTeams,
     selectTeam,
     renderSelectedTeamView,
-    openPlayerCard
+    openPlayerCard,
+    closePlayerProfile,
+    getPlayerIdFromPath
 } from './teams.js';
 
 import {
@@ -259,6 +261,15 @@ window.addEventListener('popstate', () => {
         return;
     }
     window.closeStatsPageFromHistory?.();
+    const popPlayerId = getPlayerIdFromPath(window.location.pathname);
+    if (popPlayerId !== null) {
+        if (!openPlayerCard(popPlayerId, { updateHistory: false })) {
+            window.history.replaceState(null, '', '/tymy');
+            switchTab('teams', { updateHistory: false });
+        }
+        return;
+    }
+    closePlayerProfile();
     const delegateReview = /\/hodnoceni-delegata\/?$/.test(window.location.pathname);
     const matchId = getMatchIdFromPath(window.location.pathname);
     if (matchId !== null) {
@@ -922,6 +933,13 @@ async function initializeApp() {
         if (playerStatsPage && !isAdminSite() && !isKomiseSite()) {
             window.history.replaceState({ cvflPlayerStats: true, cvflDirectStatsEntry: true }, '', '/statistiky-hracu');
             window.openStatsModal('goals', { updateHistory: false });
+        }
+    }
+    const directPlayerId = getPlayerIdFromPath(window.location.pathname);
+    if (directPlayerId !== null && !isAdminSite() && !isKomiseSite() && matchId === null) {
+        switchTab('teams', { updateHistory: false });
+        if (!openPlayerCard(directPlayerId, { updateHistory: false })) {
+            window.history.replaceState(null, '', '/tymy');
         }
     }
     renderDashboard();

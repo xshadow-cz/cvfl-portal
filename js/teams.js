@@ -242,9 +242,9 @@ export function renderSelectedTeamView() {
 
     container.innerHTML = `
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[#1e307d] pb-4">
-            <div>
-                <span class="text-xs font-bold uppercase ${team.league === '1_Liga' ? 'text-[#aefb12]' : 'text-blue-400'}">${team.league === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span>
-                <h2 class="mt-1 max-w-full overflow-hidden text-5xl font-black text-white">${getTeamNameMarkup(team, { logoClassName: 'h-20 w-20', className: 'gap-3' })}</h2>
+            <div class="min-w-0">
+                <h2 class="max-w-full overflow-hidden text-5xl font-black text-white">${getTeamNameMarkup(team, { logoClassName: 'h-20 w-20', className: 'gap-3' })}</h2>
+                <span class="mt-3 block text-xs font-bold uppercase ${team.league === '1_Liga' ? 'text-[#aefb12]' : 'text-blue-400'}">${team.league === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span>
             </div>
         </div>
 
@@ -324,9 +324,32 @@ export function renderSelectedTeamView() {
     `;
 }
 
-export function openPlayerCard(playerId) {
-    const player = playersData.find(p => p.id === playerId);
-    if (!player) return;
+export function getPlayerIdFromPath(pathname) {
+    const match = /^\/player\/(\d+)\/?$/.exec(pathname);
+    return match ? match[1] : null;
+}
+
+export function closePlayerProfile() {
+    const wasOpen = document.getElementById('modal-player-card') && !document.getElementById('modal-player-card').classList.contains('hidden');
+    closeSpecificModal('modal-player-card');
+    if (!wasOpen || !getPlayerIdFromPath(window.location.pathname)) return;
+    if (window.history.state?.cvflPlayerId) {
+        window.history.back();
+    } else {
+        window.history.replaceState(null, '', '/tymy');
+    }
+}
+
+export function openPlayerCard(playerId, { updateHistory = true } = {}) {
+    const player = playersData.find(p => String(p.id) === String(playerId));
+    if (!player) return false;
+
+    const playerPath = `/player/${encodeURIComponent(player.id)}`;
+    if (window.location.pathname !== playerPath) {
+        const historyState = { cvflPlayerId: player.id };
+        if (updateHistory) window.history.pushState(historyState, '', playerPath);
+        else window.history.replaceState(historyState, '', playerPath);
+    }
 
     const team = teamsData.find(t => t.id === player.teamId);
     const matchHistory = getPlayerMatchHistory(player.id);
@@ -354,9 +377,9 @@ export function openPlayerCard(playerId) {
                 ${player.isArchived ? '<span class="mt-2 inline-flex rounded border border-gray-500/40 bg-gray-500/10 px-2 py-1 text-[10px] font-bold uppercase text-gray-300">Archivovaný hráč</span>' : ''}
                 </div>
             </div>
-            <button onclick="closeSpecificModal('modal-player-card')" aria-label="Zavřít profil hráče" class="shrink-0 text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <button onclick="closePlayerProfile()" aria-label="Zavřít profil hráče" class="shrink-0 text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
         </div>
-        <div class="max-h-[70vh] space-y-4 overflow-y-auto p-4 text-xs sm:p-6">
+        <div class="player-profile-body max-h-[70vh] space-y-4 overflow-y-auto p-4 text-xs sm:p-6">
 
             <!-- Útočné statistiky -->
             <div class="grid grid-cols-3 gap-2 p-3 bg-[#13236b] rounded-xl border border-[#1e307d] text-center">
@@ -389,10 +412,6 @@ export function openPlayerCard(playerId) {
             </div>
 
             ${activeSuspensions.length ? `<section class="space-y-2">
-                <div class="flex items-center justify-between gap-2 border-b border-[#1e307d] pb-2">
-                    <h3 class="font-black uppercase tracking-wide text-white"><i class="fa-solid fa-ban mr-1 text-red-400"></i>Aktivní disciplinární tresty</h3>
-                    <span class="rounded-full bg-red-500/15 px-2.5 py-1 font-bold text-red-300">${activeSuspensions.length}</span>
-                </div>
                 ${activeSuspensions.map(suspension => {
                     const suspensionEnd = suspension.untilDate ? new Date(suspension.untilDate) : null;
                     const timeLimit = suspensionEnd && !Number.isNaN(suspensionEnd.getTime())
@@ -410,7 +429,7 @@ export function openPlayerCard(playerId) {
                     return `
                         <article class="rounded-xl border border-red-500/30 bg-red-500/10 p-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="font-black text-red-200">${suspension.type === 'Match_Count' ? 'Stopka na zápasy' : 'Časový trest'}</span>
+                                <span class="font-black text-red-200">${suspension.type === 'Match_Count' ? 'Zastavení činnosti' : 'Časový trest'}</span>
                                 <span class="rounded bg-red-500/20 px-2 py-1 font-bold text-red-200">${escapeTeamName(duration)}</span>
                             </div>
                             <p class="mt-1 text-gray-300">${escapeTeamName(suspension.reason || 'Důvod nebyl uveden.')}</p>
@@ -471,7 +490,7 @@ export function openPlayerCard(playerId) {
         </div>
     `;
 
-    openModal('modal-player-card');
+    openModal('modal-player-card', { fullscreen: true });
     const avatar = document.getElementById(`player-card-avatar-${player.id}`);
     apiGetRobloxPlayerAvatar(player.id).then(avatarUrl => {
         if (!avatar || !avatarUrl || !avatar.isConnected) return;
@@ -487,4 +506,5 @@ export function openPlayerCard(playerId) {
     }).catch(error => {
         console.warn(`Roblox avatar pro hráče ${player.id} není dostupný:`, error.message);
     });
+    return true;
 }
