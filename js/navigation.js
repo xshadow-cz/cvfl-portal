@@ -35,29 +35,31 @@ export function isAdminSite() {
     return window.location.hostname.toLowerCase() === 'admin.cvfl.cz';
 }
 
+export function isKomiseSite() {
+    return window.location.hostname.toLowerCase() === 'komise.cvfl.cz';
+}
+
 export function isPortalSite() {
     return window.location.hostname.toLowerCase() === 'portal.cvfl.cz';
 }
 
 export function getTabFromPath(pathname) {
     if (isAdminSite()) return 'admin';
+    if (isKomiseSite()) return 'disciplinary';
     return pathTabs[pathname.replace(/\/+$/, '') || '/'] || 'dashboard';
 }
 
 function getTabPath(tabId) {
-    return isAdminSite() && tabId === 'admin' ? '/' : tabPaths[tabId];
+    if (isAdminSite() && tabId === 'admin') return '/';
+    if (isKomiseSite() && tabId === 'disciplinary') return '/';
+    return tabPaths[tabId];
 }
 
 function canAccessTab(tabId) {
     const roles = state.availableRoles;
     if (['dashboard', 'competitions', 'matches', 'teams'].includes(tabId)) return roles.length > 0;
     if (tabId === 'referees') return roles.length > 0;
-    if (tabId === 'disciplinary') {
-        return roles.some(role =>
-            ['Admin', 'DK', 'Referee_Manager', 'Referee'].includes(role) ||
-            role === 'Delegate' || role.startsWith('Team_Manager_')
-        );
-    }
+    if (tabId === 'disciplinary') return roles.includes('Admin') || roles.includes('DK');
     if (tabId === 'admin') return roles.includes('Admin');
     return false;
 }
@@ -67,8 +69,15 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         window.location.assign('https://admin.cvfl.cz/');
         return false;
     }
+    if (isPortalSite() && tabId === 'disciplinary') {
+        window.location.assign('https://komise.cvfl.cz/');
+        return false;
+    }
     if (isAdminSite() && tabId !== 'admin') {
         tabId = 'admin';
+    }
+    if (isKomiseSite() && tabId !== 'disciplinary') {
+        tabId = 'disciplinary';
     }
 
     if (!canAccessTab(tabId)) {

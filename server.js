@@ -65,6 +65,7 @@ let lastLoggedRefereeSyncError = null;
 const allowedOrigins = [
     'https://portal.cvfl.cz',
     'https://admin.cvfl.cz',
+    'https://komise.cvfl.cz',
     process.env.APP_ORIGIN
 ].filter(Boolean);
 
@@ -114,8 +115,7 @@ app.get([
     '/souteze',
     '/zapasy',
     '/tymy',
-    '/rozhodci',
-    '/komise'
+    '/rozhodci'
 ], (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
@@ -126,6 +126,17 @@ app.get('/admin', (req, res) => {
         return res.redirect(302, `https://admin.cvfl.cz${redirectedPath}`);
     }
     if (req.hostname.toLowerCase() === 'admin.cvfl.cz') {
+        return res.redirect(301, redirectedPath);
+    }
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.get('/komise', (req, res) => {
+    const redirectedPath = `/${req.url.slice('/komise'.length).replace(/^\/+/, '')}`;
+    if (req.hostname.toLowerCase() === 'portal.cvfl.cz') {
+        return res.redirect(302, `https://komise.cvfl.cz${redirectedPath}`);
+    }
+    if (req.hostname.toLowerCase() === 'komise.cvfl.cz') {
         return res.redirect(301, redirectedPath);
     }
     res.sendFile(path.join(__dirname, 'index.html'));
@@ -190,7 +201,38 @@ async function dbGet(sql, params = [], transactionClient = null) {
     return rows[0] || null;
 }
 
+// Cache dat pro /api/state, aby otevřené karty nečetly databázi stále dokola (Supabase egress).
+// Předpokládá jedinou instanci serveru.
+const STATE_CACHE_TTL_MS = 5 * 60 * 1000; // pojistka pro ruční úpravy přímo v databázi
+const TABLES_OUTSIDE_STATE = new Set(['auth_sessions', 'audit_logs', 'discord_invites']);
+let stateVersion = 0;
+let stateCache = null;
+const teamLogoCache = new Map();
+const stadiumImageCache = new Map();
+
+// Přihlášení a role: bez cache by každý požadavek stál 5 dotazů do databáze.
+const AUTH_CACHE_TTL_MS = 5 * 60 * 1000;
+const TABLES_AFFECTING_AUTH = new Set(['discord_users', 'discord_user_roles', 'referees', 'teams']);
+let authVersion = 0;
+const authCache = new Map();
+
+function invalidateStateCache() {
+    stateVersion++;
+}
+
 async function dbRun(sql, params = [], transactionClient = null) {
+    const result = await executeWrite(sql, params, transactionClient);
+    const table = /^\s*(?:INSERT\s+(?:OR\s+IGNORE\s+)?INTO|UPDATE|DELETE\s+FROM)\s+([a-z_]+)/i.exec(sql)?.[1];
+    if (result.changes) {
+        const name = table?.toLowerCase();
+        if (!TABLES_OUTSIDE_STATE.has(name)) invalidateStateCache();
+        // Prodloužení relace (UPDATE) oprávnění nemění, její smazání ano.
+        if (TABLES_AFFECTING_AUTH.has(name) || (name === 'auth_sessions' && /^\s*DELETE/i.test(sql))) authVersion++;
+    }
+    return result;
+}
+
+async function executeWrite(sql, params, transactionClient) {
     if (isPostgres) {
         let paramIndex = 1;
         let pgSql = sql.replace(/\?/g, () => `$${paramIndex++}`)
@@ -215,12 +257,20 @@ async function dbRun(sql, params = [], transactionClient = null) {
 }
 
 async function withDatabaseTransaction(callback) {
+    const versionBefore = stateVersion;
+    // Po COMMITu zneplatnit znovu: souběžné čtení mohlo mezitím uložit ještě starý stav.
+    const authVersionBefore = authVersion;
+    const invalidateIfWritten = () => {
+        if (stateVersion !== versionBefore) invalidateStateCache();
+        if (authVersion !== authVersionBefore) authVersion++;
+    };
     if (isPostgres) {
         const client = await dbClient.connect();
         try {
             await client.query('BEGIN');
             const result = await callback(client);
             await client.query('COMMIT');
+            invalidateIfWritten();
             return result;
         } catch (err) {
             await client.query('ROLLBACK');
@@ -233,6 +283,7 @@ async function withDatabaseTransaction(callback) {
         try {
             const result = await callback(null);
             dbClient.exec('COMMIT');
+            invalidateIfWritten();
             return result;
         } catch (err) {
             try { dbClient.exec('ROLLBACK'); } catch (_) {}
@@ -760,9 +811,15 @@ async function synchronizePlayersFromBot() {
                 await dbRun(
                     `UPDATE players SET team_id = ?, roblox_nick = ?, discord_nick = ?, discord_id = ?,
                         roblox_id = ?, is_transfer_banned = ?, transfer_ban_until = ?, is_archived = FALSE,
-                        updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+                        updated_at = CURRENT_TIMESTAMP
+                     WHERE id = ? AND (team_id IS DISTINCT FROM ? OR roblox_nick IS DISTINCT FROM ?
+                        OR discord_nick IS DISTINCT FROM ? OR discord_id IS DISTINCT FROM ?
+                        OR roblox_id IS DISTINCT FROM ? OR is_transfer_banned IS DISTINCT FROM ?
+                        OR transfer_ban_until IS DISTINCT FROM ? OR is_archived IS DISTINCT FROM FALSE)`,
                     [player.teamId, player.robloxNick, player.discordNick, player.discordId,
-                        player.robloxId, player.isTransferBanned, player.transferBanUntil, player.id]
+                        player.robloxId, player.isTransferBanned, player.transferBanUntil, player.id,
+                        player.teamId, player.robloxNick, player.discordNick, player.discordId,
+                        player.robloxId, player.isTransferBanned, player.transferBanUntil]
                 );
             } else {
                 const inserted = await dbRun(
@@ -890,9 +947,13 @@ async function applyRefereeSyncPlanPostgres(plan, transactionClient) {
                 `UPDATE referees SET
                     roblox_nick = ?, discord_nick = ?, license = ?, status = ?,
                     suspension_reason = ?, discord_id = ?, updated_at = CURRENT_TIMESTAMP
-                 WHERE id = ?`,
+                 WHERE id = ? AND (roblox_nick IS DISTINCT FROM ? OR discord_nick IS DISTINCT FROM ?
+                    OR license IS DISTINCT FROM ? OR status IS DISTINCT FROM ?
+                    OR suspension_reason IS DISTINCT FROM ? OR discord_id IS DISTINCT FROM ?)`,
                 [referee.robloxNick, referee.discordNick, referee.license, referee.status,
-                    referee.suspensionReason, referee.discordId, item.id],
+                    referee.suspensionReason, referee.discordId, item.id,
+                    referee.robloxNick, referee.discordNick, referee.license, referee.status,
+                    referee.suspensionReason, referee.discordId],
                 transactionClient
             );
             if (item.oldDiscordId && item.oldDiscordId !== referee.discordId) {
@@ -987,7 +1048,10 @@ function applyRefereeSyncPlanSqlite(referees) {
 
         return { syncedReferees: plan.updates.length, removedReferees: plan.removed.length };
     });
-    return transaction();
+    const result = transaction();
+    invalidateStateCache();
+    authVersion++;
+    return result;
 
     function pruneRolelessAccount(discordId) {
         if (!discordId || discordId === OWNER_DISCORD_ID) return;
@@ -1204,8 +1268,17 @@ function getFrontendOrigin() {
     return frontendUrl.origin;
 }
 
+const AUTH_RETURN_ORIGINS = new Map([
+    ['admin', 'https://admin.cvfl.cz'],
+    ['komise', 'https://komise.cvfl.cz']
+]);
+
+function parseReturnTo(value) {
+    return AUTH_RETURN_ORIGINS.has(value) ? value : undefined;
+}
+
 function getAuthReturnOrigin(returnTo) {
-    return returnTo === 'admin' ? 'https://admin.cvfl.cz' : getFrontendOrigin();
+    return AUTH_RETURN_ORIGINS.get(returnTo) || getFrontendOrigin();
 }
 
 function authErrorUrl(code, returnTo) {
@@ -1390,16 +1463,30 @@ async function requireAuthenticated(req, res, next) {
         if (!hasDiscordOAuthConfig()) {
             return res.status(503).json({ success: false, error: 'Discord OAuth není nakonfigurován.' });
         }
-        const user = await resolveAuthenticatedUser(req);
-        if (!user) return res.status(401).json({ success: false, error: 'Přihlášení přes Discord je vyžadováno.' });
         const cookies = parseCookies(req);
         const token = cookies.cvfl_session_v2 || cookies.cvfl_session;
-        const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-            .toISOString().replace('T', ' ').slice(0, 19);
-        await dbRun(
-            'UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?',
-            [expiresAt, crypto.createHash('sha256').update(token).digest('hex')]
-        );
+        const tokenHash = crypto.createHash('sha256').update(token || '').digest('hex');
+        let session = authCache.get(tokenHash);
+        if (!session || session.version !== authVersion || session.validUntil <= Date.now()) {
+            const version = authVersion;
+            const user = await resolveAuthenticatedUser(req);
+            if (!user) {
+                authCache.delete(tokenHash);
+                return res.status(401).json({ success: false, error: 'Přihlášení přes Discord je vyžadováno.' });
+            }
+            const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+                .toISOString().replace('T', ' ').slice(0, 19);
+            await dbRun('UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?', [expiresAt, tokenHash]);
+            session = {
+                version,
+                validUntil: Date.now() + AUTH_CACHE_TTL_MS,
+                user,
+                roles: await availableRolesFor(user.discord_id)
+            };
+            if (authCache.size >= 5000) authCache.clear();
+            authCache.set(tokenHash, session);
+        }
+        const { user } = session;
         res.setHeader('Set-Cookie', [
             `cvfl_session_v2=${token}; ${authCookieOptions(30 * 24 * 60 * 60, req)}`,
             `cvfl_session=; ${authCookieOptions(0, req)}`,
@@ -1409,7 +1496,7 @@ async function requireAuthenticated(req, res, next) {
             discordId: user.discord_id,
             username: user.username,
             avatarHash: user.avatar_hash,
-            roles: await availableRolesFor(user.discord_id)
+            roles: [...session.roles]
         };
         next();
     } catch (err) {
@@ -1479,7 +1566,7 @@ async function requireMatchEditor(req, res, next) {
 }
 
 app.get('/api/auth/discord', async (req, res) => {
-    const returnTo = req.query.returnTo === 'admin' ? 'admin' : undefined;
+    const returnTo = parseReturnTo(req.query.returnTo);
     if (!hasDiscordOAuthConfig()) {
         return res.status(503).json({ success: false, error: 'Nastavte Discord OAuth proměnné v .env.' });
     }
@@ -1519,7 +1606,7 @@ app.get('/api/auth/discord/callback', async (req, res) => {
     res.setHeader('Set-Cookie', `cvfl_oauth_state_v2=; ${oauthStateCookieOptions(0, req)}`);
     const validState = isValidSignedState(cookies.cvfl_oauth_state_v2, req.query.state);
     const stateParts = validState ? req.query.state.split('~') : [];
-    const returnTo = stateParts[2] === 'admin' ? 'admin' : undefined;
+    const returnTo = parseReturnTo(stateParts[2]);
     if (!hasDiscordOAuthConfig()) {
         return res.redirect(authErrorUrl('discord_login', returnTo));
     }
@@ -2183,22 +2270,87 @@ app.delete('/api/admin/discord-users/:discordId', requireRoles('Admin'), async (
     }
 });
 
+async function queryStateRows() {
+    const teamsRaw = await dbAll(
+        `SELECT id, name, short_name, league, color, base_points, deducted_points, deduction_reason,
+                played, won, drawn, lost, gf, ga, updated_at, logo IS NOT NULL AS has_logo
+         FROM teams ORDER BY id ASC`
+    );
+    const stadiumsRaw = await dbAll(
+        'SELECT id, name, updated_at, image_data IS NOT NULL AS has_image FROM stadiums ORDER BY name ASC'
+    );
+    const playersRaw = await dbAll('SELECT * FROM players ORDER BY id ASC');
+    const trainersRaw = await dbAll('SELECT * FROM trainers ORDER BY id ASC');
+    const refereesRaw = await dbAll(
+        `SELECT referees.*,
+                (referees.discord_id = ? OR EXISTS (
+                    SELECT 1 FROM discord_user_roles
+                    WHERE discord_user_roles.discord_id = referees.discord_id
+                )) AS has_active_account
+         FROM referees ORDER BY id ASC`,
+        [OWNER_DISCORD_ID]
+    );
+    const allMatchesRaw = await dbAll('SELECT * FROM matches ORDER BY round ASC, id ASC');
+    const suspensionsRaw = await dbAll('SELECT * FROM suspensions ORDER BY id DESC');
+    const servedRaw = await dbAll(
+        'SELECT suspension_id, COUNT(*) AS count FROM suspension_served_matches GROUP BY suspension_id'
+    );
+    const deductionsRaw = await dbAll(`
+        SELECT points_deductions.*, teams.name AS team_name
+        FROM points_deductions
+        LEFT JOIN teams ON teams.id = points_deductions.team_id
+        ORDER BY points_deductions.id DESC
+    `);
+    const auditLogsRaw = await dbAll('SELECT * FROM dk_audit_logs ORDER BY id DESC LIMIT 200');
+    const settingsRaw = await dbAll('SELECT key, value FROM site_settings');
+    return {
+        teamsRaw, stadiumsRaw, playersRaw, trainersRaw, refereesRaw, allMatchesRaw,
+        suspensionsRaw, servedRaw, deductionsRaw, auditLogsRaw, settingsRaw
+    };
+}
+
+// Souběžné požadavky sdílejí jedno načtení.
+function loadStateSnapshot() {
+    if (stateCache && stateCache.version === stateVersion && stateCache.expiresAt > Date.now()) {
+        return stateCache.rows;
+    }
+    const entry = { version: stateVersion, expiresAt: Date.now() + STATE_CACHE_TTL_MS };
+    stateCache = entry;
+    entry.rows = queryStateRows().catch(error => {
+        if (stateCache === entry) stateCache = null;
+        throw error;
+    });
+    return entry.rows;
+}
+
+function imageVersion(row) {
+    return String(new Date(row.updated_at).getTime() || 0);
+}
+
+// Obrázek z databáze přečte jen jednou pro každou verzi a prohlížeči dovolí si ho ponechat.
+async function sendCachedImage(req, res, { cache, id, row, sql, decode, type }) {
+    const version = imageVersion(row);
+    let cached = cache.get(id);
+    if (cached?.version !== version) {
+        const stored = await dbGet(sql, [id]);
+        if (!stored?.data) return res.status(404).send('Obrázek nebyl nalezen.');
+        cached = { version, image: decode(stored.data) };
+        cache.set(id, cached);
+    }
+    res.set('Content-Type', type);
+    // Adresa s aktuální verzí se nikdy nemění, prohlížeč ji nemusí stahovat znovu.
+    res.set('Cache-Control', req.query.v === version
+        ? 'private, max-age=31536000, immutable'
+        : 'private, no-cache');
+    res.send(cached.image);
+}
+
 app.get('/api/state', async (req, res) => {
     try {
-        const teamsRaw = await dbAll('SELECT * FROM teams ORDER BY id ASC');
-        const stadiumsRaw = await dbAll('SELECT id, name, image_data FROM stadiums ORDER BY name ASC');
-        const playersRaw = await dbAll('SELECT * FROM players ORDER BY id ASC');
-        const trainersRaw = await dbAll('SELECT * FROM trainers ORDER BY id ASC');
-        const refereesRaw = await dbAll(
-            `SELECT referees.*,
-                    (referees.discord_id = ? OR EXISTS (
-                        SELECT 1 FROM discord_user_roles
-                        WHERE discord_user_roles.discord_id = referees.discord_id
-                    )) AS has_active_account
-             FROM referees ORDER BY id ASC`,
-            [OWNER_DISCORD_ID]
-        );
-        const allMatchesRaw = await dbAll('SELECT * FROM matches ORDER BY round ASC, id ASC');
+        const {
+            teamsRaw, stadiumsRaw, playersRaw, trainersRaw, refereesRaw, allMatchesRaw,
+            suspensionsRaw, servedRaw, deductionsRaw, auditLogsRaw, settingsRaw
+        } = await loadStateSnapshot();
         const matchesRaw = allMatchesRaw;
         const refereeMatchStats = new Map();
         for (const match of allMatchesRaw) {
@@ -2259,20 +2411,9 @@ app.get('/api/state', async (req, res) => {
             profile.matches.sort((a, b) => b.timestamp - a.timestamp || b.match.id - a.match.id);
             profile.matches = profile.matches.slice(0, 10).map(({ timestamp, ...item }) => item);
         }
-        const suspensionsRaw = await dbAll('SELECT * FROM suspensions ORDER BY id DESC');
-        const deductionsRaw = await dbAll(`
-            SELECT points_deductions.*, teams.name AS team_name
-            FROM points_deductions
-            LEFT JOIN teams ON teams.id = points_deductions.team_id
-            ORDER BY points_deductions.id DESC
-        `);
-        const auditLogsRaw = await dbAll('SELECT * FROM dk_audit_logs ORDER BY id DESC LIMIT 200');
-        const maintenanceSetting = await dbGet("SELECT value FROM site_settings WHERE key = 'maintenance_mode'");
-        const maintenanceNoticeSetting = await dbGet("SELECT value FROM site_settings WHERE key = 'maintenance_notice'");
-        const announcementSetting = await dbGet("SELECT value FROM site_settings WHERE key = 'system_announcement'");
-        const competitionVisibilitySettings = await dbAll(
-            "SELECT key, value FROM site_settings WHERE key IN ('competition_visibility_nadstavba', 'competition_visibility_baraz', 'competition_visibility_molcup')"
-        );
+        const settings = new Map(settingsRaw.map(setting => [setting.key, setting.value]));
+        const competitionVisibilitySettings = settingsRaw.filter(setting => setting.key.startsWith('competition_visibility_'));
+        const servedCounts = new Map(servedRaw.map(row => [row.suspension_id, Number(row.count)]));
         const competitionVisibility = Object.fromEntries(competitionVisibilitySettings.map(setting => [
             setting.key.replace('competition_visibility_', ''),
             setting.value === '1'
@@ -2283,7 +2424,8 @@ app.get('/api/state', async (req, res) => {
             name: t.name,
             shortName: t.short_name || t.name,
             league: t.league,
-            logo: t.logo || null,
+            logo: null,
+            logoVersion: t.has_logo ? imageVersion(t) : null,
             color: t.color || '#13236b',
             basePoints: t.base_points,
             deducted: t.deducted_points,
@@ -2298,7 +2440,8 @@ app.get('/api/state', async (req, res) => {
         const stadiums = stadiumsRaw.map(stadium => ({
             id: stadium.id,
             name: stadium.name,
-            hasImage: Boolean(stadium.image_data)
+            hasImage: Boolean(stadium.has_image),
+            imageVersion: imageVersion(stadium)
         }));
 
         const players = playersRaw.map(p => ({
@@ -2407,12 +2550,9 @@ app.get('/api/state', async (req, res) => {
             };
         });
 
-        const suspensions = await Promise.all(suspensionsRaw.map(async s => {
-            const served = s.type === 'Match_Count'
-                ? await dbGet('SELECT COUNT(*) AS count FROM suspension_served_matches WHERE suspension_id = ?', [s.id])
-                : { count: 0 };
+        const suspensions = suspensionsRaw.map(s => {
             const remainingMatches = s.type === 'Match_Count'
-                ? Math.max(0, (s.matches_count || 0) - Number(served.count))
+                ? Math.max(0, (s.matches_count || 0) - (servedCounts.get(s.id) || 0))
                 : null;
             const isActive = s.type === 'Match_Count'
                 ? remainingMatches > 0
@@ -2432,7 +2572,7 @@ app.get('/api/state', async (req, res) => {
                 isActive,
                 dateAdded: s.created_at
             };
-        }));
+        });
 
         const pointsDeductions = deductionsRaw.map(d => ({
             id: d.id,
@@ -2443,7 +2583,9 @@ app.get('/api/state', async (req, res) => {
             dateAdded: d.created_at
         }));
 
-        const dkAuditLogs = auditLogsRaw.map(a => ({
+        // Audit log DK smí vidět jen disciplinární komise a vedení ligy
+        const canViewDKAuditLogs = req.auth.roles.some(role => ['Admin', 'DK'].includes(role));
+        const dkAuditLogs = (canViewDKAuditLogs ? auditLogsRaw : []).map(a => ({
             id: a.id,
             time: a.time,
             type: a.type,
@@ -2453,45 +2595,46 @@ app.get('/api/state', async (req, res) => {
             timestamp: a.created_at
         }));
 
-        res.json({
-            success: true,
-            data: {
-                teams,
-                stadiums,
-                players,
-                trainers,
-                referees: canViewRefereeDirectory ? referees : [],
-                refereeCount: referees.length,
-                matches,
-                refereeAssignments: allMatchesRaw.map(match => ({
-                    id: match.id,
-                    competition: match.competition,
-                    round: match.round,
-                    cupStage: match.cup_stage,
-                    matchDate: match.match_date,
-                    stadium: match.stadium,
-                    homeTeamId: match.home_team_id,
-                    awayTeamId: match.away_team_id,
-                    status: match.status,
-                    referee: match.referee,
-                    delegate: match.delegate,
-                    fourthRef: match.fourth_ref,
-                    var: match.var
-                })),
-                suspensions,
-                pointsDeductions,
-                dkAuditLogs,
-                playerSyncEnabled: playerSyncStatus.enabled,
-                maintenanceMode: maintenanceSetting?.value === '1',
-                maintenanceNotice: maintenanceNoticeSetting?.value || '',
-                systemAnnouncement: announcementSetting?.value ?? '',
-                competitionVisibility: {
-                    nadstavba: Boolean(competitionVisibility.nadstavba),
-                    baraz: Boolean(competitionVisibility.baraz),
-                    molcup: Boolean(competitionVisibility.molcup)
-                }
+        const payload = {
+            teams,
+            stadiums,
+            players,
+            trainers,
+            referees: canViewRefereeDirectory ? referees : [],
+            refereeCount: referees.length,
+            matches,
+            refereeAssignments: allMatchesRaw.map(match => ({
+                id: match.id,
+                competition: match.competition,
+                round: match.round,
+                cupStage: match.cup_stage,
+                matchDate: match.match_date,
+                stadium: match.stadium,
+                homeTeamId: match.home_team_id,
+                awayTeamId: match.away_team_id,
+                status: match.status,
+                referee: match.referee,
+                delegate: match.delegate,
+                fourthRef: match.fourth_ref,
+                var: match.var
+            })),
+            suspensions,
+            pointsDeductions,
+            dkAuditLogs,
+            playerSyncEnabled: playerSyncStatus.enabled,
+            maintenanceMode: settings.get('maintenance_mode') === '1',
+            maintenanceNotice: settings.get('maintenance_notice') || '',
+            systemAnnouncement: settings.get('system_announcement') ?? '',
+            competitionVisibility: {
+                nadstavba: Boolean(competitionVisibility.nadstavba),
+                baraz: Boolean(competitionVisibility.baraz),
+                molcup: Boolean(competitionVisibility.molcup)
             }
-        });
+        };
+        const body = JSON.stringify(payload);
+        const version = crypto.createHash('sha1').update(body).digest('hex');
+        if (req.query.since === version) return res.json({ success: true, unchanged: true });
+        res.type('json').send(`{"success":true,"version":"${version}","data":${body}}`);
     } catch (err) {
         console.error('Chyba při načítání stavu:', err);
         res.status(500).json({ success: false, error: err.message });
@@ -2504,14 +2647,32 @@ app.get('/api/stadiums/:id/image', async (req, res) => {
         if (!Number.isSafeInteger(id) || id < 1) {
             return res.status(400).send('Neplatné ID stadionu.');
         }
-        const stadium = await dbGet('SELECT image_data FROM stadiums WHERE id = ?', [id]);
-        if (!stadium?.image_data) return res.status(404).send('Obrázek stadionu nebyl nalezen.');
-        res.set('Content-Type', 'image/webp');
-        res.set('Cache-Control', 'public, max-age=300');
-        res.send(Buffer.from(stadium.image_data, 'base64'));
+        const row = (await loadStateSnapshot()).stadiumsRaw.find(stadium => stadium.id === id);
+        if (!row?.has_image) return res.status(404).send('Obrázek stadionu nebyl nalezen.');
+        await sendCachedImage(req, res, {
+            cache: stadiumImageCache, id, row, type: 'image/webp',
+            sql: 'SELECT image_data AS data FROM stadiums WHERE id = ?',
+            decode: data => Buffer.from(data, 'base64')
+        });
     } catch (error) {
         console.error('Obrázek stadionu se nepodařilo načíst:', error.message);
         res.status(500).send('Obrázek stadionu se nepodařilo načíst.');
+    }
+});
+
+app.get('/api/teams/:id/logo', async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const row = (await loadStateSnapshot()).teamsRaw.find(team => team.id === id);
+        if (!row?.has_logo) return res.status(404).send('Logo týmu nebylo nalezeno.');
+        await sendCachedImage(req, res, {
+            cache: teamLogoCache, id, row, type: 'image/png',
+            sql: 'SELECT logo AS data FROM teams WHERE id = ?',
+            decode: data => Buffer.from(data.slice(data.indexOf(',') + 1), 'base64')
+        });
+    } catch (error) {
+        console.error('Logo týmu se nepodařilo načíst:', error.message);
+        res.status(500).send('Logo týmu se nepodařilo načíst.');
     }
 });
 
@@ -2581,6 +2742,7 @@ app.post('/api/stadiums', requireRoles('Admin'), async (req, res) => {
                 'UPDATE stadiums SET image_data = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
                 [image.value, existing.id]
             );
+            stadiumImageCache.delete(existing.id);
             return res.json({ success: true, id: existing.id, updated: true });
         }
         const result = await dbRun(
@@ -2608,6 +2770,7 @@ app.delete('/api/stadiums/:id', requireRoles('Admin'), async (req, res) => {
                 transactionClient
             );
             await dbRun('DELETE FROM stadiums WHERE id = ?', [id], transactionClient);
+            stadiumImageCache.delete(id);
             return stadium.name;
         });
         if (deletedName === null) {
@@ -2679,6 +2842,7 @@ app.put('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
             );
         }
         if (!result.changes) return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });
+        teamLogoCache.delete(Number(req.params.id));
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });

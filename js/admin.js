@@ -189,6 +189,7 @@ export async function submitAdminAddStadium(event) {
         if (existing) {
             existing.name = name;
             existing.hasImage = true;
+            existing.imageVersion = String(Date.now()); // nový obrázek, nová adresa
         } else {
             stadiumsData.push({ id: result.id, name, hasImage: true });
         }
@@ -256,7 +257,7 @@ export function renderAdminStadiumsList() {
         <div class="admin-data-row flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex min-w-0 items-center gap-3">
                 ${stadium.hasImage
-                    ? `<img src="${escapeTeamName(getStadiumImageUrl(stadium.id))}" alt="" class="h-16 w-24 shrink-0 rounded-lg object-cover">`
+                    ? `<img src="${escapeTeamName(getStadiumImageUrl(stadium))}" alt="" class="h-16 w-24 shrink-0 rounded-lg object-cover">`
                     : '<div class="h-16 w-24 shrink-0 rounded-lg border border-dashed border-[#1e307d]"></div>'}
                 <div class="min-w-0">
                     <p class="truncate font-bold text-white">${escapeTeamName(stadium.name)}</p>

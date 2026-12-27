@@ -522,7 +522,7 @@ function renderDashboardNextMatch(match) {
     const home = teamsData.find(team => team.id === match.homeTeamId);
     const away = teamsData.find(team => team.id === match.awayTeamId);
     const stadium = stadiumsData.find(item => item.name === match.stadium && item.hasImage);
-    const backgroundImage = stadium ? getStadiumImageUrl(stadium.id) : '/assets/juliska.webp';
+    const backgroundImage = stadium ? getStadiumImageUrl(stadium) : '/assets/juliska.webp';
     container.style.setProperty('--dashboard-stadium-image', `url("${backgroundImage}")`);
     const matchDate = new Date(match.matchDate);
     const validDate = !Number.isNaN(matchDate.getTime());

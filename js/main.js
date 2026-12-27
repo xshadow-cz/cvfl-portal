@@ -36,6 +36,7 @@ import {
     switchTab,
     getTabFromPath,
     isAdminSite,
+    isKomiseSite,
     isPortalSite,
     setUserRole,
     renderTeamManagersDropdown
@@ -249,8 +250,8 @@ window.addEventListener('unhandledrejection', event => {
 
 window.addEventListener('popstate', () => {
     if (handleModalPopState()) return;
-    if (isAdminSite()) {
-        switchTab('admin', { updateHistory: false });
+    if (isAdminSite() || isKomiseSite()) {
+        switchTab(getTabFromPath(window.location.pathname), { updateHistory: false });
         return;
     }
     if (window.location.pathname === '/statistiky-hracu') {
@@ -489,7 +490,7 @@ function handleSessionRevoked() {
     logoutButton?.classList.add('hidden');
     headerLogoutButton?.classList.add('hidden');
     if (loginLink) {
-        loginLink.href = `${getApiOrigin()}/api/auth/discord${isAdminSite() ? '?returnTo=admin' : ''}`;
+        loginLink.href = getLoginUrl();
         loginLink.classList.remove('hidden');
     }
     if (authTitle) authTitle.textContent = 'Přístup byl odebrán';
@@ -497,6 +498,16 @@ function handleSessionRevoked() {
 }
 
 window.handleSessionRevoked = handleSessionRevoked;
+
+// Přihlašovací odkaz; returnTo vrátí uživatele na subdoménu, ze které přišel
+function getLoginUrl(inviteCode = null) {
+    const params = new URLSearchParams();
+    if (isAdminSite()) params.set('returnTo', 'admin');
+    if (isKomiseSite()) params.set('returnTo', 'komise');
+    if (inviteCode) params.set('invite', inviteCode);
+    const query = params.toString();
+    return `${getApiOrigin()}/api/auth/discord${query ? `?${query}` : ''}`;
+}
 
 async function verifyActiveSession() {
     if (!state.currentUser || sessionCheckInFlight) return;
@@ -578,7 +589,7 @@ function startSessionMonitor() {
                 void verifyActiveSession();
                 void syncPortalStateNow();
             }
-        }, 5000);
+        }, 30000);
     }
     if (!sessionMonitorListenersAttached) {
         sessionMonitorListenersAttached = true;
@@ -748,9 +759,9 @@ async function initializeApp() {
     const authTitle = document.getElementById('auth-gate-title');
     const authMessage = document.getElementById('auth-gate-message');
     document.body.classList.add('auth-gated');
-    if (isAdminSite()) {
-        document.body.classList.add('admin-site');
-        document.title = 'CVFL Administrace';
+    if (isAdminSite() || isKomiseSite()) {
+        document.body.classList.add(isAdminSite() ? 'admin-site' : 'komise-site');
+        document.title = isAdminSite() ? 'CVFL Administrace' : 'CVFL Disciplinární komise';
         document.getElementById('mobile-nav-toggle')?.classList.add('hidden');
         document.getElementById('mobile-nav-backdrop')?.classList.add('hidden');
         document.getElementById('header-search')?.classList.add('hidden');
@@ -767,6 +778,7 @@ async function initializeApp() {
     } else if (isPortalSite()) {
         document.body.classList.add('portal-site');
         document.getElementById('tab-admin')?.remove();
+        document.getElementById('tab-disciplinary')?.remove();
     }
     authGate.classList.remove('hidden');
     authError.classList.add('hidden');
@@ -775,7 +787,7 @@ async function initializeApp() {
     logoutButton.classList.add('hidden');
     authTitle.textContent = 'Ověřuji přihlášení';
     authMessage.textContent = 'Kontroluji bezpečné připojení k portálu.';
-    loginLink.href = `${getApiOrigin()}/api/auth/discord${isAdminSite() ? '?returnTo=admin' : ''}`;
+    loginLink.href = getLoginUrl();
     const authErrors = {
         invite_invalid: 'Odkaz na pozvánku není platný.',
         invite_expired: 'Tato pozvánka již není platná nebo už byla použita.',
@@ -811,14 +823,7 @@ async function initializeApp() {
     }
 
     // Sestavení správného přihlašovacího odkazu včetně pozvánky, pokud existuje
-    let loginUrl = `${getApiOrigin()}/api/auth/discord`;
-    if (isAdminSite()) {
-        loginUrl += '?returnTo=admin';
-    }
-    if (inviteCode) {
-        loginUrl += `${isAdminSite() ? '&' : '?'}invite=${encodeURIComponent(inviteCode)}`;
-    }
-    loginLink.href = loginUrl;
+    loginLink.href = getLoginUrl(inviteCode);
     // ---------------------------
 
     let session;
@@ -866,6 +871,12 @@ async function initializeApp() {
         return;
     }
 
+    if (isKomiseSite() && !state.availableRoles.some(role => ['Admin', 'DK'].includes(role))) {
+        authTitle.textContent = 'Přístup odepřen';
+        authMessage.textContent = 'Disciplinární komise je dostupná pouze členům komise a vedení ligy.';
+        return;
+    }
+
     const connected = await loadInitialStateFromAPI();
     if (!connected) {
         authTitle.textContent = 'Portál je dočasně nedostupný';
@@ -878,7 +889,8 @@ async function initializeApp() {
 
     authGate.classList.add('hidden');
     document.body.classList.remove('auth-gated');
-    const preferredRole = state.availableRoles.includes('Admin') ? 'Admin' : state.availableRoles[0];
+    const fallbackRole = isKomiseSite() ? 'DK' : state.availableRoles[0];
+    const preferredRole = state.availableRoles.includes('Admin') ? 'Admin' : fallbackRole;
     if (preferredRole.startsWith('Team_Manager_')) {
         setUserRole('Team_Manager', Number(preferredRole.slice('Team_Manager_'.length)), { silent: true, skipTabSwitch: true });
     } else {
@@ -889,7 +901,7 @@ async function initializeApp() {
     applyMaintenanceVisibility();
     const delegateReview = /\/hodnoceni-delegata\/?$/.test(window.location.pathname);
     const playerStatsPage = window.location.pathname === '/statistiky-hracu';
-    const matchId = isAdminSite() ? null : getMatchIdFromPath(window.location.pathname);
+    const matchId = isAdminSite() || isKomiseSite() ? null : getMatchIdFromPath(window.location.pathname);
     if (matchId !== null) {
         const matchPath = window.location.pathname;
         switchTab('matches', { updateHistory: false });
@@ -904,8 +916,8 @@ async function initializeApp() {
             if (fisTab) switchFISTab(fisTab, { updateHistory: false });
         }
     } else {
-        switchTab(isAdminSite() ? 'admin' : getTabFromPath(window.location.pathname), { updateHistory: false });
-        if (playerStatsPage) {
+        switchTab(getTabFromPath(window.location.pathname), { updateHistory: false });
+        if (playerStatsPage && !isAdminSite() && !isKomiseSite()) {
             window.history.replaceState({ cvflPlayerStats: true, cvflDirectStatsEntry: true }, '', '/statistiky-hracu');
             window.openStatsModal('goals', { updateHistory: false });
         }

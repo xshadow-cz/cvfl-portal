@@ -35,8 +35,8 @@ export function getApiOrigin() {
     return API_ORIGIN;
 }
 
-export function getStadiumImageUrl(stadiumId) {
-    return `${API_ORIGIN}/api/stadiums/${encodeURIComponent(stadiumId)}/image`;
+export function getStadiumImageUrl(stadium) {
+    return `${API_ORIGIN}/api/stadiums/${encodeURIComponent(stadium.id)}/image?v=${encodeURIComponent(stadium.imageVersion ?? '')}`;
 }
 
 export async function apiSetCompetitionVisibility(section, visible) {
@@ -266,12 +266,14 @@ export async function apiGetRobloxRefereeAvatar(refereeId) {
     return result.avatarUrl;
 }
 
-let lastStateSignature = '';
+let lastStateVersion = '';
 
 function applyStateData(data) {
     if (Array.isArray(data.teams)) {
         teamsData.length = 0;
-        teamsData.push(...data.teams);
+        teamsData.push(...data.teams.map(team => team.logoVersion
+            ? { ...team, logo: `${API_ORIGIN}/api/teams/${team.id}/logo?v=${encodeURIComponent(team.logoVersion)}` }
+            : team));
     }
 
     // Naplnění hráčů
@@ -360,7 +362,7 @@ export async function loadInitialStateFromAPI() {
 
         const json = await response.json();
         if (json && json.success && json.data) {
-            lastStateSignature = JSON.stringify(json.data);
+            lastStateVersion = json.version || '';
             applyStateData(json.data);
 
             isBackendConnected = true;
@@ -375,7 +377,9 @@ export async function loadInitialStateFromAPI() {
 }
 
 export async function syncStateFromAPIIfChanged() {
-    const response = await fetchApi('/state', {
+    // Server pošle data jen tehdy, když se od poslední verze změnila.
+    const query = lastStateVersion ? `?since=${encodeURIComponent(lastStateVersion)}` : '';
+    const response = await fetchApi(`/state${query}`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         cache: 'no-store',
@@ -387,13 +391,10 @@ export async function syncStateFromAPIIfChanged() {
     }
     if (!response.ok) return { ok: false, changed: false };
     const json = await response.json();
+    if (json?.success && json.unchanged) return { ok: true, changed: false };
     if (!json || !json.success || !json.data) return { ok: false, changed: false };
 
-    const signature = JSON.stringify(json.data);
-    if (signature === lastStateSignature) {
-        return { ok: true, changed: false };
-    }
-    lastStateSignature = signature;
+    lastStateVersion = json.version || '';
     applyStateData(json.data);
     isBackendConnected = true;
     return { ok: true, changed: true };

@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+CVFL Portál: a Roblox football league portal. The UI, error messages and code comments are in Czech; keep new ones in Czech.
+
+## Commands
+
+```bash
+npm install
+npm start                 # node server.js (port 3000)
+npm run dev               # node --watch server.js
+node --check server.js    # syntax check
+```
+
+There is no build step, linter or test suite.
+
+## Architecture
+
+One Express backend (`server.js`, all routes and logic) and a vanilla ES-module frontend (`index.html` + `js/`, no bundler, Tailwind from CDN, styles in `css/`). `server.js` also serves the repository root as static files.
+
+### Two databases
+
+`DATABASE_URL` set → PostgreSQL (Supabase, production). Unset → SQLite (`DATABASE_FILE`, local).
+
+- All queries go through `dbAll` / `dbGet` / `dbRun`, written with `?` placeholders and translated for Postgres. Inside `withDatabaseTransaction`, pass the transaction client as the third argument.
+- The schema exists twice: `schema.sql` (SQLite) and `initPostgresDatabase()` in `server.js`. A schema change needs both, plus a migration (`ensureDatabaseColumn` / `ALTER TABLE ... IF NOT EXISTS`).
+- Not every query is portable: `validateMatchSuspensions` uses `::timestamp`, which SQLite rejects.
+
+### Caching (Supabase egress is limited)
+
+The server keeps the data in memory and assumes a single instance:
+
+- `loadStateSnapshot()` holds the rows behind `/api/state`; images are cached per `updated_at`; sessions and roles are cached in `authCache`.
+- Invalidation is automatic only for writes through `dbRun`. Raw `dbClient` writes must call `invalidateStateCache()` (and bump `authVersion` if permissions change).
+- A new table that affects permissions belongs in `TABLES_AFFECTING_AUTH`.
+- An update that replaces an image must also set `updated_at`.
+- Do not select `teams.logo` or `stadiums.image_data` in list queries.
+- Periodic jobs should write only rows that changed, or they flush the cache every cycle.
+
+### Frontend data flow
+
+`/api/state` returns almost the whole dataset. `js/api.js` copies it into the shared mutable arrays in `js/state.js`, and each tab module renders from those. `js/main.js` polls every 30 s with `?since=<version>` and re-renders on change. Inline `onclick` handlers only work for functions exposed on `window` in `main.js`.
+
+`js/api.js` defaults to the **production** API (`https://api.portal.cvfl.cz`). For local work, set `window.CVFL_API_ORIGIN` before `main.js` loads, or the local page talks to production.
+
+### Hosts, auth and roles
+
+- `portal.cvfl.cz` is the public portal, `admin.cvfl.cz` shows only the admin tab, `komise.cvfl.cz` only the disciplinary tab (`Admin` and `DK`). Hostname checks live in `js/navigation.js`, `js/main.js` and `server.js`; a new host also needs CORS (`allowedOrigins`) and `AUTH_RETURN_ORIGINS`.
+- Discord OAuth with cookie sessions. Everything under `/api` registered after `app.use('/api', requireAuthenticated)` needs login.
+- Roles: `Admin`, `Referee_Manager`, `DK` (disciplinary committee), `Delegate`, `Referee`, `Team_Manager_<teamId>`. `OWNER_DISCORD_ID` has all of them. Frontend permission checks are cosmetic; enforce them in `server.js` (`requireRoles`, `requireMatchEditor`).
+- A middleware writes every mutating `/api` request to `audit_logs`; add new routes to `getReadableAuditAction` so they get a readable name.
+
+### Discord bot sync
+
+Players and referees can be imported from external bot APIs on a timer; the bot is then authoritative for those fields and the portal rejects edits to them. The contract is in `BOT_INTEGRATION.md`.
