@@ -264,7 +264,7 @@ html.dark main h1 {
 }
 
 #tab-competitions {
-    --tab-page-background: url('/assets/comp-bg.webp');
+    --tab-page-background: url('/assets/zapasy-bg.webp');
 }
 
 #tab-matches::before,
@@ -288,32 +288,10 @@ html.dark main h1 {
     pointer-events: none;
 }
 
-/* Detail soutěže: pozadí končí těsně nad tabulkou a blednutí začíná později než u přehledu */
+/* Detail soutěže používá stejné pozadí jako Zápasy; hlavička je nad tabulkou bez vlastní vrstvy */
 #comp-detail-header {
     position: relative;
     isolation: isolate;
-}
-
-#comp-detail-header:not(:empty)::before {
-    position: absolute;
-    z-index: -1;
-    top: -11rem;
-    bottom: 0;
-    left: calc(50% - 50vw);
-    width: 100vw;
-    background-image:
-        linear-gradient(to bottom, transparent 0%, transparent 60%, rgba(5, 6, 8, 0.75) 85%, #050608 100%),
-        linear-gradient(rgba(5, 6, 8, 0.4), rgba(5, 6, 8, 0.4)),
-        var(--tab-page-background);
-    background-position: center top;
-    background-repeat: no-repeat;
-    background-size: cover;
-    content: '';
-    pointer-events: none;
-}
-
-#tab-competitions:has(#comp-detail-header:not(:empty))::before {
-    display: none;
 }
 
 #tab-competitions > #comp-detail-header:not(:empty) + #comp-view-container {

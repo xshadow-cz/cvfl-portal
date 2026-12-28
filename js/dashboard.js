@@ -5,7 +5,7 @@
 import { state, playersData, refereesData, teamsData, matchesData, stadiumsData } from './state.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
-import { getBaseLeagueTable, getCompetitionLogoMarkup } from './competitions.js';
+import { getDashboardStandings, getCompetitionLogoMarkup } from './competitions.js';
 import { getStadiumImageUrl } from './api.js';
 
 const STAT_CATEGORIES = [
@@ -413,18 +413,14 @@ function renderStatsModal() {
 }
 
 function renderDashboardLeagueTables() {
-    const leagues = [
-        { id: 'dashboard-league-1-table', key: '1_Liga', tab: 'liga1', title: 'CVFL 1. Liga', accent: '#aefb12' },
-        { id: 'dashboard-league-2-table', key: '2_Liga', tab: 'liga2', title: 'CVFL 2. Liga', accent: '#05fda3' }
-    ];
-    leagues.forEach(league => {
-        const container = document.getElementById(league.id);
+    getDashboardStandings().forEach((league, index) => {
+        const container = document.getElementById(`dashboard-league-${index + 1}-table`);
         if (!container) return;
-        const teams = getBaseLeagueTable(league.key);
+        const teams = league.teams;
         container.innerHTML = `
             <section class="h-full rounded-xl border border-[#1e307d] bg-[#0e1a4f] p-4 shadow-md">
                 <div class="mb-3 flex items-center justify-between gap-3 border-b border-[#1e307d] pb-2">
-                    <h2 class="flex items-center gap-2 font-bold text-lg" style="color:${league.accent}">${getCompetitionLogoMarkup(league.title, 'h-6 w-6')}<span>${league.title} · Top 4</span></h2>
+                    <h2 class="flex items-center gap-2 font-bold text-lg" style="color:${league.accent}">${league.logo}<span>${league.title}${league.subtitle}</span></h2>
                     <button type="button" aria-label="Otevřít hlavní tabulku" title="Otevřít hlavní tabulku" onclick="switchTab('competitions'); switchCompTab('${league.tab}'); window.scrollTo({ top: 0, behavior: 'instant' })" class="shrink-0 rounded-lg p-2 transition hover:bg-white/10" style="color:${league.accent}" ><i class="fa-solid fa-up-right-from-square"></i></button>
                 </div>
                 <div class="overflow-x-auto">
@@ -434,7 +430,7 @@ function renderDashboardLeagueTables() {
                             <tr><th class="p-2 text-center">#</th><th class="p-2 text-left">Tým</th><th class="p-2 text-center">Z</th><th class="p-2 text-center">Skóre</th><th class="p-2 text-center">GD</th><th class="p-2 text-center">Body</th></tr>
                         </thead>
                         <tbody class="divide-y divide-[#1e307d]">
-                            ${teams.slice(0, 4).map((team, index) => `
+                            ${teams.map((team, index) => `
                                 <tr class="hover:bg-[#13236b]/60">
                                     <td class="p-2 text-center font-sans text-gray-400">${index + 1}.</td>
                                     <td class="p-2 font-bold text-white"><div class="max-w-full overflow-hidden">${getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5' })}</div></td>
