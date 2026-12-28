@@ -642,9 +642,11 @@ function renderCompetitionOverview() {
     const molMatches = matchesData.filter(match => match.competition === 'MOL Cup');
     const molDone = molMatches.filter(match => match.status === 'Completed').length;
     const molStatus = getMolCupStatus(molMatches);
-    const molEntries = molStatus.winner
-        ? [{ logo: getTeamLogoMarkup(molStatus.winner, 'h-6 w-6'), name: 'Vítěz', value: escapeTeamName(getTeamShortName(molStatus.winner)) }]
-        : [{ logo: '', name: 'Aktuální fáze', value: molStatus.stage }];
+    // Vítěz má řádek pod názvem soutěže (vlevo, bílý, logo stejně vysoké jako logo soutěže)
+    const molWinnerLine = molStatus.winner
+        ? `<p class="mt-3 flex items-center gap-3 whitespace-nowrap text-base font-black text-white">${getTeamLogoMarkup(molStatus.winner, 'h-10 w-10')}<span>Vítěz: ${escapeTeamName(getTeamShortName(molStatus.winner))}</span></p>`
+        : '';
+    const molEntries = molStatus.winner ? [] : [{ logo: '', name: 'Aktuální fáze', value: molStatus.stage }];
 
     const tiles = [
         { tab: 'liga1', section: null, title: 'CVFL 1. Liga', logo: getCompetitionLogoMarkup('CVFL 1. Liga', 'h-10 w-10'), accent: '#aefb12', progress: getMatchProgress(getRegularLeagueMatches('CVFL 1. Liga')), entries: getFirstTeamEntries(leagueTeams), numbered: true },
@@ -652,13 +654,13 @@ function renderCompetitionOverview() {
         { tab: 'titul', section: 'nadstavba', title: 'Skupina o titul', logo: getPlayoffGroupLogoMarkup('Skupina o titul', 'h-10 w-10'), accent: '#aefb12', progress: getMatchProgress(getPlayoffGroupMatches('Skupina o titul')), entries: getFirstTeamEntries(titleTeams), numbered: true },
         { tab: 'udrzeni', section: 'nadstavba', title: 'Skupina o udržení', logo: getPlayoffGroupLogoMarkup('Skupina o udržení', 'h-10 w-10'), accent: '#ee5538', progress: getMatchProgress(getPlayoffGroupMatches('Skupina o udržení')), entries: getFirstTeamEntries(relegationTeams), numbered: true },
         { tab: 'baraz', section: 'baraz', title: 'Baráž o 1. Ligu', logo: getCompetitionLogoMarkup('Baráž o 1. Ligu', 'h-10 w-10'), accent: '#4dcdff', progress: getMatchProgress(barazMatches), entries: barazEntries, numbered: false },
-        { tab: 'molcup', section: 'molcup', title: 'MOL Cup', logo: getCompetitionLogoMarkup('MOL Cup', 'h-10 w-10'), accent: '#f33332', progress: { done: molDone, total: MOL_CUP_MATCH_COUNT, percent: Math.round((molDone / MOL_CUP_MATCH_COUNT) * 100) }, entries: molEntries, numbered: false }
+        { tab: 'molcup', section: 'molcup', title: 'MOL Cup', logo: getCompetitionLogoMarkup('MOL Cup', 'h-10 w-10'), accent: '#f33332', progress: { done: molDone, total: MOL_CUP_MATCH_COUNT, percent: Math.round((molDone / MOL_CUP_MATCH_COUNT) * 100) }, entries: molEntries, winnerLine: molWinnerLine, numbered: false }
     ].filter(tile => !tile.section || state.competitionVisibility?.[tile.section]);
 
     return `<div class="mb-8">
         <h2 class="text-4xl font-bold text-white">Soutěže</h2>
     </div>
-    <div class="divide-y divide-[#1e307d]">${tiles.map(tile => `
+    <div class="flex flex-col gap-6">${tiles.map(tile => `
         <button type="button" data-comp-open="${tile.tab}" aria-label="Otevřít soutěž ${escapeTeamName(tile.title)}" class="group flex w-full flex-col gap-4 rounded-lg px-2 py-5 text-left lg:flex-row lg:items-center lg:gap-6">
             <div class="flex w-full min-w-0 items-center gap-4 lg:w-80 lg:shrink-0">
                 ${tile.logo}
@@ -668,11 +670,12 @@ function renderCompetitionOverview() {
                     <div class="mt-2 h-1 w-full max-w-[16rem] overflow-hidden rounded-full bg-[#1e307d]">
                         <div class="h-full rounded-full" style="width: ${tile.progress.percent}%; background-color: ${tile.accent}"></div>
                     </div>
+                    ${tile.winnerLine || ''}
                 </div>
             </div>
-            ${renderOverviewEntries(tile.entries, tile.numbered)}
+            ${tile.winnerLine ? '' : renderOverviewEntries(tile.entries, tile.numbered)}
             <i class="fa-solid fa-arrow-right hidden shrink-0 text-gray-400 transition group-hover:text-white lg:block" aria-hidden="true"></i>
-        </button>`).join('')}</div>`;
+        </button>`).join('<div class="h-px bg-[#1e307d]" aria-hidden="true"></div>')}</div>`;
 }
 
 export function renderCompetitions() {
