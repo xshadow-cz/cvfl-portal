@@ -469,7 +469,7 @@ html.dark table thead.sticky {
     margin: 0 auto;
 }
 
-/* Barva týmu začíná nahoře u horní lišty, po stranách jde přes celou šířku a dole mizí nad statistikami */
+/* Barva týmu začíná těsně za profilovou fotkou, po stranách jde přes celou šířku a dole mizí nad statistikami */
 #player-profile-content {
     isolation: isolate;
 }
@@ -481,7 +481,7 @@ html.dark table thead.sticky {
 #player-profile-content .player-profile-hero::before {
     position: absolute;
     z-index: -1;
-    top: -16rem;
+    top: 2.5rem;
     bottom: 0;
     left: calc(50% - 50vw);
     width: 100vw;
@@ -493,6 +493,14 @@ html.dark table thead.sticky {
     );
     content: '';
     pointer-events: none;
+}
+
+/* Řádek odehraného utkání: informace vlevo, góly, asistence, karty a výsledek vpravo */
+.player-match-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(4, 2rem) 1.75rem;
+    column-gap: 0.25rem;
+    align-items: center;
 }
 
 html.dark table tbody > tr + tr {
