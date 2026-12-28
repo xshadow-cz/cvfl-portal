@@ -9,6 +9,7 @@ export const state = {
     activeTeamManagerTeamId: 1, // ID spravovaného týmu pro roli Vedoucí Mužstva
     activeTab: 'dashboard',
     activeCompTab: 'liga1',
+    competitionView: 'overview', // 'overview' = přehled soutěží, 'detail' = jedna soutěž
     activeTeamId: 1,
     isMaintenanceMode: false,
     maintenanceMode: false,

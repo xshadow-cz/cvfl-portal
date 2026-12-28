@@ -298,7 +298,6 @@ export async function toggleExtraSection(secId, isShown) {
     try {
         const visible = await apiSetCompetitionVisibility(secId, Boolean(isShown));
         state.competitionVisibility[secId] = visible;
-        sectionTabs.forEach(tab => document.getElementById(`comp-btn-${tab}`)?.classList.toggle('hidden', !visible));
         if (!visible && sectionTabs.includes(state.activeCompTab)) {
             switchCompTab('liga1');
         } else {
@@ -317,11 +316,10 @@ export function renderAdmin() {
     updateAdminStats();
     updateCreateMatchTeams();
     updateCreateMatchStadiumSelect();
-    Object.entries(COMPETITION_SECTION_TABS).forEach(([section, tabs]) => {
+    Object.keys(COMPETITION_SECTION_TABS).forEach(section => {
         const checkbox = document.getElementById(`toggle-sec-${section}`);
         const isShown = Boolean(state.competitionVisibility[section]);
         if (checkbox) checkbox.checked = isShown;
-        tabs.forEach(tab => document.getElementById(`comp-btn-${tab}`)?.classList.toggle('hidden', !isShown));
     });
 
     const selectTrainerTeam = document.getElementById('admin-add-trainer-team');

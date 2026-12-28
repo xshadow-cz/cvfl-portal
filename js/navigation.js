@@ -149,7 +149,11 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     }
 
     if (tabId === 'dashboard') renderDashboard();
-    if (tabId === 'competitions') renderCompetitions();
+    if (tabId === 'competitions') {
+        // Kliknutí na záložku Soutěže vždy ukáže přehled; odkazy na konkrétní soutěž přepnou detail až po switchTab
+        state.competitionView = 'overview';
+        renderCompetitions();
+    }
     if (tabId === 'matches') { onCompetitionFilterChange(); renderMatches(); }
     if (tabId === 'teams') renderTeams();
     if (tabId === 'referees') renderRefereesTab();
