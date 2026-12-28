@@ -2,7 +2,7 @@
  * CVFL Portál - Disciplinární Komise (DK), Tresty, Odpočty Bodů a Audit Logy
  */
 
-import { state, dkAuditLogs, suspensionsData, teamsData, playersData, matchesData } from './state.js';
+import { state, suspensionsData, teamsData, playersData, matchesData } from './state.js';
 import { openModal, closeSpecificModal, showToast, openConfirmModal, applyRBACPermissions } from './ui.js';
 import { renderCompetitions } from './competitions.js';
 import {
@@ -12,49 +12,20 @@ import {
 import { getTeamProfileLinkMarkup, getTeamNameMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { isKomiseSite } from './navigation.js';
 
+// Disciplinární záznamy se neukládají ani nezobrazují v portálu; server je odešle do Discord webhooku.
 export function logDKAction(type, target, details) {
-    const now = new Date();
-    const timeStr = `${now.getDate()}.${now.getMonth() + 1}. ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-    const auditEntry = { id: Date.now(), time: timeStr, type, target, details };
-    dkAuditLogs.unshift(auditEntry);
-    renderDKAuditLogs();
     if (!['Admin', 'DK'].includes(state.currentUserRole)) return;
-    apiLogDKAction(type, target, details).then(savedEntry => {
-        auditEntry.id = savedEntry.id;
-        auditEntry.timestamp = new Date().toISOString();
-    }).catch(error => {
-        showToast(`Akce proběhla, ale auditní záznam se nepodařilo uložit: ${error.message}`, true);
+    apiLogDKAction(type, target, details).catch(error => {
+        showToast(`Auditní záznam se nepodařilo odeslat: ${error.message}`, true);
     });
 }
 
 async function logPersistedDKAction(type, target, details) {
     try {
-        const auditEntry = await apiLogDKAction(type, target, details);
-        dkAuditLogs.unshift({
-            id: auditEntry.id,
-            time: new Date().toLocaleString('cs-CZ'),
-            type,
-            target,
-            details
-        });
-        renderDKAuditLogs();
+        await apiLogDKAction(type, target, details);
     } catch (error) {
-        showToast(`Akce byla uložena, ale auditní záznam se nepodařilo uložit: ${error.message}`, true);
+        showToast(`Akce byla provedena, ale auditní záznam se nepodařilo odeslat: ${error.message}`, true);
     }
-}
-
-export function renderDKAuditLogs() {
-    const body = document.getElementById('dk-audit-log-body');
-    if (!body) return;
-
-    body.innerHTML = dkAuditLogs.map(l => `
-        <tr class="hover:bg-[#13236b]/60">
-            <td class="p-2 text-gray-400">${escapeTeamName(l.time)}</td>
-            <td class="p-2 font-bold text-purple-400">${escapeTeamName(l.type)}</td>
-            <td class="p-2 font-bold text-white">${escapeTeamName(l.target)}</td>
-            <td class="p-2 text-gray-300">${escapeTeamName(l.details)}</td>
-        </tr>
-    `).join('');
 }
 
 async function saveDeductionAudit(type, target, details) {
@@ -62,7 +33,6 @@ async function saveDeductionAudit(type, target, details) {
 }
 
 export function renderDisciplinary() {
-    renderDKAuditLogs();
     renderFanIssueReports();
     const body = document.getElementById('suspensions-table-body');
     const canManageDK = ['Admin', 'DK'].includes(state.currentUserRole);
@@ -168,15 +138,7 @@ export async function resolveFanIssueReport(matchId) {
         const action = 'VYŘEŠEN PROBLÉM S FANOUŠKY';
         const target = `Zápas #${match.id}`;
         const details = `${getTeamShortName(teamsData.find(team => team.id === match.homeTeamId)) || 'Domácí'} – ${getTeamShortName(teamsData.find(team => team.id === match.awayTeamId)) || 'Hosté'}. Vyjádření rozhodčího: ${match.punishmentStatement || 'neuvedeno'}`;
-        const auditEntry = await apiLogDKAction(action, target, details);
-        const now = new Date();
-        dkAuditLogs.unshift({
-            id: auditEntry.id,
-            time: now.toLocaleString('cs-CZ'),
-            type: action,
-            target,
-            details
-        });
+        await apiLogDKAction(action, target, details);
     } catch (error) {
         match.checks = previousChecks;
         const rollbackSaved = await apiSaveMatch(match);

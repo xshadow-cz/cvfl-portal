@@ -18,8 +18,7 @@ import {
     matchesData,
     stadiumsData,
     refereeAssignmentsData,
-    suspensionsData,
-    dkAuditLogs
+    suspensionsData
 } from './state.js';
 
 const configuredApiOrigin = typeof window.CVFL_API_ORIGIN === 'string'
@@ -318,11 +317,6 @@ function applyStateData(data) {
         state.pointsDeductions.push(...data.pointsDeductions);
     }
 
-    // Naplnění audit logů
-    if (Array.isArray(data.dkAuditLogs)) {
-        dkAuditLogs.length = 0;
-        dkAuditLogs.push(...data.dkAuditLogs);
-    }
 }
 
 // Stav se ukládá i v prohlížeči, takže při další návštěvě stačí stáhnout jen změny.

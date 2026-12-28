@@ -10,8 +10,7 @@ import {
     refereesData,
     suspensionsData,
     matchesData,
-    stadiumsData,
-    dkAuditLogs
+    stadiumsData
 } from './state.js';
 
 import { updatePageTitle } from './page-title.js';
@@ -139,7 +138,6 @@ import {
 
 import {
     logDKAction,
-    renderDKAuditLogs,
     renderDisciplinary,
     renderFanIssueReports,
     resolveFanIssueReport,
@@ -214,7 +212,6 @@ window.refereesData = refereesData;
 window.suspensionsData = suspensionsData;
 window.matchesData = matchesData;
 window.stadiumsData = stadiumsData;
-window.dkAuditLogs = dkAuditLogs;
 
 window.addEventListener('beforeunload', event => {
     if (!state.unsavedChangesGuard) return;
@@ -401,7 +398,6 @@ Object.assign(window, {
 
     // Disciplinary (DK)
     logDKAction,
-    renderDKAuditLogs,
     renderDisciplinary,
     renderFanIssueReports,
     resolveFanIssueReport,
@@ -536,7 +532,6 @@ function hasLiveMatch() {
 function renderActiveSectionAfterSync() {
     applyMaintenanceVisibility();
     updateAdminStats();
-    renderDKAuditLogs();
 
     switch (state.activeTab) {
         case 'dashboard':
@@ -937,7 +932,6 @@ async function initializeApp() {
     }
     renderDashboard();
     updateAdminStats();
-    renderDKAuditLogs();
     // Po načtení dat doplní do titulku jméno hráče nebo týmy zápasu.
     updatePageTitle();
     startSessionMonitor();

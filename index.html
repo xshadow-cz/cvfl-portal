@@ -361,22 +361,10 @@
                 </div>
             </div>
 
-            <!-- AUDIT LOGS DISCIPLINÁRKY -->
-            <div class="bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-4 shadow-md space-y-3 role-perm-admin role-perm-dk">
-                <h3 class="font-bold text-sm text-[#05fda3] flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left"></i> Disciplinární Audit Log (Historie Rozhodnutí & Mazání)</h3>
-                <div class="overflow-x-auto max-h-60 overflow-y-auto">
-                    <table class="w-full text-xs text-left font-mono">
-                        <thead class="bg-[#13236b] text-gray-400 uppercase sticky top-0">
-                            <tr>
-                                <th class="p-2">Čas</th>
-                                <th class="p-2">Typ Události</th>
-                                <th class="p-2">Subjekt / Tým</th>
-                                <th class="p-2">Podrobnosti a Důvod</th>
-                            </tr>
-                        </thead>
-                        <tbody id="dk-audit-log-body" class="divide-y divide-[#1e307d] text-[11px]"></tbody>
-                    </table>
-                </div>
+            <!-- AUDIT DISCIPLINÁRKY: záznamy jen do Discord webhooku -->
+            <div class="bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-4 shadow-md space-y-2 role-perm-admin role-perm-dk">
+                <h3 class="font-bold text-sm text-[#05fda3] flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left"></i> Disciplinární audit</h3>
+                <p class="text-xs text-gray-400">Záznamy o rozhodnutích se neukládají ani nezobrazují v portálu. Každá akce se posílá do Discord kanálu nastaveného přes AUDIT_WEBHOOK_URL.</p>
             </div>
         </section>
 

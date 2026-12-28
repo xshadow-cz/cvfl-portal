@@ -45,5 +45,3 @@ export const matchesData = [];
 export const stadiumsData = [];
 
 export const refereeAssignmentsData = [];
-
-export const dkAuditLogs = [];

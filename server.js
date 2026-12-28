@@ -1945,7 +1945,17 @@ const AUDIT_MANUAL_LABELS = {
     'ZRUŠENÍ_TRESTU': 'Zrušen disciplinární trest',
     'ZRUŠENÍ_ODEČTU_BODŮ': 'Zrušen odečet bodů',
     'ODEČET_BODŮ': 'Odečet bodů',
-    'UDĚLENÍ_TRESTU': 'Udělen disciplinární trest'
+    'UDĚLENÍ_TRESTU': 'Udělen disciplinární trest',
+    'ODSTRANĚNÍ_STADIONU': 'Odstraněn stadion',
+    'SMAZÁNÍ_ZÁPASU': 'Smazáno utkání',
+    'KONTUMACE_UTKÁNÍ': 'Utkání kontumováno',
+    'ZRUŠENÍ_KONTUMACE': 'Zrušena kontumace utkání',
+    'ODLOŽENÍ_UTKÁNÍ': 'Utkání odloženo',
+    'PŘELOŽENÍ_UTKÁNÍ': 'Utkání přeloženo',
+    'ODEBRÁNÍ_HRÁČE': 'Hráč odebrán ze sestavy',
+    'ODEBRÁNÍ_STAFFU': 'Člen týmu odebrán',
+    'SMAZÁNÍ_UDÁLOSTI': 'Událost smazána z protokolu',
+    'ODESLANÉ_VYJÁDŘENÍ': 'Vyjádření odesláno DK'
 };
 
 // Jména z posledního načtení stavu, aby zpráva ukazovala názvy týmů a hráčů místo čísel.
@@ -2028,7 +2038,7 @@ function describeAuditEvent(req, statusCode, payload) {
     let title = 'Upraven nastavení portálu';
     let description = '';
     if (path === '/api/audit-logs') {
-        const label = AUDIT_MANUAL_LABELS[body.action] || auditText(body.action, 120) || 'Záznam';
+        const label = AUDIT_MANUAL_LABELS[body.action] || auditText(body.action, 120).replace(/_/g, ' ') || 'Záznam';
         title = `${label}${body.target ? ` — ${auditText(body.target, 160)}` : ''}`;
         description = auditText(body.details, 1000);
     } else {
@@ -2045,36 +2055,98 @@ function describeAuditEvent(req, statusCode, payload) {
     };
 }
 
-// Auditní log se neukládá do databáze ani se nezobrazuje na webu: každý záznam jde do Discord webhooku.
+// Auditní log se neukládá do databáze ani se nezobrazuje na webu. Jdou do dvou Discord webhooků:
+// hlavní audit (AUDIT_WEBHOOK_URL) a disciplinární log (DK_AUDIT_WEBHOOK_URL).
 // Odesílání je dávkové (nejvýš 10 záznamů ve zprávě) a respektuje limit Discordu; selhaná dávka se zahodí.
-const AUDIT_WEBHOOK_URL = process.env.AUDIT_WEBHOOK_URL || '';
 const AUDIT_WEBHOOK_PATTERN = /^https:\/\/discord\.com\/api\/webhooks\/\d+\/[\w-]+$/;
 const AUDIT_BATCH_SIZE = 10;
 const AUDIT_FLUSH_MS = 2000;
 const AUDIT_QUEUE_LIMIT = 500;
-const auditQueue = [];
-let auditFlushTimer = null;
-let auditFlushing = false;
-const auditWebhookEnabled = AUDIT_WEBHOOK_PATTERN.test(AUDIT_WEBHOOK_URL);
-if (!auditWebhookEnabled) {
-    console.warn('[CVFL Audit] AUDIT_WEBHOOK_URL není nastaven nebo je neplatný; auditní záznamy se neodesílají.');
+
+function createAuditSink(label, url, username) {
+    const enabled = AUDIT_WEBHOOK_PATTERN.test(url);
+    const queue = [];
+    let timer = null;
+    let flushing = false;
+
+    function scheduleFlush() {
+        if (!timer) {
+            timer = setTimeout(() => {
+                timer = null;
+                void flush();
+            }, AUDIT_FLUSH_MS);
+        }
+    }
+
+    async function flush() {
+        if (flushing) return;
+        flushing = true;
+        try {
+            while (queue.length) {
+                const batch = queue.splice(0, AUDIT_BATCH_SIZE);
+                let retryAfterMs = 0;
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        // Texty z formuláře nesmí pingnout @everyone ani role.
+                        body: JSON.stringify({
+                            username,
+                            allowed_mentions: { parse: [] },
+                            embeds: batch.map(auditEmbed)
+                        }),
+                        signal: AbortSignal.timeout(10000)
+                    });
+                    if (response.status === 429) {
+                        const body = await response.json().catch(() => ({}));
+                        retryAfterMs = Math.ceil((Number(body.retry_after) || 1) * 1000);
+                        queue.unshift(...batch);
+                        if (queue.length > AUDIT_QUEUE_LIMIT) queue.length = AUDIT_QUEUE_LIMIT;
+                    } else if (!response.ok) {
+                        console.error(`[CVFL Audit ${label}] Discord odmítl auditní zprávu (HTTP ${response.status}).`);
+                    }
+                } catch (error) {
+                    console.error(`[CVFL Audit ${label}] Auditní zprávu se nepodařilo odeslat:`,
+                        error.name === 'TimeoutError' ? 'vypršel čas' : 'síťová chyba');
+                }
+                if (retryAfterMs) await new Promise(resolve => setTimeout(resolve, retryAfterMs));
+            }
+        } finally {
+            flushing = false;
+            if (queue.length) scheduleFlush();
+        }
+    }
+
+    function enqueue(entry) {
+        if (!enabled) return;
+        // Když Discord nestíhá, nejstarší záznamy se zahodí, aby paměť nerostla.
+        if (queue.length >= AUDIT_QUEUE_LIMIT) queue.shift();
+        queue.push({ ...entry, at: new Date().toISOString() });
+        if (queue.length >= AUDIT_BATCH_SIZE) {
+            clearTimeout(timer);
+            timer = null;
+            void flush();
+        } else {
+            scheduleFlush();
+        }
+    }
+
+    return { enabled, enqueue };
 }
 
-function queueAuditEntry({ title, description = '', actor, result = '✅ Provedeno', failed = false }) {
-    if (!auditWebhookEnabled) return;
-    // Když Discord nestíhá, nejstarší záznamy se zahodí, aby paměť nerostla.
-    if (auditQueue.length >= AUDIT_QUEUE_LIMIT) auditQueue.shift();
-    auditQueue.push({ title, description, actor, result, failed, at: new Date().toISOString() });
-    if (auditQueue.length >= AUDIT_BATCH_SIZE) {
-        clearTimeout(auditFlushTimer);
-        auditFlushTimer = null;
-        void flushAuditQueue();
-    } else if (!auditFlushTimer) {
-        auditFlushTimer = setTimeout(() => {
-            auditFlushTimer = null;
-            void flushAuditQueue();
-        }, AUDIT_FLUSH_MS);
-    }
+const adminAuditSink = createAuditSink('admin', process.env.AUDIT_WEBHOOK_URL || '', 'CVFL Audit');
+// Bez vlastního webhooku jde disciplinární log do hlavního kanálu.
+const dkAuditSink = createAuditSink('DK',
+    process.env.DK_AUDIT_WEBHOOK_URL || process.env.AUDIT_WEBHOOK_URL || '', 'CVFL DK Audit');
+if (!adminAuditSink.enabled) {
+    console.warn('[CVFL Audit] AUDIT_WEBHOOK_URL není nastaven nebo je neplatný; auditní záznamy se neodesílají.');
+}
+if (!process.env.DK_AUDIT_WEBHOOK_URL && adminAuditSink.enabled) {
+    console.warn('[CVFL Audit] DK_AUDIT_WEBHOOK_URL není nastaven; disciplinární log jde do hlavního auditního kanálu.');
+}
+
+function queueAuditEntry({ title, description = '', actor, result = '✅ Provedeno', failed = false }, sink = adminAuditSink) {
+    sink.enqueue({ title, description, actor, result, failed });
 }
 
 function auditEmbed(entry) {
@@ -2090,49 +2162,6 @@ function auditEmbed(entry) {
     };
 }
 
-async function flushAuditQueue() {
-    if (auditFlushing) return;
-    auditFlushing = true;
-    try {
-        while (auditQueue.length) {
-            const batch = auditQueue.splice(0, AUDIT_BATCH_SIZE);
-            let retryAfterMs = 0;
-            try {
-                const response = await fetch(AUDIT_WEBHOOK_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    // Texty z formuláře nesmí pingnout @everyone ani role.
-                    body: JSON.stringify({
-                        username: 'CVFL Audit',
-                        allowed_mentions: { parse: [] },
-                        embeds: batch.map(auditEmbed)
-                    }),
-                    signal: AbortSignal.timeout(10000)
-                });
-                if (response.status === 429) {
-                    const body = await response.json().catch(() => ({}));
-                    retryAfterMs = Math.ceil((Number(body.retry_after) || 1) * 1000);
-                    auditQueue.unshift(...batch);
-                    if (auditQueue.length > AUDIT_QUEUE_LIMIT) auditQueue.length = AUDIT_QUEUE_LIMIT;
-                } else if (!response.ok) {
-                    console.error(`[CVFL Audit] Discord odmítl auditní zprávu (HTTP ${response.status}).`);
-                }
-            } catch (error) {
-                console.error('[CVFL Audit] Auditní zprávu se nepodařilo odeslat:', error.name === 'TimeoutError' ? 'vypršel čas' : 'síťová chyba');
-            }
-            if (retryAfterMs) await new Promise(resolve => setTimeout(resolve, retryAfterMs));
-        }
-    } finally {
-        auditFlushing = false;
-        if (auditQueue.length && !auditFlushTimer) {
-            auditFlushTimer = setTimeout(() => {
-                auditFlushTimer = null;
-                void flushAuditQueue();
-            }, AUDIT_FLUSH_MS);
-        }
-    }
-}
-
 app.use('/api', (req, res, next) => {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
 
@@ -2144,13 +2173,14 @@ app.use('/api', (req, res, next) => {
         } catch {
             described = { title: 'Upraven nastavení portálu', description: '', failed: res.statusCode >= 400, result: '✅ Provedeno' };
         }
+        const sink = req.originalUrl.split('?')[0] === '/api/audit-logs' ? dkAuditSink : adminAuditSink;
         queueAuditEntry({
             title: described.title,
             description: described.description,
             actor: req.auth?.username || 'Neznámý uživatel',
             result: described.result,
             failed: described.failed
-        });
+        }, sink);
         return originalJson(payload);
     };
     next();
@@ -2497,7 +2527,6 @@ const STATE_QUERIES = {
         LEFT JOIN teams ON teams.id = points_deductions.team_id
         ORDER BY points_deductions.id DESC
     `)],
-    auditLogsRaw: [['dk_audit_logs'], () => dbAll('SELECT * FROM dk_audit_logs ORDER BY id DESC LIMIT 200')],
     settingsRaw: [['site_settings'], () => dbAll('SELECT key, value FROM site_settings')]
 };
 
@@ -2628,7 +2657,7 @@ app.get('/api/state', async (req, res) => {
     try {
         const {
             teamsRaw, stadiumsRaw, playersRaw, trainersRaw, refereesRaw, allMatchesRaw,
-            suspensionsRaw, servedRaw, deductionsRaw, auditLogsRaw, settingsRaw
+            suspensionsRaw, servedRaw, deductionsRaw, settingsRaw
         } = await loadStateSnapshot();
         const matchesRaw = allMatchesRaw;
         const refereeMatchStats = new Map();
@@ -2862,18 +2891,6 @@ app.get('/api/state', async (req, res) => {
             dateAdded: d.created_at
         }));
 
-        // Audit log DK smí vidět jen disciplinární komise a vedení ligy
-        const canViewDKAuditLogs = req.auth.roles.some(role => ['Admin', 'DK'].includes(role));
-        const dkAuditLogs = (canViewDKAuditLogs ? auditLogsRaw : []).map(a => ({
-            id: a.id,
-            time: a.time,
-            type: a.type,
-            action: a.type,
-            target: a.target,
-            details: a.details,
-            timestamp: a.created_at
-        }));
-
         const payload = {
             teams,
             stadiums,
@@ -2899,7 +2916,6 @@ app.get('/api/state', async (req, res) => {
             })),
             suspensions,
             pointsDeductions,
-            dkAuditLogs,
             playerSyncEnabled: playerSyncStatus.enabled,
             maintenanceMode: settings.get('maintenance_mode') === '1',
             maintenanceNotice: settings.get('maintenance_notice') || '',
@@ -3954,11 +3970,8 @@ app.delete('/api/deductions/:id', requireRoles('Admin', 'DK'), async (req, res) 
 app.post('/api/audit-logs', requireRoles('Admin', 'DK'), async (req, res) => {
     try {
         const { action, target, details } = req.body;
-        const result = await dbRun(
-            `INSERT INTO dk_audit_logs (time, type, target, details) VALUES (?, ?, ?, ?)`,
-            [new Date().toLocaleString('cs-CZ'), action, target, details]
-        );
-        res.status(201).json({ success: true, id: result.lastID });
+        // Záznam se neukládá do databáze; odešle ho do Discord webhooku auditní middleware.
+        res.status(201).json({ success: true });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
