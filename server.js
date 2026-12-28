@@ -117,6 +117,7 @@ app.get([
     '/statistiky',
     '/statistiky-hracu',
     '/souteze',
+    '/souteze/:competition',
     '/zapasy',
     '/tymy',
     '/rozhodci'

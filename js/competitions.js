@@ -280,15 +280,43 @@ function getPlayoffGroupLogoMarkup(groupName, className = 'h-5 w-5') {
         : '';
 }
 
-export function switchCompTab(comp) {
+// Adresy jednotlivých soutěží (/souteze/<název>), podle nich se po obnovení stránky otevře stejná soutěž
+const COMPETITION_PATH_SLUGS = {
+    liga1: 'cvfl-1-liga',
+    liga2: 'cvfl-2-liga',
+    titul: 'skupina-o-titul',
+    udrzeni: 'skupina-o-udrzeni',
+    baraz: 'baraz-o-1-ligu',
+    molcup: 'mol-cup'
+};
+const COMPETITION_TABS_BY_SLUG = Object.fromEntries(
+    Object.entries(COMPETITION_PATH_SLUGS).map(([tab, slug]) => [slug, tab])
+);
+
+export function getCompetitionTabFromPath(pathname) {
+    const match = /^\/souteze\/([^/]+)\/?$/.exec(pathname);
+    return match ? (COMPETITION_TABS_BY_SLUG[match[1]] || null) : null;
+}
+
+function setCompetitionPath(path, { updateHistory = true } = {}) {
+    if (window.location.pathname === path) return;
+    if (updateHistory) window.history.pushState(null, '', path);
+    else window.history.replaceState(null, '', path);
+}
+
+export function switchCompTab(comp, { updateHistory = true } = {}) {
     state.activeCompTab = comp;
     state.competitionView = 'detail';
+    if (COMPETITION_PATH_SLUGS[comp]) {
+        setCompetitionPath(`/souteze/${COMPETITION_PATH_SLUGS[comp]}`, { updateHistory });
+    }
     renderCompetitions();
 }
 
 // Návrat na přehled všech soutěží (klik na záložku Soutěže nebo tlačítko zpět)
 export function showCompetitionOverview() {
     state.competitionView = 'overview';
+    setCompetitionPath('/souteze');
     renderCompetitions();
 }
 
@@ -644,7 +672,7 @@ function renderCompetitionOverview() {
     const molStatus = getMolCupStatus(molMatches);
     // Vítěz je v pravém sloupci na stejné řádce jako název soutěže (stejně jako text „Zatím bez dat.“ u Baráže)
     const molWinnerEntry = molStatus.winner
-        ? `<div class="flex min-w-0 flex-1 items-center gap-3 whitespace-nowrap text-base font-black text-white">${getTeamLogoMarkup(molStatus.winner, 'h-10 w-10')}<span>Vítěz: ${escapeTeamName(getTeamShortName(molStatus.winner))}</span></div>`
+        ? `<div class="flex min-w-0 flex-1 items-center gap-3 whitespace-nowrap text-base font-black text-white">${getTeamLogoMarkup(molStatus.winner, 'h-10 w-10')}<span>Vítěz poháru - ${escapeTeamName(getTeamShortName(molStatus.winner))}</span></div>`
         : '';
     const molEntries = molStatus.winner ? [] : [{ logo: '', name: 'Aktuální fáze', value: molStatus.stage }];
 
@@ -1029,7 +1057,7 @@ export function renderCompetitions() {
 
     // Hlavička soutěže a zpětný odkaz jdou nad tabulku; detail se otevírá jen z přehledu
     const detailHeader = getDetailHeaderElement(container);
-    detailHeader.innerHTML = '<button type="button" data-comp-back class="mb-4 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-gray-300 transition hover:bg-[#1e307d] hover:text-white"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Všechny soutěže</span></button>';
+    detailHeader.innerHTML = '<button type="button" data-comp-back class="mb-4 inline-flex items-center gap-2 text-sm font-bold text-gray-300 transition hover:text-white"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Všechny soutěže</span></button>';
     const headerContent = container.querySelector('[data-comp-header]');
     if (headerContent) detailHeader.append(headerContent);
     detailHeader.querySelector('[data-comp-back]').addEventListener('click', showCompetitionOverview);

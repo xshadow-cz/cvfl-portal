@@ -5,7 +5,7 @@
 import { state, teamsData, matchesData } from './state.js';
 import { applyRBACPermissions, applyMaintenanceVisibility, closeSpecificModal, showToast } from './ui.js';
 import { renderDashboard } from './dashboard.js';
-import { renderCompetitions } from './competitions.js';
+import { renderCompetitions, getCompetitionTabFromPath, switchCompTab } from './competitions.js';
 import { renderMatches, onCompetitionFilterChange } from './matches.js';
 import { renderTeams } from './teams.js';
 import { renderRefereesTab } from './referees.js';
@@ -46,7 +46,9 @@ export function isPortalSite() {
 export function getTabFromPath(pathname) {
     if (isAdminSite()) return 'admin';
     if (isKomiseSite()) return 'disciplinary';
-    return pathTabs[pathname.replace(/\/+$/, '') || '/'] || 'dashboard';
+    const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+    if (normalizedPath.startsWith('/souteze/')) return 'competitions';
+    return pathTabs[normalizedPath] || 'dashboard';
 }
 
 function getTabPath(tabId) {
@@ -122,7 +124,9 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     const header = document.getElementById('app-header');
     if (header) header.classList.toggle('page-over-black', tabId !== 'dashboard');
     const tabPath = getTabPath(tabId);
-    if (tabPath && window.location.pathname !== tabPath) {
+    // Při obnovení stránky nebo zpětném kroku zůstává adresa konkrétní soutěže (/souteze/<název>)
+    const keepsCompetitionPath = tabId === 'competitions' && !updateHistory;
+    if (tabPath && window.location.pathname !== tabPath && !keepsCompetitionPath) {
         if (updateHistory) {
             window.history.pushState(null, '', tabPath);
         } else {
@@ -150,9 +154,15 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
 
     if (tabId === 'dashboard') renderDashboard();
     if (tabId === 'competitions') {
-        // Kliknutí na záložku Soutěže vždy ukáže přehled; odkazy na konkrétní soutěž přepnou detail až po switchTab
-        state.competitionView = 'overview';
-        renderCompetitions();
+        // Kliknutí na záložku Soutěže vždy ukáže přehled; odkazy na konkrétní soutěž přepnou detail až po switchTab.
+        // Obnovení stránky a zpětný krok otevřou soutěž podle adresy.
+        const pathCompTab = updateHistory ? null : getCompetitionTabFromPath(window.location.pathname);
+        if (pathCompTab) {
+            switchCompTab(pathCompTab, { updateHistory: false });
+        } else {
+            state.competitionView = 'overview';
+            renderCompetitions();
+        }
     }
     if (tabId === 'matches') { onCompetitionFilterChange(); renderMatches(); }
     if (tabId === 'teams') renderTeams();

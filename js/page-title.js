@@ -17,8 +17,20 @@ const pageNames = {
     '/statistiky-hracu': 'Statistiky hráčů'
 };
 
+const competitionNames = {
+    'cvfl-1-liga': 'CVFL 1. Liga',
+    'cvfl-2-liga': 'CVFL 2. Liga',
+    'skupina-o-titul': 'Skupina o titul',
+    'skupina-o-udrzeni': 'Skupina o udržení',
+    'baraz-o-1-ligu': 'Baráž o 1. Ligu',
+    'mol-cup': 'MOL Cup'
+};
+
 function getPageName(pathname) {
     const path = pathname.replace(/\/+$/, '') || '/';
+
+    const competitionSlug = path.match(/^\/souteze\/([^/]+)$/)?.[1];
+    if (competitionSlug) return competitionNames[competitionSlug] || 'Soutěže';
 
     const playerId = path.match(/^\/player\/(\d+)$/)?.[1];
     if (playerId) {
