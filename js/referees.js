@@ -297,6 +297,13 @@ export function openRefereeCard(refereeId) {
     });
 }
 
+// Známé oba týmy i stadion a zápas není odložený (termín se kontroluje zvlášť).
+function isReadyForNomination(match) {
+    return match.status !== 'Postponed' &&
+        Boolean(match.homeTeamId && match.awayTeamId) &&
+        Boolean(match.stadium) && match.stadium !== 'TBD';
+}
+
 export function renderRefereeAssignments() {
     const container = document.getElementById('referee-assignments-list');
     if (!container) return;
@@ -308,12 +315,12 @@ export function renderRefereeAssignments() {
         m.matchDate &&
         !['TBA', 'TBD'].includes(String(m.matchDate).trim().toUpperCase()) &&
         !Number.isNaN(Date.parse(m.matchDate)) &&
-        // Na portálu (Delegace) jen utkání, kde už je někdo nominovaný.
-        (isRozhodciSite() || [m.referee, m.delegate, m.fourthRef, m.var].some(Boolean))
+        // Na portálu (Delegace) utkání s nominací a plně naplánovaná utkání, která na ni čekají.
+        (isRozhodciSite() || [m.referee, m.delegate, m.fourthRef, m.var].some(Boolean) || isReadyForNomination(m))
     );
 
     if (unfinishedMatches.length === 0) {
-        container.innerHTML = `<div class="p-4 text-center text-gray-400 text-xs">${isRozhodciSite() ? 'Nejsou žádná utkání s určeným termínem, která by čekala na nominaci.' : 'Zatím nejsou zveřejněné žádné nominace.'}</div>`;
+        container.innerHTML = `<div class="p-4 text-center text-gray-400 text-xs">${isRozhodciSite() ? 'Nejsou žádná utkání s určeným termínem, která by čekala na nominaci.' : 'Zatím nejsou naplánovaná žádná utkání ani zveřejněné nominace.'}</div>`;
         return;
     }
 
