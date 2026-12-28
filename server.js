@@ -212,7 +212,9 @@ async function dbGet(sql, params = [], transactionClient = null) {
 
 // Cache dat pro /api/state, aby otevřené karty nečetly databázi stále dokola (Supabase egress).
 // Předpokládá jedinou instanci serveru.
-const STATE_CACHE_TTL_MS = 30 * 60 * 1000; // pojistka pro ruční úpravy přímo v databázi
+// Pojistka pro ruční úpravy přímo v databázi. Každé vypršení znovu načte všechny tabulky
+// (včetně zápasů), proto je delší; po restartu serveru se cache načte hned.
+const STATE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 // Každý dotaz má vlastní cache a načte se znovu, jen když se zapíše do některé z jeho tabulek.
 const tableVersions = new Map();
 let allTablesVersion = 0;
@@ -638,8 +640,8 @@ function scheduleAuditLogCleanup() {
         const retentionCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
             .toISOString().slice(0, 19).replace('T', ' ');
         try {
+            // Staré záznamy z doby před webhookem se postupně mažou.
             await dbRun('DELETE FROM audit_logs WHERE created_at < ?', [retentionCutoff]);
-            auditLogCache = [];
             await dbRun('DELETE FROM dk_audit_logs WHERE created_at < ?', [retentionCutoff]);
         } catch (error) {
             console.error('Nepodařilo se odstranit auditní záznamy starší 30 dní:', error.message);
@@ -756,7 +758,8 @@ function validateBotPlayers(payload) {
 }
 
 // Když bot pošle totéž a v portálu se nic nezměnilo, databáze se vůbec nečte.
-const SYNC_RECONCILE_MS = 30 * 60 * 1000;
+// Jednou za čas se přesto projde celá tabulka (pojistka pro ruční úpravy).
+const SYNC_RECONCILE_MS = 6 * 60 * 60 * 1000;
 
 function createSyncGuard(tables) {
     let last = null;
@@ -1839,17 +1842,7 @@ app.get('/api/auth/discord/callback', async (req, res) => {
             'INSERT INTO auth_sessions (token_hash, discord_id, expires_at) VALUES (?, ?, ?)',
             [crypto.createHash('sha256').update(sessionToken).digest('hex'), profile.id, expiresAt]
         );
-        try {
-            await dbRun(
-                `INSERT INTO audit_logs
-                    (action, method, resource, actor_discord_id, actor_username, details)
-                 VALUES (?, ?, ?, ?, ?, ?)`,
-                ['Přihlášení přes Discord', 'OAUTH', '/api/auth/discord/callback', profile.id,
-                    discordUsername, 'Úspěšné přihlášení.']
-            );
-        } catch (auditError) {
-            console.error('Přihlášení proběhlo, ale audit přihlášení se nepodařilo uložit:', auditError);
-        }
+        queueAuditEntry({ title: 'Uživatel se přihlásil do portálu', description: 'Přihlášení přes Discord', actor: discordUsername });
         res.setHeader('Set-Cookie', [
             `cvfl_oauth_state=; ${oauthStateCookieOptions(0, req)}`,
             `cvfl_session_v2=${sessionToken}; ${authCookieOptions(30 * 24 * 60 * 60, req)}`,
@@ -1912,17 +1905,7 @@ app.post('/api/auth/logout', requireAuthenticated, async (req, res) => {
         await dbRun('DELETE FROM auth_sessions WHERE token_hash = ?', [
             crypto.createHash('sha256').update(token).digest('hex')
         ]);
-        try {
-            await dbRun(
-                `INSERT INTO audit_logs
-                    (action, method, resource, actor_discord_id, actor_username, details)
-                 VALUES (?, ?, ?, ?, ?, ?)`,
-                ['Odhlášení z portálu', 'POST', '/api/auth/logout', req.auth.discordId,
-                    req.auth.username, 'Úspěšné odhlášení.']
-            );
-        } catch (auditError) {
-            console.error('Odhlášení proběhlo, ale audit odhlášení se nepodařilo uložit:', auditError);
-        }
+        queueAuditEntry({ title: 'Uživatel se odhlásil z portálu', actor: req.auth.username });
         const cookieOptions = authCookieOptions(0, req);
         res.setHeader('Set-Cookie', [
             `cvfl_session_v2=; ${cookieOptions}`,
@@ -1946,48 +1929,208 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api', requireAuthenticated);
 
-function getReadableAuditAction(method, path, manualAction = '') {
-    const manualActions = {
-        'VYŘEŠEN PROBLÉM S FANOUŠKY': 'Vyřešení problému s fanoušky',
-        'ZRUŠENÍ_TRESTU': 'Zrušení trestu',
-        'ZRUŠENÍ_ODEČTU_BODŮ': 'Zrušení odečtu bodů',
-        'ODEČET_BODŮ': 'Odečet bodů',
-        'UDĚLENÍ_TRESTU': 'Udělení trestu'
-    };
-    if (manualActions[manualAction]) return manualActions[manualAction];
+// Auditní zprávy: co se stalo lidskou řečí, kdo to udělal a jestli se to povedlo.
+const auditText = (value, max = 150) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const AUDIT_ROLE_LABELS = {
+    Admin: 'Admin',
+    Referee_Manager: 'Vedoucí rozhodčích',
+    DK: 'Disciplinární komise',
+    Delegate: 'Delegát',
+    Referee: 'Rozhodčí'
+};
+const AUDIT_MATCH_STATUS = { Scheduled: 'naplánováno', In_Progress: 'probíhá', Completed: 'dokončeno', Postponed: 'odloženo' };
+const AUDIT_COMPETITIONS = { nadstavba: 'Nadstavba', baraz: 'Baráž o 1. ligu', molcup: 'MOL Cup' };
+const AUDIT_MANUAL_LABELS = {
+    'VYŘEŠEN PROBLÉM S FANOUŠKY': 'Vyřešen problém s fanoušky',
+    'ZRUŠENÍ_TRESTU': 'Zrušen disciplinární trest',
+    'ZRUŠENÍ_ODEČTU_BODŮ': 'Zrušen odečet bodů',
+    'ODEČET_BODŮ': 'Odečet bodů',
+    'UDĚLENÍ_TRESTU': 'Udělen disciplinární trest'
+};
 
-    const routeActions = [
-        ['POST', /^\/api\/teams$/, 'Vytvoření týmu'],
-        ['PUT', /^\/api\/teams\/\d+$/, 'Úprava týmu'],
-        ['DELETE', /^\/api\/teams\/\d+$/, 'Smazání týmu'],
-        ['POST', /^\/api\/players$/, 'Přidání hráče'],
-        ['PUT', /^\/api\/players\/\d+$/, 'Úprava hráče'],
-        ['DELETE', /^\/api\/players\/\d+$/, 'Odebrání hráče'],
-        ['POST', /^\/api\/trainers$/, 'Přidání člena realizačního týmu'],
-        ['POST', /^\/api\/referees$/, 'Přidání rozhodčího'],
-        ['PUT', /^\/api\/referees\/\d+$/, 'Úprava profilu rozhodčího'],
-        ['DELETE', /^\/api\/referees\/\d+$/, 'Odebrání rozhodčího'],
-        ['POST', /^\/api\/matches$/, 'Vytvoření utkání'],
-        ['PUT', /^\/api\/matches\/\d+$/, 'Uložení změn zápisu utkání'],
-        ['DELETE', /^\/api\/matches\/\d+$/, 'Smazání utkání'],
-        ['POST', /^\/api\/suspensions$/, 'Udělení disciplinárního trestu'],
-        ['DELETE', /^\/api\/suspensions\/\d+$/, 'Zrušení disciplinárního trestu'],
-        ['POST', /^\/api\/deductions$/, 'Odečet bodů týmu'],
-        ['DELETE', /^\/api\/deductions\/team\/\d+$/, 'Zrušení odečtů bodů týmu'],
-        ['DELETE', /^\/api\/deductions\/\d+$/, 'Zrušení odečtu bodů'],
-        ['PUT', /^\/api\/competition-visibility$/, 'Změna viditelnosti soutěže'],
-        ['PUT', /^\/api\/maintenance$/, 'Změna režimu údržby'],
-        ['POST', /^\/api\/admin\/discord-invites$/, 'Vytvoření pozvánky'],
-        ['DELETE', /^\/api\/admin\/discord-invites\/\d+$/, 'Zrušení pozvánky'],
-        ['PUT', /^\/api\/admin\/discord-users\/[^/]+\/roles$/, 'Změna oprávnění účtu'],
-        ['DELETE', /^\/api\/admin\/discord-users\/[^/]+$/, 'Odebrání přístupu Discord účtu']
-    ];
-    const routeAction = routeActions.find(([actionMethod, pattern]) =>
-        method === actionMethod && pattern.test(path)
-    );
-    if (routeAction) return routeAction[2];
-    if (path === '/api/audit-logs' && manualAction) return manualAction;
-    return 'Změna nastavení portálu';
+// Jména z posledního načtení stavu, aby zpráva ukazovala názvy týmů a hráčů místo čísel.
+const auditNames = { teams: new Map(), players: new Map(), referees: new Map(), matches: new Map() };
+function rememberAuditNames({ teamsRaw, playersRaw, refereesRaw, allMatchesRaw }) {
+    auditNames.teams = new Map(teamsRaw.map(team => [Number(team.id), team.name]));
+    auditNames.players = new Map(playersRaw.map(player => [Number(player.id), player.roblox_nick]));
+    auditNames.referees = new Map(refereesRaw.map(referee => [Number(referee.id), referee.roblox_nick]));
+    auditNames.matches = new Map(allMatchesRaw.map(match => [Number(match.id),
+        `„${auditNames.teams.get(Number(match.home_team_id)) || '?'} – ${auditNames.teams.get(Number(match.away_team_id)) || '?'}“`]));
+}
+const nameOf = (kind, id, fallback) => auditNames[kind].get(Number(id)) || fallback;
+const teamName = id => nameOf('teams', id, `ID ${id}`);
+const playerName = id => nameOf('players', id, `ID ${id}`);
+const refereeName = id => nameOf('referees', id, `ID ${id}`);
+const matchName = id => nameOf('matches', id, `č. ${id}`);
+const rolesText = roles => Array.isArray(roles)
+    ? roles.map(role => AUDIT_ROLE_LABELS[role] || auditText(role, 60)).filter(Boolean).join(', ')
+    : '';
+
+// [metoda, cesta, funkce(tělo, shody v cestě) → [nadpis, popis]]
+const AUDIT_ROUTES = [
+    ['POST', /^\/api\/teams$/, body => [`Přidán tým „${auditText(body.name)}“`]],
+    ['PUT', /^\/api\/teams\/(\d+)$/, (body, [, id]) => [`Upraven tým „${auditText(body.name) || teamName(id)}“`]],
+    ['DELETE', /^\/api\/teams\/(\d+)$/, (body, [, id]) => [`Smazán tým „${teamName(id)}“`]],
+    ['POST', /^\/api\/players$/, body => [`Přidán hráč „${auditText(body.robloxNick)}“`]],
+    ['PUT', /^\/api\/players\/(\d+)$/, (body, [, id]) => [`Upraven hráč „${auditText(body.robloxNick) || playerName(id)}“`]],
+    ['DELETE', /^\/api\/players\/(\d+)$/, (body, [, id]) => [`Odebrán hráč „${playerName(id)}“`]],
+    ['POST', /^\/api\/trainers$/, body => [`Přidán člen realizačního týmu „${auditText(body.robloxNick)}“`]],
+    ['POST', /^\/api\/stadiums$/, body => [`Přidán stadion „${auditText(body.name)}“`]],
+    ['DELETE', /^\/api\/stadiums\/(\d+)$/, (body, [, id]) => [`Odebrán stadion (ID ${id})`]],
+    ['POST', /^\/api\/referees$/, body => [`Přidán rozhodčí „${auditText(body.robloxNick)}“`]],
+    ['PUT', /^\/api\/referees\/(\d+)$/, (body, [, id]) => typeof body.isDelegate === 'boolean'
+        ? [body.isDelegate
+            ? `Rozhodčí „${refereeName(id)}“ byl jmenován delegátem`
+            : `Rozhodčímu „${refereeName(id)}“ byla odebrána role delegáta`]
+        : [`Upraven profil rozhodčího „${refereeName(id)}“`]],
+    ['DELETE', /^\/api\/referees\/(\d+)$/, (body, [, id]) => [`Odebrán rozhodčí „${refereeName(id)}“`]],
+    ['POST', /^\/api\/matches$/, body => [`Vytvořeno nové utkání${body.competition ? ` (${auditText(body.competition)})` : ''}`]],
+    ['PUT', /^\/api\/matches\/(\d+)$/, (body, [, id]) => {
+        const details = [];
+        if (body.homeScore !== undefined && body.awayScore !== undefined) {
+            details.push(`Skóre: ${auditText(body.homeScore, 3)}:${auditText(body.awayScore, 3)}`);
+        }
+        if (body.status) details.push(`Stav utkání: ${AUDIT_MATCH_STATUS[body.status] || auditText(body.status, 40)}`);
+        if (body.isReady === true) details.push('Zápis byl připraven ke kontrole');
+        if (body.isLocked === true) details.push('Zápis byl uzamčen');
+        return [`Uložen zápis utkání ${matchName(id)}`, details.join('\n')];
+    }],
+    ['POST', /^\/api\/matches\/(\d+)\/forfeit$/, (body, [, id]) => [`Utkání ${matchName(id)} bylo kontumováno`, auditText(body.reason, 500)]],
+    ['DELETE', /^\/api\/matches\/(\d+)\/forfeit$/, (body, [, id]) => [`Zrušeno kontumační rozhodnutí utkání ${matchName(id)}`]],
+    ['DELETE', /^\/api\/matches\/(\d+)$/, (body, [, id]) => [`Smazáno utkání ${matchName(id)}`]],
+    ['POST', /^\/api\/suspensions$/, body => [
+        `Udělen trest hráči „${auditText(body.playerNick)}“${body.teamName ? ` (tým ${auditText(body.teamName)})` : ''}`,
+        body.reason ? `Důvod: ${auditText(body.reason, 1000)}` : ''
+    ]],
+    ['DELETE', /^\/api\/suspensions\/(\d+)$/, (body, [, id]) => [`Zrušen disciplinární trest (č. ${id})`]],
+    ['POST', /^\/api\/deductions$/, body => [
+        `Odečet bodů týmu „${teamName(body.teamId)}“: ${auditText(body.points, 4)}`,
+        body.reason ? `Důvod: ${auditText(body.reason, 1000)}` : ''
+    ]],
+    ['DELETE', /^\/api\/deductions\/team\/(\d+)$/, (body, [, id]) => [`Zrušeny všechny odečty bodů týmu „${teamName(id)}“`]],
+    ['DELETE', /^\/api\/deductions\/(\d+)$/, () => ['Zrušen jeden odečet bodů']],
+    ['PUT', /^\/api\/competition-visibility$/, body => [
+        `Soutěž „${AUDIT_COMPETITIONS[body.section] || auditText(body.section, 40)}“ je nyní ${body.visible ? 'viditelná' : 'skrytá'} na portálu`
+    ]],
+    ['PUT', /^\/api\/maintenance$/, body => [`Režim údržby ${body.enabled ? 'zapnut' : 'vypnut'}`, auditText(body.notice, 500)]],
+    ['POST', /^\/api\/admin\/discord-invites$/, body => ['Vytvořena pozvánka do portálu', rolesText(body.roles) ? `Role: ${rolesText(body.roles)}` : '']],
+    ['DELETE', /^\/api\/admin\/discord-invites\/[^/]+$/, () => ['Zrušena nepoužitá pozvánka do portálu']],
+    ['PUT', /^\/api\/admin\/discord-users\/([^/]+)\/roles$/, (body, [, discordId]) => [
+        `Změněna oprávnění účtu (Discord ID ${discordId})`,
+        rolesText(body.roles) ? `Nová oprávnění: ${rolesText(body.roles)}` : 'Účet nemá žádná oprávnění'
+    ]],
+    ['DELETE', /^\/api\/admin\/discord-users\/([^/]+)$/, (body, [, discordId]) => [`Odebrán přístup účtu (Discord ID ${discordId})`]]
+];
+
+function describeAuditEvent(req, statusCode, payload) {
+    const path = req.originalUrl.split('?')[0];
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    let title = 'Upraven nastavení portálu';
+    let description = '';
+    if (path === '/api/audit-logs') {
+        const label = AUDIT_MANUAL_LABELS[body.action] || auditText(body.action, 120) || 'Záznam';
+        title = `${label}${body.target ? ` — ${auditText(body.target, 160)}` : ''}`;
+        description = auditText(body.details, 1000);
+    } else {
+        const route = AUDIT_ROUTES.find(([method, pattern]) => req.method === method && pattern.test(path));
+        if (route) [title, description = ''] = route[2](body, path.match(route[1]));
+    }
+    const failed = statusCode >= 400;
+    const error = payload && typeof payload === 'object' && payload.success === false ? payload.error : '';
+    return {
+        title,
+        description,
+        failed,
+        result: failed ? `❌ Nepodařilo se: ${auditText(error || 'neznámá chyba', 300)}` : '✅ Provedeno'
+    };
+}
+
+// Auditní log se neukládá do databáze ani se nezobrazuje na webu: každý záznam jde do Discord webhooku.
+// Odesílání je dávkové (nejvýš 10 záznamů ve zprávě) a respektuje limit Discordu; selhaná dávka se zahodí.
+const AUDIT_WEBHOOK_URL = process.env.AUDIT_WEBHOOK_URL || '';
+const AUDIT_WEBHOOK_PATTERN = /^https:\/\/discord\.com\/api\/webhooks\/\d+\/[\w-]+$/;
+const AUDIT_BATCH_SIZE = 10;
+const AUDIT_FLUSH_MS = 2000;
+const AUDIT_QUEUE_LIMIT = 500;
+const auditQueue = [];
+let auditFlushTimer = null;
+let auditFlushing = false;
+const auditWebhookEnabled = AUDIT_WEBHOOK_PATTERN.test(AUDIT_WEBHOOK_URL);
+if (!auditWebhookEnabled) {
+    console.warn('[CVFL Audit] AUDIT_WEBHOOK_URL není nastaven nebo je neplatný; auditní záznamy se neodesílají.');
+}
+
+function queueAuditEntry({ title, description = '', actor, result = '✅ Provedeno', failed = false }) {
+    if (!auditWebhookEnabled) return;
+    // Když Discord nestíhá, nejstarší záznamy se zahodí, aby paměť nerostla.
+    if (auditQueue.length >= AUDIT_QUEUE_LIMIT) auditQueue.shift();
+    auditQueue.push({ title, description, actor, result, failed, at: new Date().toISOString() });
+    if (auditQueue.length >= AUDIT_BATCH_SIZE) {
+        clearTimeout(auditFlushTimer);
+        auditFlushTimer = null;
+        void flushAuditQueue();
+    } else if (!auditFlushTimer) {
+        auditFlushTimer = setTimeout(() => {
+            auditFlushTimer = null;
+            void flushAuditQueue();
+        }, AUDIT_FLUSH_MS);
+    }
+}
+
+function auditEmbed(entry) {
+    return {
+        title: auditText(entry.title, 256) || 'Akce v portálu',
+        description: auditText(entry.description, 1000) || undefined,
+        color: entry.failed ? 0xe74c3c : 0x57f287,
+        fields: [
+            { name: 'Kdo', value: auditText(entry.actor, 1024) || 'Neznámý uživatel', inline: true },
+            { name: 'Výsledek', value: auditText(entry.result, 1024), inline: true }
+        ],
+        timestamp: entry.at
+    };
+}
+
+async function flushAuditQueue() {
+    if (auditFlushing) return;
+    auditFlushing = true;
+    try {
+        while (auditQueue.length) {
+            const batch = auditQueue.splice(0, AUDIT_BATCH_SIZE);
+            let retryAfterMs = 0;
+            try {
+                const response = await fetch(AUDIT_WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    // Texty z formuláře nesmí pingnout @everyone ani role.
+                    body: JSON.stringify({
+                        username: 'CVFL Audit',
+                        allowed_mentions: { parse: [] },
+                        embeds: batch.map(auditEmbed)
+                    }),
+                    signal: AbortSignal.timeout(10000)
+                });
+                if (response.status === 429) {
+                    const body = await response.json().catch(() => ({}));
+                    retryAfterMs = Math.ceil((Number(body.retry_after) || 1) * 1000);
+                    auditQueue.unshift(...batch);
+                    if (auditQueue.length > AUDIT_QUEUE_LIMIT) auditQueue.length = AUDIT_QUEUE_LIMIT;
+                } else if (!response.ok) {
+                    console.error(`[CVFL Audit] Discord odmítl auditní zprávu (HTTP ${response.status}).`);
+                }
+            } catch (error) {
+                console.error('[CVFL Audit] Auditní zprávu se nepodařilo odeslat:', error.name === 'TimeoutError' ? 'vypršel čas' : 'síťová chyba');
+            }
+            if (retryAfterMs) await new Promise(resolve => setTimeout(resolve, retryAfterMs));
+        }
+    } finally {
+        auditFlushing = false;
+        if (auditQueue.length && !auditFlushTimer) {
+            auditFlushTimer = setTimeout(() => {
+                auditFlushTimer = null;
+                void flushAuditQueue();
+            }, AUDIT_FLUSH_MS);
+        }
+    }
 }
 
 app.use('/api', (req, res, next) => {
@@ -1995,48 +2138,20 @@ app.use('/api', (req, res, next) => {
 
     const originalJson = res.json.bind(res);
     res.json = (payload) => {
-        const statusCode = res.statusCode;
-        const responseError = payload && typeof payload === 'object' && payload.success === false
-            ? String(payload.error || 'Akce se nezdařila.').slice(0, 500)
-            : '';
-        const isManualAudit = req.originalUrl.startsWith('/api/audit-logs');
-        const manualAction = isManualAudit &&
-            typeof req.body?.action === 'string' ? req.body.action.trim().slice(0, 120) : '';
-        const action = getReadableAuditAction(
-            req.method,
-            req.originalUrl.split('?')[0],
-            manualAction
-        );
-        const auditDetails = isManualAudit && typeof req.body?.details === 'string'
-            ? req.body.details.trim().slice(0, 500)
-            : '';
-        const target = isManualAudit && typeof req.body?.target === 'string'
-            ? req.body.target.trim().slice(0, 160)
-            : '';
-        const details = responseError
-            ? `HTTP ${statusCode}: ${responseError}`
-            : `HTTP ${statusCode}: ${target ? `${target} — ` : ''}${auditDetails || 'Požadavek dokončen.'}`;
-
-        return dbRun(
-            `INSERT INTO audit_logs
-                (action, method, resource, actor_discord_id, actor_username, details)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [
-                action,
-                req.method,
-                req.originalUrl.split('?')[0].slice(0, 500),
-                req.auth?.discordId || null,
-                req.auth?.username || 'Neznámý uživatel',
-                details
-            ]
-        ).then(() => originalJson(payload)).catch(error => {
-            console.error('Auditní záznam se nepodařilo uložit:', error);
-            res.status(500);
-            return originalJson({
-                success: false,
-                error: 'Auditní záznam akce se nepodařilo uložit. Akce mohla být provedena; ověřte její stav před opakováním.'
-            });
+        let described;
+        try {
+            described = describeAuditEvent(req, res.statusCode, payload);
+        } catch {
+            described = { title: 'Upraven nastavení portálu', description: '', failed: res.statusCode >= 400, result: '✅ Provedeno' };
+        }
+        queueAuditEntry({
+            title: described.title,
+            description: described.description,
+            actor: req.auth?.username || 'Neznámý uživatel',
+            result: described.result,
+            failed: described.failed
         });
+        return originalJson(payload);
     };
     next();
 });
@@ -2421,7 +2536,9 @@ function loadMatchRows() {
 async function loadStateSnapshot() {
     const keys = Object.keys(STATE_QUERIES);
     const [allMatchesRaw, ...results] = await Promise.all([loadMatchRows(), ...keys.map(loadRows)]);
-    return { allMatchesRaw, ...Object.fromEntries(keys.map((key, index) => [key, results[index]])) };
+    const snapshot = { allMatchesRaw, ...Object.fromEntries(keys.map((key, index) => [key, results[index]])) };
+    rememberAuditNames(snapshot);
+    return snapshot;
 }
 
 function imageVersion(row) {
@@ -3027,7 +3144,8 @@ app.delete('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
 
 app.get('/api/players', async (req, res) => {
     try {
-        const rows = await dbAll('SELECT * FROM players ORDER BY roblox_nick ASC');
+        const rows = await cachedQuery('playersByNick', ['players'], () =>
+            dbAll('SELECT * FROM players ORDER BY roblox_nick ASC'));
         res.json({ success: true, data: rows });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -3095,7 +3213,7 @@ app.delete('/api/players/:id', requireRoles('Admin'), async (req, res) => {
 
 app.get('/api/referees', requireRoles('Admin', 'Referee_Manager', 'DK', 'Delegate'), async (req, res) => {
     try {
-        const rows = await dbAll(
+        const rows = await cachedQuery('refereeDirectoryRows', ['referees', 'discord_user_roles'], () => dbAll(
             `SELECT id, roblox_nick AS "robloxNick", discord_nick AS "discordNick",
                     license, status, suspension_reason AS "suspensionReason", is_delegate AS "isDelegate",
                     (discord_id = ? OR EXISTS (
@@ -3104,7 +3222,7 @@ app.get('/api/referees', requireRoles('Admin', 'Referee_Manager', 'DK', 'Delegat
                     )) AS "isRegistered"
              FROM referees ORDER BY roblox_nick ASC`,
             [OWNER_DISCORD_ID]
-        );
+        ));
         res.json({ success: true, data: rows });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -3151,7 +3269,7 @@ app.delete('/api/referees/:id', requireRoles('Admin', 'Referee_Manager'), async 
 
 app.get('/api/matches', async (req, res) => {
     try {
-        const rows = await dbAll('SELECT * FROM matches ORDER BY round ASC, id ASC');
+        const rows = await loadMatchRows();
         res.json({ success: true, data: rows });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -3843,40 +3961,6 @@ app.post('/api/audit-logs', requireRoles('Admin', 'DK'), async (req, res) => {
         res.status(201).json({ success: true, id: result.lastID });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
-    }
-});
-
-let auditLogCache = [];
-
-// Auditní záznamy jen přibývají, z databáze se proto čtou pouze nové.
-async function loadAuditLogs() {
-    const previous = auditLogCache;
-    // Přesah 50 ID zachytí záznamy, které se zapsaly v jiném pořadí.
-    const fresh = await dbAll(
-        `SELECT id, action, method, resource, actor_discord_id, actor_username, details, created_at
-         FROM audit_logs WHERE id > ? ORDER BY id DESC LIMIT 5000`,
-        [Math.max(0, (previous[0]?.id || 0) - 50)]
-    );
-    const freshIds = new Set(fresh.map(row => row.id));
-    auditLogCache = fresh.concat(previous.filter(row => !freshIds.has(row.id)))
-        .sort((a, b) => b.id - a.id)
-        .slice(0, 5000);
-    return auditLogCache;
-}
-
-app.get('/api/admin/audit-logs', requireRoles('Admin'), async (req, res) => {
-    try {
-        const action = typeof req.query.action === 'string' ? req.query.action.trim().slice(0, 120) : '';
-        const rows = action
-            ? await dbAll(
-                `SELECT id, action, method, resource, actor_discord_id, actor_username, details, created_at
-                 FROM audit_logs WHERE action = ? ORDER BY id DESC LIMIT 5000`,
-                [action]
-            )
-            : await loadAuditLogs();
-        res.json({ success: true, data: rows });
-    } catch (err) {
-        res.status(500).json({ success: false, error: 'Auditní záznamy se nepodařilo načíst.' });
     }
 });
 

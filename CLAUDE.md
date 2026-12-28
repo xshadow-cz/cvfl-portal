@@ -38,7 +38,7 @@ The server keeps the data in memory and assumes a single instance:
 - `cachedQuery()` caches each query separately (the `/api/state` ones are in `STATE_QUERIES`) and reloads it only when one of its listed tables is written. A new query or joined table must be added to that list, and a new `ON DELETE` foreign key to `DELETE_CASCADES`.
 - A single-row `UPDATE matches ... WHERE id = ?` outside a transaction refetches only that match.
 - Invalidation is automatic only for writes through `dbRun`. Raw `dbClient` writes must call `invalidateStateCache()` (and bump `authVersion` if permissions change).
-- Bot syncs skip the database when the bot payload and the relevant tables are unchanged (full pass every 30 min). Manual edits in the database show up within 30 min.
+- Bot syncs skip the database when the bot payload and the relevant tables are unchanged (full pass every 6 h). Manual edits in the database show up within 6 h, or immediately after a backend restart.
 - A new table that affects permissions belongs in `TABLES_AFFECTING_AUTH`.
 - An update that replaces an image must also set `updated_at`.
 - Do not select `teams.logo` in list queries.
@@ -58,7 +58,7 @@ Test login without Discord: run `npm start` and open `http://localhost:3000/api/
 - `portal.cvfl.cz` is the public portal, `admin.cvfl.cz` shows only the admin tab, `komise.cvfl.cz` only the disciplinary tab (`Admin` and `DK`). Hostname checks live in `js/navigation.js`, `js/main.js` and `server.js`; a new host also needs CORS (`allowedOrigins`) and `AUTH_RETURN_ORIGINS`.
 - Discord OAuth with cookie sessions. Everything under `/api` registered after `app.use('/api', requireAuthenticated)` needs login.
 - Roles: `Admin`, `Referee_Manager`, `DK` (disciplinary committee), `Delegate`, `Referee`, `Team_Manager_<teamId>`. `OWNER_DISCORD_ID` has all of them. Frontend permission checks are cosmetic; enforce them in `server.js` (`requireRoles`, `requireMatchEditor`).
-- A middleware writes every mutating `/api` request to `audit_logs`; add new routes to `getReadableAuditAction` so they get a readable name.
+- A middleware sends every mutating `/api` request to the Discord audit webhook (`AUDIT_WEBHOOK_URL`, batched in `queueAuditEntry`); nothing is stored in the database or shown on the site. Add new routes to `AUDIT_ROUTES` (Czech sentence per route) so their messages are readable; unknown routes fall back to a generic line. Without the env var the audit is silently off (a warning is logged at startup). `dk_audit_logs` (disciplinary log) is still stored in the database.
 
 ### Discord bot sync
 

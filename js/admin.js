@@ -20,16 +20,13 @@ import {
     apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTrainer, apiCreateTeam,
     apiUpdateTeam, apiDeleteTeam, apiCreateStadium, apiDeleteStadium, getStadiumImageUrl, apiGetStadiumImages, apiGetDiscordUsers, apiSetDiscordUserRoles,
     apiCreateDiscordInvite, apiRevokeDiscordUserAccess, apiGetDiscordInvites, apiRevokeDiscordInvite,
-    apiGetDiscordUser, apiGetAdminAuditLogs,
+    apiGetDiscordUser,
     apiSetCompetitionVisibility
 } from './api.js';
 
 let discordUserAccounts = [];
 let unusedDiscordInvites = [];
 let loadedDiscordUserId = null;
-let adminAuditLogs = [];
-let auditLogRequest = null;
-let auditLogsLoaded = false;
 
 // Skupina o titul a skupina o udržení se zakládají samostatně, ale patří do soutěže CVFL 1. Liga
 const PLAYOFF_GROUP_COMPETITIONS = ['Skupina o titul', 'Skupina o udržení'];
@@ -340,98 +337,6 @@ export function renderAdmin() {
     renderDiscordRoleManagement();
     onAdminMatchFilterChange(true);
     renderAdminMatchesDeleteList();
-    void loadAdminAuditLogs();
-}
-
-export async function loadAdminAuditLogs(force = false) {
-    if (auditLogRequest) return auditLogRequest;
-    if (auditLogsLoaded && !force) {
-        renderAdminAuditLogs();
-        return;
-    }
-    auditLogRequest = apiGetAdminAuditLogs()
-        .then(logs => {
-            adminAuditLogs = logs;
-            auditLogsLoaded = true;
-            renderAdminAuditLogs();
-        })
-        .catch(error => {
-            showToast(`Auditní záznamy se nepodařilo načíst: ${error.message}`, true);
-        })
-        .finally(() => {
-            auditLogRequest = null;
-        });
-    return auditLogRequest;
-}
-
-export function renderAdminAuditLogs() {
-    const filter = document.getElementById('admin-audit-action-filter');
-    const body = document.getElementById('admin-audit-log-body');
-    if (!filter || !body) return;
-
-    const selectedAction = filter.value;
-    const actions = [...new Set(adminAuditLogs.map(log => log.action))].sort((a, b) =>
-        getAuditActionLabel(a).localeCompare(getAuditActionLabel(b), 'cs')
-    );
-    filter.innerHTML = `<option value="">Všechny akce</option>${actions.map(action =>
-        `<option value="${escapeTeamName(action)}">${escapeTeamName(getAuditActionLabel(action))}</option>`
-    ).join('')}`;
-    if (actions.includes(selectedAction)) filter.value = selectedAction;
-
-    const visibleLogs = selectedAction
-        ? adminAuditLogs.filter(log => log.action === selectedAction)
-        : adminAuditLogs;
-    body.innerHTML = visibleLogs.length ? visibleLogs.map(log => `
-        <tr class="hover:bg-[#13236b]/60">
-            <td class="whitespace-nowrap p-2 text-gray-400">${escapeTeamName(new Date(log.created_at).toLocaleString('cs-CZ'))}</td>
-            <td class="p-2 font-bold text-amber-300">${escapeTeamName(getAuditActionLabel(log.action))}</td>
-            <td class="p-2 text-white">${escapeTeamName(log.actor_username)}</td>
-            <td class="p-2 text-gray-300">${escapeTeamName(log.resource)}</td>
-            <td class="p-2 text-gray-400">${escapeTeamName(log.details)}</td>
-        </tr>
-    `).join('') : `<tr><td colspan="5" class="p-4 text-center text-gray-400">Pro vybraný filtr nejsou žádné záznamy.</td></tr>`;
-}
-
-function getAuditActionLabel(action) {
-    const labels = {
-        'VYŘEŠEN PROBLÉM S FANOUŠKY': 'Vyřešení problému s fanoušky',
-        'ZRUŠENÍ_TRESTU': 'Zrušení trestu',
-        'ZRUŠENÍ_ODEČTU_BODŮ': 'Zrušení odečtu bodů',
-        'ODEČET_BODŮ': 'Odečet bodů',
-        'UDĚLENÍ_TRESTU': 'Udělení trestu',
-        'POST /api/teams': 'Vytvoření týmu',
-        'PUT /api/teams': 'Úprava týmu',
-        'DELETE /api/teams': 'Smazání týmu',
-        'POST /api/players': 'Přidání hráče',
-        'PUT /api/players': 'Úprava hráče',
-        'DELETE /api/players': 'Odebrání hráče',
-        'POST /api/matches': 'Vytvoření utkání',
-        'PUT /api/matches': 'Uložení změn zápisu utkání',
-        'DELETE /api/matches': 'Smazání utkání',
-        'POST /api/suspensions': 'Udělení disciplinárního trestu',
-        'DELETE /api/suspensions': 'Zrušení disciplinárního trestu',
-        'POST /api/deductions': 'Odečet bodů týmu',
-        'DELETE /api/deductions': 'Zrušení odečtu bodů',
-        'PUT /api/maintenance': 'Změna režimu údržby',
-        'POST /api/admin/discord-invites': 'Vytvoření pozvánky',
-        'DELETE /api/admin/discord-invites': 'Zrušení pozvánky',
-        'PUT /api/admin/discord-users': 'Změna oprávnění účtu',
-        'DELETE /api/admin/discord-users': 'Odebrání přístupu Discord účtu'
-    };
-    if (labels[action]) return labels[action];
-    if (action.startsWith('POST /api/teams/')) return 'Úprava týmu';
-    if (action.startsWith('PUT /api/teams/')) return 'Úprava týmu';
-    if (action.startsWith('DELETE /api/teams/')) return 'Smazání týmu';
-    if (action.startsWith('POST /api/players/')) return 'Přidání hráče';
-    if (action.startsWith('PUT /api/players/')) return 'Úprava hráče';
-    if (action.startsWith('DELETE /api/players/')) return 'Odebrání hráče';
-    if (action.startsWith('POST /api/matches/')) return 'Vytvoření utkání';
-    if (action.startsWith('PUT /api/matches/')) return 'Uložení změn zápisu utkání';
-    if (action.startsWith('DELETE /api/matches/')) return 'Smazání utkání';
-    if (action.startsWith('POST /api/suspensions/')) return 'Udělení disciplinárního trestu';
-    if (action.startsWith('DELETE /api/suspensions/')) return 'Zrušení disciplinárního trestu';
-    if (action.startsWith('DELETE /api/deductions/')) return 'Zrušení odečtu bodů';
-    return action;
 }
 
 export async function renderDiscordRoleManagement() {
@@ -823,7 +728,8 @@ function escapeHtml(value) {
     })[char]);
 }
 
-const TEAM_LOGO_SIZE = 256;
+// Největší logo na webu je 80 px (h-20), na Retině 160 px; větší soubory jen zbytečně zatěžují přenos z Renderu.
+const TEAM_LOGO_SIZE = 160;
 
 // Přijme libovolný čtvercový obrázek a zmenší ho na PNG, které se ukládá do databáze.
 async function readSquareTeamLogo(input) {
