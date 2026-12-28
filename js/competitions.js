@@ -303,6 +303,12 @@ export function switchCompTab(comp) {
     renderCompetitions();
 }
 
+// Otevře konkrétní soutěž (u nadstavby i správnou skupinu), používá profil hráče
+export function openCompetition(comp, playoffGroup = '') {
+    if (PLAYOFF_GROUP_NAMES.includes(playoffGroup)) activePlayoffGroupTab = playoffGroup;
+    switchCompTab(comp);
+}
+
 export function compareTeams1Liga(a, b, {
     competition = 'CVFL 1. Liga',
     headToHeadMatches = null

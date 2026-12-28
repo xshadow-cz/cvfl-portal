@@ -357,6 +357,8 @@ function formatMatchDateShort(matchDate) {
     return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${String(date.getFullYear()).slice(-2)}`;
 }
 
+const PLAYOFF_GROUPS = ['Skupina o titul', 'Skupina o udržení'];
+
 /**
  * Jeden řádek odehraného utkání v profilu hráče (datum, soutěž, týmy, skóre, statistiky a výsledek)
  */
@@ -376,12 +378,25 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
             : `${match.round}. kolo`;
 
     const teamRow = (team, score, isWinner) => `
-        <div class="flex min-w-0 items-center justify-between gap-2">
-            <div class="min-w-0 overflow-hidden text-sm ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
-                ${team ? getTeamNameMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', textClassName: isWinner ? 'text-white' : 'text-gray-300', useShortName: true }) : escapeTeamName('Soupeř')}
+        <div class="flex min-w-0 items-center justify-between gap-2 text-base leading-6 ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
+            <div class="flex min-w-0 overflow-hidden">
+                ${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', useShortName: true }) : 'Soupeř'}
             </div>
-            <span class="shrink-0 text-lg font-black tabular-nums ${isWinner ? 'text-white' : 'text-gray-300'}">${score}</span>
+            <span class="shrink-0 tabular-nums">${score}</span>
         </div>`;
+
+    // Odkaz na stránku soutěže; skryté části soutěže zůstanou jen jako text
+    const playoffGroup = PLAYOFF_GROUPS.find(group => match.cupStage?.startsWith(group));
+    const competitionTab = match.competition === 'MOL Cup' ? 'molcup'
+        : match.competition === 'Baráž o 1. Ligu' ? 'baraz'
+            : match.competition === 'CVFL 2. Liga' ? 'liga2'
+                : match.competition === 'CVFL 1. Liga' ? (playoffGroup ? 'nadstavba' : 'liga1')
+                    : null;
+    const isTabVisible = competitionTab &&
+        (['liga1', 'liga2'].includes(competitionTab) || state.competitionVisibility?.[competitionTab]);
+    const competitionMarkup = isTabVisible
+        ? `<a href="/souteze" onclick="event.preventDefault(); if (switchTab('competitions')) openCompetition('${competitionTab}', '${playoffGroup || ''}');">${escapeTeamName(match.competition)}</a>`
+        : escapeTeamName(match.competition);
 
     const statCell = (value, activeClass, title) =>
         `<span class="text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
@@ -393,12 +408,12 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
             : { letter: 'P', label: 'Prohra', className: 'bg-red-600' };
 
     return `
-        <article class="player-match-grid border-t border-[#1e307d]/70 px-3 py-3 first:border-t-0 hover:bg-[#13236b]">
+        <article class="player-match-grid border-t border-[#1e307d]/70 px-3 py-3 first:border-t-0">
             <div class="min-w-0 space-y-1">
                 <div class="flex min-w-0 items-center gap-1.5 text-xs text-gray-400">
                     <span class="shrink-0">${formatMatchDateShort(match.matchDate)}</span>
                     <span class="shrink-0">·</span>
-                    <span class="min-w-0 truncate">${escapeTeamName(match.competition)} · ${escapeTeamName(stage)}${match.isForfeited ? ' · Kontumace' : ''}</span>
+                    <span class="min-w-0 truncate">${competitionMarkup} · ${escapeTeamName(stage)}${match.isForfeited ? ' · Kontumace' : ''}</span>
                 </div>
                 ${teamRow(homeTeam, homeScore, homeScore > awayScore)}
                 ${teamRow(awayTeam, awayScore, awayScore > homeScore)}
@@ -437,8 +452,8 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
 
     const team = teamsData.find(t => t.id === player.teamId);
     const matchHistory = getPlayerMatchHistory(player.id);
-    // Rozehraná utkání se v seznamu nezobrazují, jen ukončená
-    const finishedMatchHistory = matchHistory.filter(({ match }) => match.status === 'Completed');
+    // Posledních 5 ukončených utkání ze všech soutěží (rozehraná se nezobrazují)
+    const recentMatchHistory = matchHistory.filter(({ match }) => match.status === 'Completed').slice(0, 5);
     const profileStats = getPlayerProfileStats(player.id, matchHistory);
     const cards = getPlayerCardStats(player.id);
     const activeSuspensions = suspensionsData.filter(suspension =>
@@ -449,9 +464,9 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
     const content = document.getElementById('player-profile-content');
     content.innerHTML = `
         <div class="player-profile-hero flex items-center gap-3 sm:gap-4 sm:px-6" style="--player-team-color:${playerCardBackgroundColor}">
-            <div class="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-white p-1 shadow-lg sm:h-24 sm:w-24">
-                <img id="player-card-avatar-${player.id}" alt="${escapeTeamName(player.robloxNick)} Roblox avatar" class="hidden h-full w-full rounded-xl bg-[#0e1a4f] object-cover">
-                <div class="flex h-full w-full items-center justify-center rounded-xl bg-[#0e1a4f] text-3xl text-gray-500"><i class="fa-solid fa-user"></i></div>
+            <div class="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-white shadow-lg sm:h-24 sm:w-24">
+                <img id="player-card-avatar-${player.id}" alt="${escapeTeamName(player.robloxNick)} Roblox avatar" class="hidden h-full w-full bg-white object-cover">
+                <div class="flex h-full w-full items-center justify-center bg-white text-3xl text-gray-500"><i class="fa-solid fa-user"></i></div>
             </div>
             <!-- Krajní řádky mají stejnou výšku, takže jméno vychází na střed fotky -->
             <div class="grid min-h-20 min-w-0 grid-rows-[1fr_auto_1fr] sm:min-h-24">
@@ -465,8 +480,53 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                 </div>
             </div>
         </div>
-        <div class="player-profile-body space-y-4 p-4 text-xs sm:p-6">
+        ${activeSuspensions.length ? `<section class="player-profile-body space-y-2 p-4 text-xs sm:p-6">
+                ${activeSuspensions.map(suspension => {
+                    const suspensionEnd = suspension.untilDate ? new Date(suspension.untilDate) : null;
+                    const timeLimit = suspensionEnd && !Number.isNaN(suspensionEnd.getTime())
+                        ? suspensionEnd.toLocaleDateString('cs-CZ')
+                        : 'Neuvedeno';
+                    const remainingMatches = Number(suspension.remainingMatches ?? suspension.matchesLeft ?? 0);
+                    const matchWord = remainingMatches === 1
+                        ? 'zápas zbývá'
+                        : remainingMatches >= 2 && remainingMatches <= 4
+                            ? 'zápasy zbývají'
+                            : 'zápasů zbývá';
+                    const duration = suspension.type === 'Match_Count'
+                        ? `${remainingMatches} ${matchWord}`
+                        : `Do ${timeLimit}`;
+                    return `
+                        <article class="rounded-xl border border-red-500/30 bg-red-500/10 p-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-black text-red-200">${suspension.type === 'Match_Count' ? 'Zastavení činnosti' : 'Časový trest'}</span>
+                                <span class="rounded bg-red-500/20 px-2 py-1 font-bold text-red-200">${escapeTeamName(duration)}</span>
+                            </div>
+                            <p class="mt-1 text-gray-300">${escapeTeamName(suspension.reason || 'Důvod nebyl uveden.')}</p>
+                        </article>
+                    `;
+                }).join('')}
+            </section>` : ''}
 
+        <!-- Poslední utkání jdou přes celou šířku obsahu, stejně jako na domovské stránce -->
+        <section class="player-matches space-y-4 pb-6">
+                <div class="flex items-center justify-between gap-2 border-b border-[#1e307d] pb-3">
+                    <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Poslední utkání</h3>
+                </div>
+                ${recentMatchHistory.length ? `
+                    <div class="overflow-hidden border-y border-[#1e307d]">
+                        <div class="player-match-grid px-3 py-3 text-sm font-bold uppercase text-gray-400">
+                            <span></span>
+                            <span class="text-center" title="Góly"><i class="fa-solid fa-futbol text-base text-white"></i></span>
+                            <span class="text-center" title="Asistence"><i class="fa-solid fa-handshake text-base text-white"></i></span>
+                            <span class="mx-auto h-4 w-3 rounded-sm bg-yellow-400" title="Žluté karty"></span>
+                            <span class="mx-auto h-4 w-3 rounded-sm bg-red-500" title="Červené karty"></span>
+                            <span></span>
+                        </div>
+                        ${recentMatchHistory.map(renderPlayerMatchRow).join('')}
+                    </div>
+                ` :'<p class="rounded-xl border border-[#1e307d] bg-[#13236b]/50 p-4 text-center text-gray-400">Hráč zatím nezasáhl do žádného evidovaného utkání.</p>'}
+        </section>
+        <div class="player-profile-body space-y-4 p-4 text-xs sm:p-6">
             <!-- Útočné statistiky -->
             <div class="grid grid-cols-3 gap-2 p-3 bg-[#13236b] rounded-xl border border-[#1e307d] text-center">
                 <div>
@@ -496,55 +556,7 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                     <span class="text-xl font-black text-red-400">${cards.redCards}</span>
                 </div>
             </div>
-
-            ${activeSuspensions.length ? `<section class="space-y-2">
-                ${activeSuspensions.map(suspension => {
-                    const suspensionEnd = suspension.untilDate ? new Date(suspension.untilDate) : null;
-                    const timeLimit = suspensionEnd && !Number.isNaN(suspensionEnd.getTime())
-                        ? suspensionEnd.toLocaleDateString('cs-CZ')
-                        : 'Neuvedeno';
-                    const remainingMatches = Number(suspension.remainingMatches ?? suspension.matchesLeft ?? 0);
-                    const matchWord = remainingMatches === 1
-                        ? 'zápas zbývá'
-                        : remainingMatches >= 2 && remainingMatches <= 4
-                            ? 'zápasy zbývají'
-                            : 'zápasů zbývá';
-                    const duration = suspension.type === 'Match_Count'
-                        ? `${remainingMatches} ${matchWord}`
-                        : `Do ${timeLimit}`;
-                    return `
-                        <article class="rounded-xl border border-red-500/30 bg-red-500/10 p-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="font-black text-red-200">${suspension.type === 'Match_Count' ? 'Zastavení činnosti' : 'Časový trest'}</span>
-                                <span class="rounded bg-red-500/20 px-2 py-1 font-bold text-red-200">${escapeTeamName(duration)}</span>
-                            </div>
-                            <p class="mt-1 text-gray-300">${escapeTeamName(suspension.reason || 'Důvod nebyl uveden.')}</p>
-                        </article>
-                    `;
-                }).join('')}
-            </section>` : ''}
         </div>
-
-        <!-- Odehraná utkání jdou přes celou šířku obsahu, stejně jako na domovské stránce -->
-        <section class="player-matches space-y-4 pb-6">
-                <div class="flex items-center justify-between gap-2 border-b border-[#1e307d] pb-3">
-                    <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Odehraná utkání</h3>
-                    <span class="rounded-full bg-[#13236b] px-3 py-1 text-sm font-bold text-[#aefb12]">${finishedMatchHistory.length}</span>
-                </div>
-                ${finishedMatchHistory.length ? `
-                    <div class="overflow-hidden border-y border-[#1e307d] bg-[#13236b]/70">
-                        <div class="player-match-grid bg-[#0a1438] px-3 py-3 text-sm font-bold uppercase text-gray-400">
-                            <span>Utkání</span>
-                            <span class="text-center" title="Góly"><i class="fa-solid fa-futbol text-base text-[#aefb12]"></i></span>
-                            <span class="text-center" title="Asistence"><i class="fa-solid fa-handshake text-base text-[#05fda3]"></i></span>
-                            <span class="mx-auto h-4 w-3 rounded-sm bg-yellow-400" title="Žluté karty"></span>
-                            <span class="mx-auto h-4 w-3 rounded-sm bg-red-500" title="Červené karty"></span>
-                            <span></span>
-                        </div>
-                        ${finishedMatchHistory.map(renderPlayerMatchRow).join('')}
-                    </div>
-                ` :'<p class="rounded-xl border border-[#1e307d] bg-[#13236b]/50 p-4 text-center text-gray-400">Hráč zatím nezasáhl do žádného evidovaného utkání.</p>'}
-        </section>
     `;
 
     showPlayerPage();

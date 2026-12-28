@@ -50,6 +50,7 @@ import {
 
 import {
     switchCompTab,
+    openCompetition,
     compareTeams1Liga,
     renderCompetitions
 } from './competitions.js';
@@ -321,6 +322,7 @@ Object.assign(window, {
 
     // Competitions
     switchCompTab,
+    openCompetition,
     compareTeams1Liga,
     renderCompetitions,
 
