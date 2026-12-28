@@ -18,7 +18,7 @@ const tabPaths = {
     competitions: '/souteze',
     matches: '/zapasy',
     teams: '/tymy',
-    referees: '/rozhodci',
+    referees: '/delegace',
     disciplinary: '/komise',
     admin: '/admin'
 };
@@ -26,6 +26,7 @@ const tabPaths = {
 const pathTabs = Object.fromEntries(
     Object.entries(tabPaths).flatMap(([tab, path]) => [
         [path, tab],
+        ...(tab === 'referees' ? [['/rozhodci', tab]] : []),
         ...(tab === 'disciplinary' ? [['/disciplinarka', tab]] : []),
         ...(tab === 'admin' ? [['/administrace', tab]] : [])
     ])
@@ -39,6 +40,15 @@ export function isKomiseSite() {
     return window.location.hostname.toLowerCase() === 'komise.cvfl.cz';
 }
 
+export function isRozhodciSite() {
+    return window.location.hostname.toLowerCase() === 'rozhodci.cvfl.cz';
+}
+
+// Samostatné weby sekcí (admin, komise, rozhodčí) zobrazují jen svou jednu záložku.
+export function isSectionSite() {
+    return isAdminSite() || isKomiseSite() || isRozhodciSite();
+}
+
 export function isPortalSite() {
     return window.location.hostname.toLowerCase() === 'portal.cvfl.cz';
 }
@@ -46,6 +56,7 @@ export function isPortalSite() {
 export function getTabFromPath(pathname) {
     if (isAdminSite()) return 'admin';
     if (isKomiseSite()) return 'disciplinary';
+    if (isRozhodciSite()) return 'referees';
     const normalizedPath = pathname.replace(/\/+$/, '') || '/';
     if (normalizedPath.startsWith('/souteze/')) return 'competitions';
     return pathTabs[normalizedPath] || 'dashboard';
@@ -54,6 +65,7 @@ export function getTabFromPath(pathname) {
 function getTabPath(tabId) {
     if (isAdminSite() && tabId === 'admin') return '/';
     if (isKomiseSite() && tabId === 'disciplinary') return '/';
+    if (isRozhodciSite() && tabId === 'referees') return '/';
     return tabPaths[tabId];
 }
 
@@ -75,6 +87,14 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         window.location.assign('https://komise.cvfl.cz/');
         return false;
     }
+    // Na webu rozhodčích se odkazy na týmy otevírají na hlavním portálu.
+    if (isRozhodciSite() && tabId === 'teams') {
+        window.location.assign('https://portal.cvfl.cz/tymy');
+        return false;
+    }
+    if (isRozhodciSite()) {
+        tabId = 'referees';
+    }
     if (isAdminSite() && tabId !== 'admin') {
         tabId = 'admin';
     }
@@ -84,7 +104,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
 
     if (!canAccessTab(tabId)) {
         const sectionNames = {
-            referees: 'Rozhodčí',
+            referees: 'Delegace',
             disciplinary: 'Disciplinárka',
             admin: 'Administrace'
         };

@@ -77,7 +77,7 @@
                     <a href="/souteze" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('competitions'); }" id="nav-competitions" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-list mr-2"></i>Soutěže</a>
                     <a href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" id="nav-matches" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-calendar-days mr-2"></i>Zápasy</a>
                     <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
-                    <a href="/rozhodci" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Rozhodčí</a>
+                    <a href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Delegace</a>
                 </nav>
 
                 <!-- Search & User Role Badge -->
@@ -265,7 +265,7 @@
         <!-- REFEREES TAB -->
         <section id="tab-referees" class="hidden space-y-6">
             <div class="bg-[#0e1a4f] border border-[#1e307d] p-4 rounded-xl">
-                <h2 class="text-4xl font-bold text-white">Správa Rozhodčích</h2>
+                <h2 id="referees-heading" class="text-4xl font-bold text-white">Delegace</h2>
             </div>
 
             <div id="referee-delegate-alerts" class="hidden"></div>
@@ -570,6 +570,7 @@
                 <h2>Správa ligy</h2>
                 <a href="https://admin.cvfl.cz">Vedení</a>
                 <a href="https://komise.cvfl.cz">Disciplinární komise</a>
+                <a href="https://rozhodci.cvfl.cz">Rozhodčí</a>
             </nav>
             <nav class="site-footer-help" aria-label="Podpora">
                 <h2>Podpora</h2>

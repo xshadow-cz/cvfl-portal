@@ -67,6 +67,7 @@ const allowedOrigins = [
     'https://portal.cvfl.cz',
     'https://admin.cvfl.cz',
     'https://komise.cvfl.cz',
+    'https://rozhodci.cvfl.cz',
     process.env.APP_ORIGIN
 ].filter(Boolean);
 
@@ -120,6 +121,7 @@ app.get([
     '/souteze/:competition',
     '/zapasy',
     '/tymy',
+    '/delegace',
     '/rozhodci'
 ], (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
@@ -1353,7 +1355,8 @@ function getFrontendOrigin() {
 
 const AUTH_RETURN_ORIGINS = new Map([
     ['admin', 'https://admin.cvfl.cz'],
-    ['komise', 'https://komise.cvfl.cz']
+    ['komise', 'https://komise.cvfl.cz'],
+    ['rozhodci', 'https://rozhodci.cvfl.cz']
 ]);
 
 function parseReturnTo(value) {

@@ -11,7 +11,8 @@ const pageNames = {
     '/souteze': 'Soutěže',
     '/zapasy': 'Zápasy',
     '/tymy': 'Týmy',
-    '/rozhodci': 'Rozhodčí',
+    '/delegace': 'Delegace',
+    '/rozhodci': 'Delegace',
     '/komise': 'Disciplinárka',
     '/admin': 'Administrace',
     '/statistiky-hracu': 'Statistiky hráčů'
@@ -55,6 +56,8 @@ export function updatePageTitle() {
         document.title = 'CVFL Admin';
     } else if (hostname === 'komise.cvfl.cz') {
         document.title = 'CVFL Komise';
+    } else if (hostname === 'rozhodci.cvfl.cz') {
+        document.title = 'CVFL Rozhodčí';
     } else {
         const pageName = getPageName(window.location.pathname);
         document.title = pageName ? `${pageName} | ${SITE_NAME}` : SITE_NAME;
