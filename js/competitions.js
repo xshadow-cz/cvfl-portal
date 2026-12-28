@@ -222,7 +222,9 @@ export function getCompetitionLogoMarkup(competition, className = 'h-5 w-5') {
             ? '/assets/cvfl-2-logo.png'
             : name.includes('MOL Cup')
                 ? '/assets/mol-cup-logo.png'
-                : '';
+                : name.includes('Baráž')
+                    ? '/assets/baraz-logo.webp'
+                    : '';
     return logo
         ? `<img src="${logo}" alt="" aria-hidden="true" class="${className} shrink-0 object-contain">`
         : '';
@@ -592,6 +594,32 @@ function renderOverviewEntries(entries, numbered) {
         </li>`).join('')}</ol>`;
 }
 
+// MOL Cup má vždy 15 zápasů (osmifinále 8, čtvrtfinále 4, semifinále 2, finále 1), i když ještě nejsou vytvořené
+const MOL_CUP_MATCH_COUNT = 15;
+const MOL_CUP_STAGES = [
+    { name: 'Osmifinále', size: 8 },
+    { name: 'Čtvrtfinále', size: 4 },
+    { name: 'Semifinále', size: 2 },
+    { name: 'Finále', size: 1 }
+];
+
+// Aktuální fáze MOL Cupu je první fáze, která ještě nemá všechny zápasy odehrané; po finále vrací vítěze
+function getMolCupStatus(cupMatches) {
+    const final = cupMatches.find(match => match.cupStage === 'Finále' && match.status === 'Completed');
+    if (final) {
+        const homeWon = Number(final.homeScore) !== Number(final.awayScore)
+            ? Number(final.homeScore) > Number(final.awayScore)
+            : Number(final.homePenaltyScore) > Number(final.awayPenaltyScore);
+        const winnerId = homeWon ? final.homeTeamId : final.awayTeamId;
+        return { winner: teamsData.find(team => team.id === winnerId) || null, stage: 'Finále' };
+    }
+    const current = MOL_CUP_STAGES.find(({ name, size }) => {
+        const matches = cupMatches.filter(match => match.cupStage === name);
+        return !(matches.length === size && matches.every(match => match.status === 'Completed'));
+    });
+    return { winner: null, stage: current ? current.name : 'Finále' };
+}
+
 // Přehled soutěží: každá soutěž je řádek s postupem, nejlepšími týmy a odkazem do detailu
 function renderCompetitionOverview() {
     const leagueTeams = getBaseLeagueTable('1_Liga');
@@ -612,25 +640,26 @@ function renderCompetitionOverview() {
     });
 
     const molMatches = matchesData.filter(match => match.competition === 'MOL Cup');
-    const cupEntries = ['Osmifinále', 'Čtvrtfinále', 'Semifinále', 'Finále']
-        .map(stage => ({ stage, matches: molMatches.filter(match => match.cupStage === stage) }))
-        .filter(item => item.matches.length)
-        .map(item => {
-            const progress = getMatchProgress(item.matches);
-            return { logo: '', name: item.stage, value: `${progress.done}/${progress.total}` };
-        });
+    const molDone = molMatches.filter(match => match.status === 'Completed').length;
+    const molStatus = getMolCupStatus(molMatches);
+    const molEntries = molStatus.winner
+        ? [{ logo: getTeamLogoMarkup(molStatus.winner, 'h-6 w-6'), name: 'Vítěz', value: escapeTeamName(getTeamShortName(molStatus.winner)) }]
+        : [{ logo: '', name: 'Aktuální fáze', value: molStatus.stage }];
 
     const tiles = [
         { tab: 'liga1', section: null, title: 'CVFL 1. Liga', logo: getCompetitionLogoMarkup('CVFL 1. Liga', 'h-10 w-10'), accent: '#aefb12', progress: getMatchProgress(getRegularLeagueMatches('CVFL 1. Liga')), entries: getFirstTeamEntries(leagueTeams), numbered: true },
         { tab: 'liga2', section: null, title: 'CVFL 2. Liga', logo: getCompetitionLogoMarkup('CVFL 2. Liga', 'h-10 w-10'), accent: '#05fda3', progress: getMatchProgress(getRegularLeagueMatches('CVFL 2. Liga')), entries: getFirstTeamEntries(getBaseLeagueTable('2_Liga')), numbered: true },
         { tab: 'titul', section: 'nadstavba', title: 'Skupina o titul', logo: getPlayoffGroupLogoMarkup('Skupina o titul', 'h-10 w-10'), accent: '#aefb12', progress: getMatchProgress(getPlayoffGroupMatches('Skupina o titul')), entries: getFirstTeamEntries(titleTeams), numbered: true },
         { tab: 'udrzeni', section: 'nadstavba', title: 'Skupina o udržení', logo: getPlayoffGroupLogoMarkup('Skupina o udržení', 'h-10 w-10'), accent: '#ee5538', progress: getMatchProgress(getPlayoffGroupMatches('Skupina o udržení')), entries: getFirstTeamEntries(relegationTeams), numbered: true },
-        { tab: 'baraz', section: 'baraz', title: 'Baráž o 1. Ligu', logo: '', accent: '#f33332', progress: getMatchProgress(barazMatches), entries: barazEntries, numbered: false },
-        { tab: 'molcup', section: 'molcup', title: 'MOL Cup', logo: getCompetitionLogoMarkup('MOL Cup', 'h-10 w-10'), accent: '#f33332', progress: getMatchProgress(molMatches), entries: cupEntries, numbered: false }
+        { tab: 'baraz', section: 'baraz', title: 'Baráž o 1. Ligu', logo: getCompetitionLogoMarkup('Baráž o 1. Ligu', 'h-10 w-10'), accent: '#4dcdff', progress: getMatchProgress(barazMatches), entries: barazEntries, numbered: false },
+        { tab: 'molcup', section: 'molcup', title: 'MOL Cup', logo: getCompetitionLogoMarkup('MOL Cup', 'h-10 w-10'), accent: '#f33332', progress: { done: molDone, total: MOL_CUP_MATCH_COUNT, percent: Math.round((molDone / MOL_CUP_MATCH_COUNT) * 100) }, entries: molEntries, numbered: false }
     ].filter(tile => !tile.section || state.competitionVisibility?.[tile.section]);
 
-    return `<div class="divide-y divide-[#1e307d]">${tiles.map(tile => `
-        <button type="button" data-comp-open="${tile.tab}" aria-label="Otevřít soutěž ${escapeTeamName(tile.title)}" class="group flex w-full flex-col gap-4 rounded-lg px-2 py-5 text-left transition hover:bg-[#13236b]/40 lg:flex-row lg:items-center lg:gap-6">
+    return `<div class="mb-8">
+        <h2 class="text-4xl font-bold text-white">Soutěže</h2>
+    </div>
+    <div class="divide-y divide-[#1e307d]">${tiles.map(tile => `
+        <button type="button" data-comp-open="${tile.tab}" aria-label="Otevřít soutěž ${escapeTeamName(tile.title)}" class="group flex w-full flex-col gap-4 rounded-lg px-2 py-5 text-left lg:flex-row lg:items-center lg:gap-6">
             <div class="flex w-full min-w-0 items-center gap-4 lg:w-80 lg:shrink-0">
                 ${tile.logo}
                 <div class="min-w-0 flex-1">
@@ -882,8 +911,9 @@ export function renderCompetitions() {
         container.innerHTML = `
             <div class="space-y-5">
                 ${renderCompetitionHeader({
+                    logo: getCompetitionLogoMarkup('Baráž o 1. Ligu', 'h-[5.625rem] w-[5.625rem]'),
                     title: 'Baráž o 1. Ligu',
-                    color: '#f33332',
+                    color: '#4dcdff',
                     titleClass: 'text-[3.125rem]',
                     clubCount: countClubs(matchesData.filter(match => match.competition === 'Baráž o 1. Ligu')),
                     matches: matchesData.filter(match => match.competition === 'Baráž o 1. Ligu')
@@ -914,17 +944,17 @@ export function renderCompetitions() {
                         const penaltyWinnerIsHome = secondLeg?.homePenaltyScore > secondLeg?.awayPenaltyScore;
                         const penaltyWinner = teamsData.find(team => team.id === (penaltyWinnerIsHome ? secondLeg?.homeTeamId : secondLeg?.awayTeamId));
                         const penaltyWinnerName = getTeamShortName(penaltyWinner) || (penaltyWinnerIsHome ? 'domácí tým' : 'hostující tým');
-                        return `<section class="rounded-xl border border-[#f33332]/30 bg-[#13236b]/60 p-4 space-y-3">
-                            <h4 class="text-center text-xs font-black uppercase tracking-wide text-[#f33332]">Baráž ${index + 1}</h4>
+                        return `<section class="rounded-xl border border-[#4dcdff]/30 bg-[#131c70]/60 p-4 space-y-3">
+                            <h4 class="text-center text-xs font-black uppercase tracking-wide text-[#4dcdff]">Baráž ${index + 1}</h4>
                             <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-lg bg-[#0e1a4f] p-3 text-white">
                                 <div class="min-w-0 text-center">
                                     <div class="overflow-hidden text-sm font-black">${home ? getTeamProfileLinkMarkup(home, { useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
-                                    <strong class="mt-1 block font-mono text-2xl font-black text-[#f33332]">${aggregateVisible ? aggregateHome : '—'}</strong>
+                                    <strong class="mt-1 block font-mono text-2xl font-black text-[#4dcdff]">${aggregateVisible ? aggregateHome : '—'}</strong>
                                 </div>
                                 <span class="text-xs font-black text-gray-500">:</span>
                                 <div class="min-w-0 text-center">
                                     <div class="overflow-hidden text-sm font-black">${away ? getTeamProfileLinkMarkup(away, { useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
-                                    <strong class="mt-1 block font-mono text-2xl font-black text-[#f33332]">${aggregateVisible ? aggregateAway : '—'}</strong>
+                                    <strong class="mt-1 block font-mono text-2xl font-black text-[#4dcdff]">${aggregateVisible ? aggregateAway : '—'}</strong>
                                 </div>
                             </div>
                             <div class="space-y-2">${renderLeg(firstLeg, 1)}${renderLeg(secondLeg, 2)}</div>
