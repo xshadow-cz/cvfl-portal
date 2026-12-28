@@ -549,7 +549,7 @@ function renderDeductionItems(teams) {
     const deductedTeams = teams.filter(t => t.deducted > 0);
     if (deductedTeams.length === 0) return '';
     return `
-        <div class="space-y-1.5 text-xs">
+        <div class="mt-3 space-y-1.5 text-xs">
             ${deductedTeams.map(dt => `
                 <div class="flex items-center justify-between text-gray-300">
                     <div class="flex items-center space-x-2">
@@ -614,11 +614,12 @@ function getFirstTeamEntries(teams) {
 
 function renderOverviewEntries(entries, numbered, firstPlace = 1) {
     if (!entries.length) return '<p class="min-w-0 flex-1 text-sm text-gray-400">Zatím bez dat.</p>';
-    return `<ol class="grid min-w-0 flex-1 grid-cols-3 gap-x-4">${entries.map((entry, index) => `
-        <li class="flex min-w-0 items-center gap-2 text-sm">
+    // Body zůstávají u názvu týmu; poslední sloupec má body zarovnané doprava
+    return `<ol class="grid min-w-0 flex-1 grid-cols-3 gap-x-8">${entries.map((entry, index) => `
+        <li class="flex min-w-0 items-center gap-2 text-sm last:justify-between">
             ${numbered ? `<span class="w-4 shrink-0 text-center font-bold text-gray-400">${firstPlace + index}</span>` : ''}
             ${entry.logo || '<span class="h-6 w-6 shrink-0" aria-hidden="true"></span>'}
-            <span class="min-w-0 flex-1 truncate font-bold text-white">${entry.name}</span>
+            <span class="min-w-0 truncate font-bold text-white">${entry.name}</span>
             <span class="shrink-0 font-black text-gray-300">${entry.value}</span>
         </li>`).join('')}</ol>`;
 }
@@ -708,7 +709,7 @@ function renderCompetitionOverview() {
         { tab: 'liga1', section: null, title: 'CVFL 1. Liga', logo: getCompetitionLogoMarkup('CVFL 1. Liga', 'h-10 w-10'), accent: '#aefb12', progress: getMatchProgress(getRegularLeagueMatches('CVFL 1. Liga')), winnerEntry: league1Result, entries: getFirstTeamEntries(leagueTeams), numbered: true },
         { tab: 'liga2', section: null, title: 'CVFL 2. Liga', logo: getCompetitionLogoMarkup('CVFL 2. Liga', 'h-10 w-10'), accent: '#05fda3', progress: getMatchProgress(getRegularLeagueMatches('CVFL 2. Liga')), winnerEntry: league2Result, entries: getFirstTeamEntries(league2Teams), numbered: true },
         { tab: 'titul', section: 'nadstavba', title: 'Skupina o titul', logo: getPlayoffGroupLogoMarkup('Skupina o titul', 'h-10 w-10'), accent: '#aefb12', progress: getMatchProgress(getPlayoffGroupMatches('Skupina o titul')), winnerEntry: titleResult, entries: getFirstTeamEntries(titleTeams), numbered: true },
-        { tab: 'udrzeni', section: 'nadstavba', title: 'Skupina o udržení', logo: getPlayoffGroupLogoMarkup('Skupina o udržení', 'h-10 w-10'), accent: '#ee5538', progress: getMatchProgress(getPlayoffGroupMatches('Skupina o udržení')), winnerEntry: relegationResult, entries: getFirstTeamEntries(relegationTeams), numbered: true, firstPlace: 5 },
+        { tab: 'udrzeni', section: 'nadstavba', title: 'Skupina o udržení', logo: getPlayoffGroupLogoMarkup('Skupina o udržení', 'h-10 w-10'), accent: '#ee5538', progress: getMatchProgress(getPlayoffGroupMatches('Skupina o udržení')), winnerEntry: relegationResult, entries: getFirstTeamEntries(relegationTeams.slice(-3)), numbered: true, firstPlace: 5 + Math.max(0, relegationTeams.length - 3) },
         { tab: 'baraz', section: 'baraz', title: 'Baráž o 1. Ligu', logo: getCompetitionLogoMarkup('Baráž o 1. Ligu', 'h-10 w-10'), accent: '#4dcdff', progress: getMatchProgress(barazMatches), winnerEntry: barazResult, entries: barazEntries, numbered: false },
         { tab: 'molcup', section: 'molcup', title: 'MOL Cup', logo: getCompetitionLogoMarkup('MOL Cup', 'h-10 w-10'), accent: '#f33332', progress: { done: molDone, total: MOL_CUP_MATCH_COUNT, percent: Math.round((molDone / MOL_CUP_MATCH_COUNT) * 100) }, entries: molEntries, winnerEntry: molWinnerEntry, numbered: false }
     ].filter(tile => !tile.section || state.competitionVisibility?.[tile.section]);
@@ -737,8 +738,8 @@ export function getDashboardStandings() {
         const titleTeams = getPlayoffGroupTable('Skupina o titul', leagueTeams.slice(0, 4)).teams;
         const relegationTeams = getPlayoffGroupTable('Skupina o udržení', getPlayoffGroupStartingTeams('Skupina o udržení')).teams;
         return [
-            { tab: 'titul', title: 'Skupina o titul', subtitle: ' · Top 4', logo: getPlayoffGroupLogoMarkup('Skupina o titul', 'h-6 w-6'), accent: '#aefb12', teams: titleTeams.slice(0, 4) },
-            { tab: 'udrzeni', title: 'Skupina o udržení', subtitle: '', logo: getPlayoffGroupLogoMarkup('Skupina o udržení', 'h-6 w-6'), accent: '#ee5538', teams: relegationTeams }
+            { tab: 'titul', title: 'Skupina o titul', subtitle: '',logo: getPlayoffGroupLogoMarkup('Skupina o titul', 'h-6 w-6'), accent: '#aefb12', teams: titleTeams.slice(0, 4) },
+            { tab: 'udrzeni', title: 'Skupina o udržení', subtitle: '', firstPlace: 5, logo: getPlayoffGroupLogoMarkup('Skupina o udržení', 'h-6 w-6'), accent: '#ee5538', teams: relegationTeams }
         ];
     }
     return [

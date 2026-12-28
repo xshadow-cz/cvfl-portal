@@ -432,7 +432,7 @@ function renderDashboardLeagueTables() {
                         <tbody class="divide-y divide-[#1e307d]">
                             ${teams.map((team, index) => `
                                 <tr class="hover:bg-[#13236b]/60">
-                                    <td class="p-2 text-center font-sans text-gray-400">${index + 1}.</td>
+                                    <td class="p-2 text-center font-sans text-gray-400">${(league.firstPlace || 1) + index}.</td>
                                     <td class="p-2 font-bold text-white"><div class="max-w-full overflow-hidden">${getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5' })}</div></td>
                                     <td class="p-2 text-right font-sans text-gray-300">${team.played}</td>
                                     <td class="p-2 text-right font-sans text-gray-300">${team.gf}:${team.ga}</td>
