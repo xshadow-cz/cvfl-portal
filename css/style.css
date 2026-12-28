@@ -469,24 +469,17 @@ html.dark table thead.sticky {
     margin: 0 auto;
 }
 
-/* Hlavička profilu začíná hned pod horní navigací: jméno končí na spodní hraně navigace (výška 8rem) */
+/* Hlavička profilu začíná pod horní navigací, aby se s ní nepřekrývala */
 #player-profile-content {
     isolation: isolate;
 }
 
 #player-profile-content .player-profile-hero {
     position: relative;
-    height: 8rem;
-    margin-top: -9.5rem;
+    margin-top: -0.5rem;
 }
 
-@media (max-width: 639px) {
-    #player-profile-content .player-profile-hero {
-        margin-top: -9rem;
-    }
-}
-
-/* Barva týmu je plná až ke spodní hraně hlavičky a krátce do ní mizí (4rem) */
+/* Barva týmu vyplňuje i prostor za navigací, pod hlavičkou krátce mizí (4rem) */
 #player-profile-content .player-profile-hero::before {
     position: absolute;
     z-index: -1;

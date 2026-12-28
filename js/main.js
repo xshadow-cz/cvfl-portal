@@ -14,6 +14,8 @@ import {
     dkAuditLogs
 } from './state.js';
 
+import { updatePageTitle } from './page-title.js';
+
 import {
     openModal,
     closeSpecificModal,
@@ -772,7 +774,6 @@ async function initializeApp() {
     document.body.classList.add('auth-gated');
     if (isAdminSite() || isKomiseSite()) {
         document.body.classList.add(isAdminSite() ? 'admin-site' : 'komise-site');
-        document.title = isAdminSite() ? 'CVFL Administrace' : 'CVFL Disciplinární komise';
         document.getElementById('mobile-nav-toggle')?.classList.add('hidden');
         document.getElementById('mobile-nav-backdrop')?.classList.add('hidden');
         document.getElementById('header-search')?.classList.add('hidden');
@@ -793,7 +794,7 @@ async function initializeApp() {
             headerLogo.alt = isAdminSite() ? 'CVFL Administrace' : 'CVFL Disciplinární komise';
         }
         // Tlačítko PORTAL vedle odhlášení – návrat na portal.cvfl.cz.
-        document.getElementById('header-portal-link')?.classList.remove('hidden');
+        document.getElementById('header-portal-link')?.classList.replace('hidden', 'inline-flex');
         const footerBrand = document.getElementById('site-footer-brand');
         if (footerBrand) footerBrand.href = '/';
     } else if (isPortalSite()) {
@@ -953,6 +954,8 @@ async function initializeApp() {
     renderDashboard();
     updateAdminStats();
     renderDKAuditLogs();
+    // Po načtení dat doplní do titulku jméno hráče nebo týmy zápasu.
+    updatePageTitle();
     startSessionMonitor();
 }
 

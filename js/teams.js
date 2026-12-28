@@ -448,23 +448,24 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
 
     const content = document.getElementById('player-profile-content');
     content.innerHTML = `
-        <div class="player-profile-hero flex items-end gap-4 px-5 sm:px-6" style="--player-team-color:${playerCardBackgroundColor}">
+        <div class="player-profile-hero flex items-center gap-3 sm:gap-4 sm:px-6" style="--player-team-color:${playerCardBackgroundColor}">
             <div class="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-white p-1 shadow-lg sm:h-24 sm:w-24">
                 <img id="player-card-avatar-${player.id}" alt="${escapeTeamName(player.robloxNick)} Roblox avatar" class="hidden h-full w-full rounded-xl bg-[#0e1a4f] object-cover">
                 <div class="flex h-full w-full items-center justify-center rounded-xl bg-[#0e1a4f] text-3xl text-gray-500"><i class="fa-solid fa-user"></i></div>
             </div>
-            <h2 class="min-w-0 break-words text-4xl font-black leading-none text-white sm:text-5xl">${escapeTeamName(player.robloxNick)}</h2>
-        </div>
-        <div class="player-profile-body space-y-4 p-4 text-xs sm:p-6">
-
-            <!-- Tým, Discord a stav pod hlavičkou -->
-            <div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-                <div class="max-w-full overflow-x-auto text-xs font-bold uppercase text-white">
+            <!-- Krajní řádky mají stejnou výšku, takže jméno vychází na střed fotky -->
+            <div class="grid min-h-20 min-w-0 grid-rows-[1fr_auto_1fr] sm:min-h-24">
+                <div class="max-w-full self-start overflow-x-auto text-xs font-bold uppercase text-white">
                     ${team ? getTeamNameMarkup(team, { logoClassName: 'h-4 w-4', className: 'gap-1.5', textClassName: 'text-white' }) : '<span class="whitespace-nowrap">Bez klubu</span>'}
                 </div>
-                <p class="flex min-w-0 items-center gap-1.5 text-xs text-white"><i class="fa-brands fa-discord text-gray-300"></i><span class="truncate">${escapeTeamName(player.discordNick)}</span></p>
-                ${player.isArchived ? '<span class="inline-flex rounded border border-gray-500/40 bg-gray-500/10 px-2 py-1 text-[10px] font-bold uppercase text-gray-300">Archivovaný hráč</span>' : ''}
+                <h2 class="min-w-0 break-words text-xl font-black leading-none text-white sm:text-5xl">${escapeTeamName(player.robloxNick)}</h2>
+                <div class="flex min-w-0 items-center gap-3 self-end">
+                    <p class="flex min-w-0 items-center gap-1.5 text-xs text-white"><i class="fa-brands fa-discord text-gray-300"></i><span class="truncate">${escapeTeamName(player.discordNick)}</span></p>
+                    ${player.isArchived ? '<span class="inline-flex rounded border border-gray-500/40 bg-gray-500/10 px-2 py-0.5 text-[10px] font-bold uppercase text-gray-300">Archivovaný hráč</span>' : ''}
+                </div>
             </div>
+        </div>
+        <div class="player-profile-body space-y-4 p-4 text-xs sm:p-6">
 
             <!-- Útočné statistiky -->
             <div class="grid grid-cols-3 gap-2 p-3 bg-[#13236b] rounded-xl border border-[#1e307d] text-center">
