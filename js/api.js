@@ -26,8 +26,10 @@ const configuredApiOrigin = typeof window.CVFL_API_ORIGIN === 'string'
     ? window.CVFL_API_ORIGIN.trim().replace(/\/+$/, '')
     : '';
 
-// Výchozí adresa směřuje vždy na produkční doménu
-const defaultApiOrigin = 'https://api.portal.cvfl.cz';
+// Na localhostu se používá místní server, jinak produkční doména
+const defaultApiOrigin = ['localhost', '127.0.0.1'].includes(window.location?.hostname)
+    ? window.location.origin
+    : 'https://api.portal.cvfl.cz';
 let API_ORIGIN = configuredApiOrigin || defaultApiOrigin;
 let isBackendConnected = false;
 
@@ -345,30 +347,105 @@ function applyStateData(data) {
     }
 }
 
+// Stav se ukládá i v prohlížeči, takže při další návštěvě stačí stáhnout jen změny.
+const STATE_CACHE_KEY = 'cvfl_state_v1';
+let lastStateJson = '';
+
+export function clearStateCache() {
+    lastStateVersion = '';
+    lastStateJson = '';
+    try {
+        localStorage.removeItem(STATE_CACHE_KEY);
+    } catch {
+        // Úložiště prohlížeče není dostupné
+    }
+}
+
+function restoreStateCache() {
+    if (lastStateJson) return;
+    try {
+        const cached = JSON.parse(localStorage.getItem(STATE_CACHE_KEY));
+        // Data jiného účtu se nepoužijí: každá role vidí něco jiného.
+        if (cached?.owner !== state.currentUser?.discordId) return;
+        lastStateVersion = cached.version;
+        lastStateJson = cached.json;
+    } catch {
+        clearStateCache();
+    }
+}
+
+function storeState(version, data) {
+    lastStateVersion = version || '';
+    lastStateJson = JSON.stringify(data);
+    try {
+        localStorage.setItem(STATE_CACHE_KEY, JSON.stringify({
+            owner: state.currentUser?.discordId,
+            version: lastStateVersion,
+            json: lastStateJson
+        }));
+    } catch {
+        // Plné nebo zakázané úložiště: data zůstanou jen v paměti
+    }
+}
+
+function applyStateDelta(data, { set, patch }) {
+    Object.assign(data, set);
+    for (const [key, { upsert, remove, order }] of Object.entries(patch)) {
+        const items = new Map(data[key].map(item => [item.id, item]));
+        remove.forEach(id => items.delete(id));
+        upsert.forEach(item => items.set(item.id, item));
+        data[key] = order ? order.map(id => items.get(id)) : [...items.values()];
+    }
+    return data;
+}
+
+// Stáhne změny od poslední známé verze. Vrací, zda se data změnila.
+async function fetchState() {
+    const since = lastStateVersion ? `&since=${encodeURIComponent(lastStateVersion)}` : '';
+    const response = await fetchApi(`/state?delta=1${since}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000)
+    });
+    if (response.status === 401) {
+        clearStateCache();
+        window.handleSessionRevoked?.();
+    }
+    if (!response.ok) throw new Error(`Server vrátil stav ${response.status}`);
+    const json = await response.json();
+    if (!json?.success) throw new Error(json?.error || 'Neplatná odpověď serveru.');
+    if (json.unchanged) return false;
+    if (!json.delta) {
+        storeState(json.version, json.data);
+        return true;
+    }
+    try {
+        storeState(json.version, applyStateDelta(JSON.parse(lastStateJson), json.delta));
+    } catch (error) {
+        // Poškozená uložená data: stáhnout všechno znovu
+        clearStateCache();
+        return fetchState();
+    }
+    return true;
+}
+
+// Vždy z čerstvé kopie, aby neuložené úpravy v aplikaci nezměnily uložený stav.
+function applyStoredState() {
+    applyStateData(JSON.parse(lastStateJson));
+    isBackendConnected = true;
+}
+
 /**
- * Načte kompletní stav z backendu při startu aplikace
+ * Načte stav z backendu při startu aplikace
  */
 export async function loadInitialStateFromAPI() {
     try {
-        const response = await fetchApi('/state', {
-            method: 'GET',
-            headers: { Accept: 'application/json' },
-            signal: AbortSignal.timeout(10000)
-        });
-
-        if (!response.ok) {
-            throw new Error(`Server vrátil stav ${response.status}`);
-        }
-
-        const json = await response.json();
-        if (json && json.success && json.data) {
-            lastStateVersion = json.version || '';
-            applyStateData(json.data);
-
-            isBackendConnected = true;
-            console.log(`%c[CVFL API] ✅ Úspěšně připojeno k databázi na ${API_ORIGIN}/api.`, 'color: #aefb12; font-weight: bold;');
-            return true;
-        }
+        restoreStateCache();
+        await fetchState();
+        applyStoredState();
+        console.log(`%c[CVFL API] ✅ Úspěšně připojeno k databázi na ${API_ORIGIN}/api.`, 'color: #aefb12; font-weight: bold;');
+        return true;
     } catch (err) {
         isBackendConnected = false;
         console.error('[CVFL API] Nelze načíst stav z databáze:', err);
@@ -377,27 +454,13 @@ export async function loadInitialStateFromAPI() {
 }
 
 export async function syncStateFromAPIIfChanged() {
-    // Server pošle data jen tehdy, když se od poslední verze změnila.
-    const query = lastStateVersion ? `?since=${encodeURIComponent(lastStateVersion)}` : '';
-    const response = await fetchApi(`/state${query}`, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        cache: 'no-store',
-        signal: AbortSignal.timeout(10000)
-    });
-    if (response.status === 401 && typeof window.handleSessionRevoked === 'function') {
-        window.handleSessionRevoked();
+    try {
+        const changed = await fetchState();
+        if (changed) applyStoredState();
+        return { ok: true, changed };
+    } catch {
         return { ok: false, changed: false };
     }
-    if (!response.ok) return { ok: false, changed: false };
-    const json = await response.json();
-    if (json?.success && json.unchanged) return { ok: true, changed: false };
-    if (!json || !json.success || !json.data) return { ok: false, changed: false };
-
-    lastStateVersion = json.version || '';
-    applyStateData(json.data);
-    isBackendConnected = true;
-    return { ok: true, changed: true };
 }
 
 export async function apiCreateTeam(team) {

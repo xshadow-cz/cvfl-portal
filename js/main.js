@@ -201,6 +201,7 @@ import {
 
 import {
     loadInitialStateFromAPI,
+    clearStateCache,
     syncStateFromAPIIfChanged,
     isApiOnline,
     loadDiscordSession,
@@ -464,6 +465,7 @@ Object.assign(window, {
 async function logoutDiscord() {
     try {
         await apiLogoutDiscord();
+        clearStateCache();
         sessionStorage.removeItem('cvfl_invite_code');
         window.location.reload();
     } catch (error) {
@@ -474,7 +476,6 @@ async function logoutDiscord() {
 window.logoutDiscord = logoutDiscord;
 
 let sessionMonitorInterval = null;
-let sessionCheckInFlight = false;
 let sessionMonitorListenersAttached = false;
 
 function handleSessionRevoked() {
@@ -482,6 +483,7 @@ function handleSessionRevoked() {
         clearInterval(sessionMonitorInterval);
         sessionMonitorInterval = null;
     }
+    clearStateCache();
     if (!state.currentUser) return;
     state.currentUser = null;
     state.availableRoles = [];
@@ -524,22 +526,21 @@ function getLoginUrl(inviteCode = null) {
     return `${getApiOrigin()}/api/auth/discord${query ? `?${query}` : ''}`;
 }
 
-async function verifyActiveSession() {
-    if (!state.currentUser || sessionCheckInFlight) return;
-    sessionCheckInFlight = true;
-    try {
-        const session = await loadDiscordSession();
-        if (!session.authenticated || !Array.isArray(session.roles) || session.roles.length === 0) {
-            handleSessionRevoked();
-        }
-    } catch {
-        // Ignorujeme dočasné síťové výpadky při kontrole na pozadí
-    } finally {
-        sessionCheckInFlight = false;
-    }
-}
-
+// Během zápasu se data kontrolují každých 30 s, jinak stačí jednou za 2 minuty (šetří přenesená data).
+const LIVE_SYNC_MS = 30000;
+const IDLE_SYNC_MS = 120000;
+let lastSyncAt = Date.now();
 let stateSyncInFlight = false;
+
+function hasLiveMatch() {
+    const now = Date.now();
+    return matchesData.some(match => {
+        if (match.status === 'In_Progress') return true;
+        if (match.status === 'Completed') return false;
+        const kickoff = Date.parse(match.matchDate);
+        return now > kickoff - 15 * 60000 && now < kickoff + 3 * 3600000;
+    });
+}
 
 function renderActiveSectionAfterSync() {
     applySystemAnnouncement(state.systemAnnouncement);
@@ -585,6 +586,7 @@ async function syncPortalStateNow() {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) return;
 
     stateSyncInFlight = true;
+    lastSyncAt = Date.now();
     try {
         const result = await syncStateFromAPIIfChanged();
         if (result.ok && result.changed) {
@@ -600,24 +602,19 @@ async function syncPortalStateNow() {
 function startSessionMonitor() {
     if (!sessionMonitorInterval) {
         sessionMonitorInterval = setInterval(() => {
-            if (document.visibilityState === 'visible') {
-                void verifyActiveSession();
-                void syncPortalStateNow();
-            }
-        }, 30000);
+            // Rezerva 1 s, aby kontrolu neposunulo nepřesné časování.
+            const due = Date.now() - lastSyncAt >= (hasLiveMatch() ? LIVE_SYNC_MS : IDLE_SYNC_MS) - 1000;
+            if (document.visibilityState === 'visible' && due) void syncPortalStateNow();
+        }, LIVE_SYNC_MS);
     }
     if (!sessionMonitorListenersAttached) {
         sessionMonitorListenersAttached = true;
-        window.addEventListener('focus', () => {
-            void verifyActiveSession();
-            void syncPortalStateNow();
-        });
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') {
-                void verifyActiveSession();
-                void syncPortalStateNow();
-            }
-        });
+        // Po návratu na kartu zkontrolovat hned, ale ne víckrát za 10 s (focus a visibilitychange chodí spolu).
+        const syncOnReturn = () => {
+            if (document.visibilityState === 'visible' && Date.now() - lastSyncAt >= 10000) void syncPortalStateNow();
+        };
+        window.addEventListener('focus', syncOnReturn);
+        document.addEventListener('visibilitychange', syncOnReturn);
     }
 }
 
@@ -863,6 +860,7 @@ async function initializeApp() {
         return;
     }
     if (!session.authenticated) {
+        clearStateCache();
         authTitle.textContent = 'Přihlášení do CVFL portálu';
         authMessage.textContent = 'Pro pokračování se přihlaste svým Discord účtem.';
         loginLink.classList.remove('hidden');

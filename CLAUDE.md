@@ -47,9 +47,11 @@ The server keeps the data in memory and assumes a single instance:
 
 ### Frontend data flow
 
-`/api/state` returns almost the whole dataset. `js/api.js` copies it into the shared mutable arrays in `js/state.js`, and each tab module renders from those. `js/main.js` polls every 30 s with `?since=<version>` and re-renders on change. Inline `onclick` handlers only work for functions exposed on `window` in `main.js`.
+`/api/state` returns almost the whole dataset. `js/api.js` copies it into the shared mutable arrays in `js/state.js`, and each tab module renders from those. `js/main.js` polls with `?since=<version>&delta=1` (every 30 s during a match, otherwise every 2 min) and re-renders on change. The server answers with only the changed items (`buildStateDelta`; arrays are diffed by item `id`), and the client keeps the last state in `localStorage` across visits. Render bandwidth is limited, so keep polled responses small. Inline `onclick` handlers only work for functions exposed on `window` in `main.js`.
 
-`js/api.js` defaults to the **production** API (`https://api.portal.cvfl.cz`). For local work, set `window.CVFL_API_ORIGIN` before `main.js` loads, or the local page talks to production.
+`js/api.js` uses the page's own origin on `localhost` and the production API (`https://api.portal.cvfl.cz`) elsewhere.
+
+Test login without Discord: run `npm start` and open `http://localhost:3000/api/auth/dev` (signs in as the owner). The route exists only with `NODE_ENV=development` and no `DATABASE_URL`.
 
 ### Hosts, auth and roles
 

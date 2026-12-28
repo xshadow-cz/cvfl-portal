@@ -1539,6 +1539,14 @@ async function resolveAuthenticatedUser(req) {
     );
 }
 
+function setSessionCookies(req, res, token) {
+    res.setHeader('Set-Cookie', [
+        `cvfl_session_v2=${token}; ${authCookieOptions(30 * 24 * 60 * 60, req)}`,
+        `cvfl_session=; ${authCookieOptions(0, req)}`,
+        `cvfl_session=; ${authCookieOptions(0, req).replace(/;\s*Domain=[^;]+/, '')}`
+    ]);
+}
+
 async function requireAuthenticated(req, res, next) {
     try {
         res.set('Cache-Control', 'no-store');
@@ -1567,6 +1575,7 @@ async function requireAuthenticated(req, res, next) {
                 : new Date(`${String(user.expires_at).replace(' ', 'T')}Z`);
             if (!(storedExpiry.getTime() > Date.now() + 29 * 24 * 60 * 60 * 1000)) {
                 await dbRun('UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?', [expiresAt, tokenHash]);
+                setSessionCookies(req, res, token);
             }
             session = {
                 version,
@@ -1578,11 +1587,8 @@ async function requireAuthenticated(req, res, next) {
             authCache.set(tokenHash, session);
         }
         const { user } = session;
-        res.setHeader('Set-Cookie', [
-            `cvfl_session_v2=${token}; ${authCookieOptions(30 * 24 * 60 * 60, req)}`,
-            `cvfl_session=; ${authCookieOptions(0, req)}`,
-            `cvfl_session=; ${authCookieOptions(0, req).replace(/;\s*Domain=[^;]+/, '')}`
-        ]);
+        // Cookie se neposílá s každou odpovědí (šetří data), jen při prodloužení a přechodu ze starého názvu.
+        if (!cookies.cvfl_session_v2) setSessionCookies(req, res, token);
         req.auth = {
             discordId: user.discord_id,
             username: user.username,
@@ -1863,6 +1869,30 @@ app.get('/api/auth/discord/callback', async (req, res) => {
         res.redirect(authErrorUrl(code, returnTo));
     }
 });
+
+// Testovací přihlášení bez Discordu: jen vývoj, jen lokální SQLite a jen z tohoto počítače.
+if (process.env.NODE_ENV === 'development' && !process.env.DATABASE_URL) {
+    app.get('/api/auth/dev', async (req, res) => {
+        const isLocal = ['localhost', '127.0.0.1'].includes(req.hostname) &&
+            ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) &&
+            !req.headers['x-forwarded-for'];
+        if (!isLocal) return res.sendStatus(404);
+        try {
+            const token = crypto.randomBytes(32).toString('hex');
+            await dbRun('INSERT OR IGNORE INTO discord_users (discord_id, username) VALUES (?, ?)', [OWNER_DISCORD_ID, 'Test']);
+            await dbRun(
+                "INSERT INTO auth_sessions (token_hash, discord_id, expires_at) VALUES (?, ?, datetime('now', '+30 days'))",
+                [crypto.createHash('sha256').update(token).digest('hex'), OWNER_DISCORD_ID]
+            );
+            // Bez Secure a Domain, lokálně běží jen HTTP.
+            res.setHeader('Set-Cookie', `cvfl_session_v2=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`);
+            res.redirect('/');
+        } catch (error) {
+            console.error('Testovací přihlášení selhalo:', error.message);
+            res.status(500).send('Testovací přihlášení selhalo.');
+        }
+    });
+}
 
 app.get('/api/auth/me', requireAuthenticated, (req, res) => {
     res.json({
@@ -2448,7 +2478,68 @@ async function sendCachedImage(req, res, { cache, id, row, sql, decode, type }) 
     res.send(cached.image);
 }
 
+// Historie odeslaných verzí stavu (jen otisky), aby klient dostal pouze to, co se od jeho verze změnilo.
+// Po restartu serveru je prázdná a klient jednou stáhne všechno.
+const STATE_HISTORY_LIMIT = 200;
+const stateHistory = new Map();
+const sectionManifests = new Map();
+
+const hashOf = text => crypto.createHash('sha1').update(text).digest('base64');
+
+function buildStateManifest(payload) {
+    return Object.fromEntries(Object.entries(payload).map(([key, value]) => {
+        const hash = hashOf(JSON.stringify(value));
+        const cacheKey = `${key}:${hash}`;
+        let section = sectionManifests.get(cacheKey);
+        if (!section) {
+            // Po položkách lze posílat jen pole, kde má každá položka jedinečné id.
+            let items = null;
+            if (Array.isArray(value) && value.every(item => item?.id != null)) {
+                items = new Map(value.map(item => [item.id, hashOf(JSON.stringify(item))]));
+                if (items.size !== value.length) items = null;
+            }
+            section = { hash, items };
+            if (sectionManifests.size >= 1000) sectionManifests.clear();
+            sectionManifests.set(cacheKey, section);
+        }
+        return [key, section];
+    }));
+}
+
+function rememberStateVersion(version, manifest) {
+    stateHistory.delete(version);
+    stateHistory.set(version, manifest);
+    if (stateHistory.size > STATE_HISTORY_LIMIT) stateHistory.delete(stateHistory.keys().next().value);
+}
+
+function buildStateDelta(previous, current, payload) {
+    const set = {};
+    const patch = {};
+    for (const [key, section] of Object.entries(current)) {
+        const old = previous[key];
+        if (old?.hash === section.hash) continue;
+        if (!old?.items || !section.items) {
+            set[key] = payload[key];
+            continue;
+        }
+        const kept = [...old.items.keys()].filter(id => section.items.has(id));
+        const added = [...section.items.keys()].filter(id => !old.items.has(id));
+        const order = [...section.items.keys()];
+        patch[key] = {
+            upsert: payload[key].filter(item => old.items.get(item.id) !== section.items.get(item.id)),
+            remove: [...old.items.keys()].filter(id => !section.items.has(id)),
+            // Pořadí se posílá jen tehdy, když ho klient neodvodí sám.
+            ...(isDeepStrictEqual([...kept, ...added], order) ? {} : { order })
+        };
+    }
+    return { set, patch };
+}
+
 app.get('/api/state', async (req, res) => {
+    // Uživatel bez role nemá přístup; klient podle 401 ukončí relaci.
+    if (!req.auth.roles.length) {
+        return res.status(401).json({ success: false, error: 'Přístup k portálu byl odebrán.' });
+    }
     try {
         const {
             teamsRaw, stadiumsRaw, playersRaw, trainersRaw, refereesRaw, allMatchesRaw,
@@ -2736,7 +2827,13 @@ app.get('/api/state', async (req, res) => {
         };
         const body = JSON.stringify(payload);
         const version = crypto.createHash('sha1').update(body).digest('hex');
+        const manifest = stateHistory.get(version) || buildStateManifest(payload);
+        rememberStateVersion(version, manifest);
         if (req.query.since === version) return res.json({ success: true, unchanged: true });
+        const previous = req.query.delta === '1' && stateHistory.get(req.query.since);
+        if (previous) {
+            return res.json({ success: true, version, delta: buildStateDelta(previous, manifest, payload) });
+        }
         res.type('json').send(`{"success":true,"version":"${version}","data":${body}}`);
     } catch (err) {
         console.error('Chyba při načítání stavu:', err);
