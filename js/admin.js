@@ -7,7 +7,7 @@ import { showToast, openConfirmModal } from './ui.js';
 import { logDKAction } from './disciplinary.js';
 import { renderMatches } from './matches.js';
 import { renderDashboard } from './dashboard.js';
-import { renderCompetitions, switchCompTab, getPlayoffGroupStartingTeams } from './competitions.js';
+import { renderCompetitions, switchCompTab, getPlayoffGroupStartingTeams, COMPETITION_SECTION_TABS } from './competitions.js';
 import { renderTeamManagersDropdown } from './navigation.js';
 import { renderRefereeAssignments } from './referees.js';
 import { renderTeams } from './teams.js';
@@ -296,13 +296,13 @@ export async function toggleExtraSection(secId, isShown) {
     }
 
     const checkbox = document.getElementById(`toggle-sec-${secId}`);
-    const btn = document.getElementById(`comp-btn-${secId}`);
+    const sectionTabs = COMPETITION_SECTION_TABS[secId];
     if (checkbox) checkbox.disabled = true;
     try {
         const visible = await apiSetCompetitionVisibility(secId, Boolean(isShown));
         state.competitionVisibility[secId] = visible;
-        if (btn) btn.classList.toggle('hidden', !visible);
-        if (!visible && state.activeCompTab === secId) {
+        sectionTabs.forEach(tab => document.getElementById(`comp-btn-${tab}`)?.classList.toggle('hidden', !visible));
+        if (!visible && sectionTabs.includes(state.activeCompTab)) {
             switchCompTab('liga1');
         } else {
             renderCompetitions();
@@ -320,12 +320,11 @@ export function renderAdmin() {
     updateAdminStats();
     updateCreateMatchTeams();
     updateCreateMatchStadiumSelect();
-    ['nadstavba', 'baraz', 'molcup'].forEach(section => {
+    Object.entries(COMPETITION_SECTION_TABS).forEach(([section, tabs]) => {
         const checkbox = document.getElementById(`toggle-sec-${section}`);
-        const button = document.getElementById(`comp-btn-${section}`);
         const isShown = Boolean(state.competitionVisibility[section]);
         if (checkbox) checkbox.checked = isShown;
-        if (button) button.classList.toggle('hidden', !isShown);
+        tabs.forEach(tab => document.getElementById(`comp-btn-${tab}`)?.classList.toggle('hidden', !isShown));
     });
 
     const selectTrainerTeam = document.getElementById('admin-add-trainer-team');
