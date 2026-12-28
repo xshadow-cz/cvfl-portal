@@ -2653,6 +2653,116 @@ function buildStateDelta(previous, current, payload) {
     return { set, patch };
 }
 
+function buildRefereeMatchStats(allMatchesRaw) {
+    const refereeMatchStats = new Map();
+    for (const match of allMatchesRaw) {
+        if (!['Completed', 'In_Progress'].includes(match.status)) continue;
+        const assignedReferees = [...new Set([match.referee, match.fourth_ref, match.var].filter(Boolean))];
+        if (!assignedReferees.length) continue;
+
+        let events = [];
+        try {
+            events = JSON.parse(match.events_json || '[]');
+        } catch (error) {
+            console.warn(`Události zápasu ${match.id} nelze načíst pro profil rozhodčího:`, error.message);
+        }
+        if (!Array.isArray(events)) events = [];
+        const matchStats = {
+            match: {
+                id: match.id,
+                homeTeamId: match.home_team_id,
+                awayTeamId: match.away_team_id,
+                homeScore: match.home_score,
+                awayScore: match.away_score,
+                status: match.status,
+                competition: match.competition,
+                matchDate: match.match_date
+            },
+            yellowCards: events.filter(event =>
+                ['Yellow_Card', 'Second_Yellow_Card'].includes(event.type)
+            ).length,
+            redCards: events.filter(event =>
+                ['Red_Card', 'Second_Yellow_Card'].includes(event.type)
+            ).length,
+            penalties: events.filter(event =>
+                event.type === 'Goal' && event.goalType === 'Penalty'
+            ).length
+        };
+        const timestamp = match.match_date && match.match_date !== 'TBA'
+            ? Date.parse(match.match_date)
+            : 0;
+        matchStats.timestamp = Number.isFinite(timestamp) ? timestamp : 0;
+
+        for (const refereeName of assignedReferees) {
+            const profile = refereeMatchStats.get(refereeName) || {
+                appearances: 0,
+                yellowCards: 0,
+                redCards: 0,
+                penalties: 0,
+                matches: []
+            };
+            profile.appearances++;
+            profile.yellowCards += matchStats.yellowCards;
+            profile.redCards += matchStats.redCards;
+            profile.penalties += matchStats.penalties;
+            profile.matches.push(matchStats);
+            refereeMatchStats.set(refereeName, profile);
+        }
+    }
+    for (const profile of refereeMatchStats.values()) {
+        profile.matches.sort((a, b) => b.timestamp - a.timestamp || b.match.id - a.match.id);
+        profile.matches = profile.matches.slice(0, 10).map(({ timestamp, ...item }) => item);
+    }
+    return refereeMatchStats;
+}
+
+function toRefereeProfile(r, refereeMatchStats, viewerDiscordId) {
+    const matchStats = refereeMatchStats.get(r.roblox_nick) || {
+        appearances: 0,
+        yellowCards: 0,
+        redCards: 0,
+        penalties: 0,
+        matches: []
+    };
+    return {
+        id: r.id,
+        robloxNick: r.roblox_nick,
+        discordNick: r.discord_nick,
+        license: r.license,
+        status: r.status,
+        suspensionReason: r.suspension_reason || '',
+        isDelegate: Boolean(r.is_delegate),
+        isRegistered: Boolean(r.has_active_account),
+        isCurrentUser: r.discord_id === viewerDiscordId,
+        matchStats: {
+            appearances: matchStats.appearances,
+            yellowCards: matchStats.yellowCards,
+            redCards: matchStats.redCards,
+            penalties: matchStats.penalties
+        },
+        matchHistory: matchStats.matches
+    };
+}
+
+// Profil jednoho rozhodčího z nominace; dostupný každé roli (celý seznam ne).
+app.get('/api/referees/profile', async (req, res) => {
+    if (!req.auth.roles.length) {
+        return res.status(403).json({ success: false, error: 'Nemáte přístup k profilům rozhodčích.' });
+    }
+    try {
+        const { refereesRaw, allMatchesRaw } = await loadStateSnapshot();
+        const referee = refereesRaw.find(row => row.roblox_nick === req.query.name);
+        if (!referee) return res.status(404).json({ success: false, error: 'Rozhodčí nebyl nalezen.' });
+        res.json({
+            success: true,
+            referee: toRefereeProfile(referee, buildRefereeMatchStats(allMatchesRaw), req.auth.discordId)
+        });
+    } catch (err) {
+        console.error('Profil rozhodčího se nepodařilo načíst:', err.message);
+        res.status(500).json({ success: false, error: 'Profil rozhodčího se nepodařilo načíst.' });
+    }
+});
+
 app.get('/api/state', async (req, res) => {
     // Uživatel bez role nemá přístup; klient podle 401 ukončí relaci.
     if (!req.auth.roles.length) {
@@ -2664,65 +2774,7 @@ app.get('/api/state', async (req, res) => {
             suspensionsRaw, servedRaw, deductionsRaw, settingsRaw
         } = await loadStateSnapshot();
         const matchesRaw = allMatchesRaw;
-        const refereeMatchStats = new Map();
-        for (const match of allMatchesRaw) {
-            if (!['Completed', 'In_Progress'].includes(match.status)) continue;
-            const assignedReferees = [...new Set([match.referee, match.fourth_ref, match.var].filter(Boolean))];
-            if (!assignedReferees.length) continue;
-
-            let events = [];
-            try {
-                events = JSON.parse(match.events_json || '[]');
-            } catch (error) {
-                console.warn(`Události zápasu ${match.id} nelze načíst pro profil rozhodčího:`, error.message);
-            }
-            if (!Array.isArray(events)) events = [];
-            const matchStats = {
-                match: {
-                    id: match.id,
-                    homeTeamId: match.home_team_id,
-                    awayTeamId: match.away_team_id,
-                    homeScore: match.home_score,
-                    awayScore: match.away_score,
-                    status: match.status,
-                    competition: match.competition,
-                    matchDate: match.match_date
-                },
-                yellowCards: events.filter(event =>
-                    ['Yellow_Card', 'Second_Yellow_Card'].includes(event.type)
-                ).length,
-                redCards: events.filter(event =>
-                    ['Red_Card', 'Second_Yellow_Card'].includes(event.type)
-                ).length,
-                penalties: events.filter(event =>
-                    event.type === 'Goal' && event.goalType === 'Penalty'
-                ).length
-            };
-            const timestamp = match.match_date && match.match_date !== 'TBA'
-                ? Date.parse(match.match_date)
-                : 0;
-            matchStats.timestamp = Number.isFinite(timestamp) ? timestamp : 0;
-
-            for (const refereeName of assignedReferees) {
-                const profile = refereeMatchStats.get(refereeName) || {
-                    appearances: 0,
-                    yellowCards: 0,
-                    redCards: 0,
-                    penalties: 0,
-                    matches: []
-                };
-                profile.appearances++;
-                profile.yellowCards += matchStats.yellowCards;
-                profile.redCards += matchStats.redCards;
-                profile.penalties += matchStats.penalties;
-                profile.matches.push(matchStats);
-                refereeMatchStats.set(refereeName, profile);
-            }
-        }
-        for (const profile of refereeMatchStats.values()) {
-            profile.matches.sort((a, b) => b.timestamp - a.timestamp || b.match.id - a.match.id);
-            profile.matches = profile.matches.slice(0, 10).map(({ timestamp, ...item }) => item);
-        }
+        const refereeMatchStats = buildRefereeMatchStats(allMatchesRaw);
         const settings = new Map(settingsRaw.map(setting => [setting.key, setting.value]));
         const competitionVisibilitySettings = settingsRaw.filter(setting => setting.key.startsWith('competition_visibility_'));
         const servedCounts = new Map(servedRaw.map(row => [row.suspension_id, Number(row.count)]));
@@ -2772,33 +2824,7 @@ app.get('/api/state', async (req, res) => {
             isArchived: Boolean(p.is_archived)
         }));
 
-        const referees = refereesRaw.map(r => {
-            const matchStats = refereeMatchStats.get(r.roblox_nick) || {
-                appearances: 0,
-                yellowCards: 0,
-                redCards: 0,
-                penalties: 0,
-                matches: []
-            };
-            return {
-                id: r.id,
-                robloxNick: r.roblox_nick,
-                discordNick: r.discord_nick,
-                license: r.license,
-                status: r.status,
-                suspensionReason: r.suspension_reason || '',
-                isDelegate: Boolean(r.is_delegate),
-                isRegistered: Boolean(r.has_active_account),
-                isCurrentUser: r.discord_id === req.auth.discordId,
-                matchStats: {
-                    appearances: matchStats.appearances,
-                    yellowCards: matchStats.yellowCards,
-                    redCards: matchStats.redCards,
-                    penalties: matchStats.penalties
-                },
-                matchHistory: matchStats.matches
-            };
-        });
+        const referees = refereesRaw.map(r => toRefereeProfile(r, refereeMatchStats, req.auth.discordId));
         const canViewRefereeDirectory = req.auth.roles.some(role =>
             ['Admin', 'Referee_Manager', 'DK', 'Delegate'].includes(role)
         );
