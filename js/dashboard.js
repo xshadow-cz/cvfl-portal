@@ -451,6 +451,22 @@ function renderDashboardLeagueTables() {
     });
 }
 
+let stadiumBackgroundObserver = null;
+
+// Pozadí se stáhne až ve chvíli, kdy se k němu uživatel doscrolluje.
+function setStadiumBackground(container, url) {
+    stadiumBackgroundObserver?.disconnect();
+    const value = `url("${url}")`;
+    if (container.style.getPropertyValue('--dashboard-stadium-image') === value) return;
+    container.style.removeProperty('--dashboard-stadium-image');
+    stadiumBackgroundObserver = new IntersectionObserver((entries, observer) => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        container.style.setProperty('--dashboard-stadium-image', value);
+        observer.disconnect();
+    }, { rootMargin: '200px' });
+    stadiumBackgroundObserver.observe(container);
+}
+
 function renderDashboardNextMatch(match) {
     const container = document.getElementById('dashboard-next-match');
     if (!container) return;
@@ -459,7 +475,7 @@ function renderDashboardNextMatch(match) {
         nextMatchCountdownInterval = null;
     }
     if (!match) {
-        container.style.setProperty('--dashboard-stadium-image', 'url("/assets/juliska.webp")');
+        setStadiumBackground(container, '/assets/juliska.webp');
         container.innerHTML = `
             <div class="dashboard-next-match-empty">
                 <div>
@@ -474,7 +490,7 @@ function renderDashboardNextMatch(match) {
     const away = teamsData.find(team => team.id === match.awayTeamId);
     const stadium = stadiumsData.find(item => item.name === match.stadium && item.hasImage);
     const backgroundImage = stadium ? getStadiumImageUrl(stadium) : '/assets/juliska.webp';
-    container.style.setProperty('--dashboard-stadium-image', `url("${backgroundImage}")`);
+    setStadiumBackground(container, backgroundImage);
     const matchDate = new Date(match.matchDate);
     const validDate = !Number.isNaN(matchDate.getTime());
     const localizedDate = validDate

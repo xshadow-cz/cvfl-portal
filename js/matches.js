@@ -1117,7 +1117,7 @@ function renderMatchStadiumOptions(match) {
     const availableStadiums = stadiumsData.filter(stadium => stadium.hasImage);
     const selectedOption = selectedStadium?.hasImage
         ? ''
-        : `<option value="${escapeTeamName(currentStadium)}" selected disabled>${escapeTeamName(currentStadium === 'TBD' || currentStadium === 'TBA' ? 'Stadion nevybrán' : `${currentStadium} — chybí WebP`)}</option>`;
+        : `<option value="${escapeTeamName(currentStadium)}" selected disabled>${escapeTeamName(currentStadium === 'TBD' || currentStadium === 'TBA' ? 'Stadion nevybrán' : `${currentStadium} — chybí obrázek`)}</option>`;
     return selectedOption + availableStadiums.map(stadium =>
         `<option value="${escapeTeamName(stadium.name)}" ${stadium.name === currentStadium ? 'selected' : ''}>${escapeTeamName(stadium.name)}</option>`
     ).join('');

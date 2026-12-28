@@ -589,7 +589,7 @@ html.dark table tbody > tr + tr {
             #050608 100%
         ),
         linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
-        var(--dashboard-stadium-image, url('/assets/juliska.webp'));
+        var(--dashboard-stadium-image, none);
     background-position: center, center, center bottom;
     background-repeat: no-repeat;
     background-size: 100% 100%, 100% 100%, cover;

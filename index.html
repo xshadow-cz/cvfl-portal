@@ -506,13 +506,14 @@
 
             <section class="admin-section space-y-4 role-perm-admin">
                 <h2><i class="fa-solid fa-stadium"></i> Stadiony</h2>
-                <p class="text-xs text-gray-400">Přidejte stadion s obrázkem WebP. Obrázek se použije jako pozadí nejbližšího utkání.</p>
-                <form onsubmit="submitAdminAddStadium(event)" class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
+                <p class="text-xs text-gray-400">Přidejte stadion a vyberte obrázek ze složky assets/stadiums. Použije se jako pozadí nejbližšího utkání.</p>
+                <form onsubmit="submitAdminAddStadium(event)" class="grid grid-cols-1 gap-2">
                     <input id="admin-add-stadium-name" type="text" required maxlength="100" placeholder="Název stadionu" aria-label="Název stadionu" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">
-                    <label class="text-xs text-gray-300">Obrázek stadionu (WebP, do 5 MB)
-                        <input id="admin-add-stadium-image" type="file" accept="image/webp,.webp" required class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-1.5 text-white">
-                    </label>
-                    <button type="submit" class="px-4 py-2 bg-[#aefb12] text-[#13236b] font-black rounded-lg"><i class="fa-solid fa-plus mr-1"></i> Uložit stadion</button>
+                    <fieldset>
+                        <legend class="text-xs text-gray-300">Obrázek stadionu</legend>
+                        <div id="admin-add-stadium-image" class="mt-1 grid max-h-64 grid-cols-2 gap-2 overflow-y-auto rounded border border-[#1e307d] bg-[#13236b] p-2 sm:grid-cols-4"></div>
+                    </fieldset>
+                    <button type="submit" class="justify-self-start px-4 py-2 bg-[#aefb12] text-[#13236b] font-black rounded-lg"><i class="fa-solid fa-plus mr-1"></i> Uložit stadion</button>
                 </form>
                 <div id="admin-stadiums-list" class="space-y-2"></div>
             </section>
@@ -529,8 +530,8 @@
                     <label class="text-xs text-gray-300">Barva
                         <input id="admin-add-team-color" type="color" value="#13236b" aria-label="Barva týmu" class="mt-1 h-10 w-full rounded border border-[#1e307d] bg-[#13236b] p-1">
                     </label>
-                    <label class="text-xs text-gray-300">Logo týmu (čtvercové PNG, do 1 MB)
-                        <input id="admin-add-team-logo" type="file" accept="image/png,.png" class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-1.5 text-white">
+                    <label class="text-xs text-gray-300">Logo týmu (čtvercový obrázek)
+                        <input id="admin-add-team-logo" type="file" accept="image/*" class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-1.5 text-white">
                     </label>
                     <button type="submit" class="px-4 py-2 bg-[#aefb12] text-[#13236b] font-black rounded-lg"><i class="fa-solid fa-plus mr-1"></i> Přidat tým</button>
                 </form>
@@ -924,8 +925,6 @@
     <script type="module" src="/js/main.js"></script>
 </body>
 <!-- 1. Načtení knihovny Supabase -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <!-- 2. Načtení vašehoskriptu -->
-<script src="/js/supabase.js"></script>
 </html>

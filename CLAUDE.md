@@ -35,11 +35,14 @@ One Express backend (`server.js`, all routes and logic) and a vanilla ES-module 
 
 The server keeps the data in memory and assumes a single instance:
 
-- `loadStateSnapshot()` holds the rows behind `/api/state`; images are cached per `updated_at`; sessions and roles are cached in `authCache`.
+- `cachedQuery()` caches each query separately (the `/api/state` ones are in `STATE_QUERIES`) and reloads it only when one of its listed tables is written. A new query or joined table must be added to that list, and a new `ON DELETE` foreign key to `DELETE_CASCADES`.
+- A single-row `UPDATE matches ... WHERE id = ?` outside a transaction refetches only that match.
 - Invalidation is automatic only for writes through `dbRun`. Raw `dbClient` writes must call `invalidateStateCache()` (and bump `authVersion` if permissions change).
+- Bot syncs skip the database when the bot payload and the relevant tables are unchanged (full pass every 30 min). Manual edits in the database show up within 30 min.
 - A new table that affects permissions belongs in `TABLES_AFFECTING_AUTH`.
 - An update that replaces an image must also set `updated_at`.
-- Do not select `teams.logo` or `stadiums.image_data` in list queries.
+- Do not select `teams.logo` in list queries.
+- Stadium images are files in `assets/stadiums/`; the database stores only the filename (`stadiums.image_file`). The legacy `image_data` column is cleared on startup.
 - Periodic jobs should write only rows that changed, or they flush the cache every cycle.
 
 ### Frontend data flow

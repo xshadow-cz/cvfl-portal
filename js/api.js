@@ -36,7 +36,7 @@ export function getApiOrigin() {
 }
 
 export function getStadiumImageUrl(stadium) {
-    return `${API_ORIGIN}/api/stadiums/${encodeURIComponent(stadium.id)}/image?v=${encodeURIComponent(stadium.imageVersion ?? '')}`;
+    return `/assets/stadiums/${encodeURIComponent(stadium.imageFile)}`;
 }
 
 export async function apiSetCompetitionVisibility(section, visible) {
@@ -423,6 +423,10 @@ export async function apiUpdateTeam(team) {
 
 export async function apiDeleteTeam(teamId) {
     await requestJSON(`/teams/${teamId}`, { method: 'DELETE' });
+}
+
+export async function apiGetStadiumImages() {
+    return (await requestJSON('/stadium-images')).images;
 }
 
 export async function apiCreateStadium(stadium) {

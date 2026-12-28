@@ -18,7 +18,7 @@ import {
 } from './team-logo.js';
 import {
     apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTrainer, apiCreateTeam,
-    apiUpdateTeam, apiDeleteTeam, apiCreateStadium, apiDeleteStadium, getStadiumImageUrl, apiGetDiscordUsers, apiSetDiscordUserRoles,
+    apiUpdateTeam, apiDeleteTeam, apiCreateStadium, apiDeleteStadium, getStadiumImageUrl, apiGetStadiumImages, apiGetDiscordUsers, apiSetDiscordUserRoles,
     apiCreateDiscordInvite, apiRevokeDiscordUserAccess, apiGetDiscordInvites, apiRevokeDiscordInvite,
     apiGetDiscordUser, apiGetAdminAuditLogs,
     apiSetCompetitionVisibility
@@ -78,7 +78,7 @@ function updateCreateMatchStadiumSelect() {
     const select = document.getElementById('create-match-stadium');
     if (!select) return;
     const availableStadiums = stadiumsData.filter(stadium => stadium.hasImage);
-    select.innerHTML = `<option value="">${availableStadiums.length ? 'Vyberte stadion' : 'Nejprve přidejte stadion s WebP'}</option>` +
+    select.innerHTML = `<option value="">${availableStadiums.length ? 'Vyberte stadion' : 'Nejprve přidejte stadion s obrázkem'}</option>` +
         availableStadiums.map(stadium => `<option value="${escapeTeamName(stadium.name)}">${escapeTeamName(stadium.name)}</option>`).join('');
     select.disabled = availableStadiums.length === 0;
 }
@@ -93,7 +93,7 @@ export async function submitCreateMatch() {
     const awayId = parseInt(document.getElementById('create-match-away').value);
 
     if (!stadiumVal) {
-        showToast('Před vytvořením utkání vyberte stadion s obrázkem WebP.', true);
+        showToast('Před vytvořením utkání vyberte stadion s obrázkem.', true);
         return;
     }
     if (homeId === awayId) {
@@ -153,64 +153,59 @@ export async function submitCreateMatch() {
     renderAdminMatchesDeleteList();
 }
 
-async function readStadiumWebp(input) {
-    const file = input?.files?.[0];
-    if (!file) throw new Error('Vyberte obrázek stadionu ve formátu WebP.');
-    if (!/\.webp$/i.test(file.name) || file.size > 5_000_000) {
-        throw new Error('Obrázek stadionu musí být WebP do 5 MB.');
-    }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const signature = bytes.length >= 12 &&
-        String.fromCharCode(...bytes.subarray(0, 4)) === 'RIFF' &&
-        String.fromCharCode(...bytes.subarray(8, 12)) === 'WEBP';
-    if (!signature) throw new Error('Vybraný soubor není platný obrázek WebP.');
+let stadiumImageFiles = null;
+let stadiumImagesLoading = false;
+
+// Seznam souborů se mění jen nasazením, stačí ho načíst jednou.
+async function loadStadiumImagePicker() {
+    const picker = document.getElementById('admin-add-stadium-image');
+    if (!picker || stadiumImageFiles || stadiumImagesLoading || state.currentUserRole !== 'Admin') return;
+    stadiumImagesLoading = true;
     try {
-        const bitmap = await createImageBitmap(file);
-        bitmap.close();
-    } catch {
-        throw new Error('Obrázek WebP se nepodařilo načíst.');
+        stadiumImageFiles = await apiGetStadiumImages();
+        picker.innerHTML = stadiumImageFiles.length
+            ? stadiumImageFiles.map(file => `
+                <label class="cursor-pointer">
+                    <input type="radio" name="stadium-image" value="${escapeTeamName(file)}" class="peer sr-only">
+                    <span class="block rounded-lg border-2 border-transparent p-1 peer-checked:border-[#aefb12] peer-focus-visible:border-white">
+                        <img src="${escapeTeamName(getStadiumImageUrl({ imageFile: file }))}" alt="" loading="lazy" decoding="async" class="h-20 w-full rounded object-cover">
+                        <span class="block truncate text-xs text-gray-300">${escapeTeamName(file)}</span>
+                    </span>
+                </label>`).join('')
+            : '<p class="col-span-full p-3 text-center text-xs text-amber-300">Ve složce assets/stadiums nejsou žádné obrázky.</p>';
+    } catch (error) {
+        picker.innerHTML = `<p class="col-span-full p-3 text-center text-xs text-red-300">Obrázky se nepodařilo načíst: ${escapeTeamName(error.message)}</p>`;
+    } finally {
+        stadiumImagesLoading = false;
     }
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-            if (typeof reader.result !== 'string') {
-                reject(new Error('Obrázek stadionu se nepodařilo načíst.'));
-                return;
-            }
-            const payload = reader.result.split(',', 2)[1];
-            if (!payload) {
-                reject(new Error('Obrázek stadionu se nepodařilo načíst.'));
-                return;
-            }
-            resolve(`data:image/webp;base64,${payload}`);
-        };
-        reader.onerror = () => reject(new Error('Obrázek stadionu se nepodařilo načíst.'));
-        reader.readAsDataURL(file);
-    });
 }
 
 export async function submitAdminAddStadium(event) {
     event.preventDefault();
     const nameInput = document.getElementById('admin-add-stadium-name');
-    const imageInput = document.getElementById('admin-add-stadium-image');
+    const selected = document.querySelector('input[name="stadium-image"]:checked');
     const name = nameInput.value.trim();
     if (!name) {
         showToast('Zadejte název stadionu.', true);
         return;
     }
+    if (!selected) {
+        showToast('Vyberte obrázek stadionu.', true);
+        return;
+    }
+    const imageFile = selected.value;
     try {
-        const image = await readStadiumWebp(imageInput);
-        const result = await apiCreateStadium({ name, image });
+        const result = await apiCreateStadium({ name, imageFile });
         const existing = stadiumsData.find(stadium => stadium.id === result.id);
         if (existing) {
             existing.name = name;
             existing.hasImage = true;
-            existing.imageVersion = String(Date.now()); // nový obrázek, nová adresa
+            existing.imageFile = imageFile;
         } else {
-            stadiumsData.push({ id: result.id, name, hasImage: true });
+            stadiumsData.push({ id: result.id, name, hasImage: true, imageFile });
         }
         nameInput.value = '';
-        imageInput.value = '';
+        selected.checked = false;
         renderAdminStadiumsList();
         updateCreateMatchStadiumSelect();
         renderDashboard();
@@ -223,11 +218,12 @@ export async function submitAdminAddStadium(event) {
 export function prepareStadiumImageUpload(stadiumId) {
     const stadium = stadiumsData.find(item => item.id === stadiumId);
     const nameInput = document.getElementById('admin-add-stadium-name');
-    const imageInput = document.getElementById('admin-add-stadium-image');
-    if (!stadium || !nameInput || !imageInput) return;
+    const picker = document.getElementById('admin-add-stadium-image');
+    if (!stadium || !nameInput || !picker) return;
     nameInput.value = stadium.name;
-    imageInput.focus();
-    imageInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    picker.querySelectorAll('input').forEach(input => { input.checked = input.value === stadium.imageFile; });
+    picker.querySelector('input')?.focus({ preventScroll: true });
+    picker.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 export function deleteAdminStadiumWithConfirm(stadiumId) {
@@ -273,16 +269,16 @@ export function renderAdminStadiumsList() {
         <div class="admin-data-row flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex min-w-0 items-center gap-3">
                 ${stadium.hasImage
-                    ? `<img src="${escapeTeamName(getStadiumImageUrl(stadium))}" alt="" class="h-16 w-24 shrink-0 rounded-lg object-cover">`
+                    ? `<img src="${escapeTeamName(getStadiumImageUrl(stadium))}" alt="" loading="lazy" decoding="async" class="h-16 w-24 shrink-0 rounded-lg object-cover">`
                     : '<div class="h-16 w-24 shrink-0 rounded-lg border border-dashed border-[#1e307d]"></div>'}
                 <div class="min-w-0">
                     <p class="truncate font-bold text-white">${escapeTeamName(stadium.name)}</p>
-                    <p class="text-xs ${stadium.hasImage ? 'text-[#05fda3]' : 'text-amber-300'}">${stadium.hasImage ? 'WebP nahrán' : 'Doplňte obrázek WebP'}</p>
+                    <p class="text-xs ${stadium.hasImage ? 'text-[#05fda3]' : 'text-amber-300'}">${stadium.hasImage ? escapeTeamName(stadium.imageFile) : 'Vyberte obrázek'}</p>
                 </div>
             </div>
             <div class="flex shrink-0 flex-wrap gap-2">
                 <button type="button" onclick="prepareStadiumImageUpload(${Number(stadium.id)})" class="rounded-lg border border-[#1e307d] px-3 py-2 text-xs font-bold text-white hover:bg-[#13236b]">
-                    ${stadium.hasImage ? 'Změnit obrázek' : 'Nahrát WebP'}
+                    ${stadium.hasImage ? 'Změnit obrázek' : 'Vybrat obrázek'}
                 </button>
                 <button type="button" onclick="deleteAdminStadiumWithConfirm(${Number(stadium.id)})" class="rounded-lg border border-red-500/40 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/15">
                     Smazat
@@ -345,6 +341,7 @@ export function renderAdmin() {
     if (maintenanceToggle) maintenanceToggle.checked = state.isMaintenanceMode;
     renderAdminTeamsList();
     renderAdminStadiumsList();
+    loadStadiumImagePicker();
     renderDiscordRoleManagement();
     onAdminMatchFilterChange(true);
     renderAdminMatchesDeleteList();
@@ -832,24 +829,35 @@ function escapeHtml(value) {
     })[char]);
 }
 
+const TEAM_LOGO_SIZE = 256;
+
+// Přijme libovolný čtvercový obrázek a zmenší ho na PNG, které se ukládá do databáze.
 async function readSquareTeamLogo(input) {
     const file = input?.files?.[0];
     if (!file) return undefined;
-    if (file.type !== 'image/png' || file.size > 1_000_000) {
-        throw new Error('Logo musí být soubor PNG do 1 MB.');
+    const url = URL.createObjectURL(file);
+    try {
+        const image = new Image();
+        image.src = url;
+        try {
+            await image.decode();
+        } catch {
+            throw new Error('Soubor se nepodařilo načíst jako obrázek.');
+        }
+        const { naturalWidth: width, naturalHeight: height } = image;
+        if (!width || width !== height) throw new Error('Logo musí mít čtvercový poměr stran.');
+        // Malé obrázky se nezvětšují; vektorové SVG se vykreslí rovnou v cílové velikosti.
+        const size = file.type === 'image/svg+xml' ? TEAM_LOGO_SIZE : Math.min(width, TEAM_LOGO_SIZE);
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext('2d');
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image, 0, 0, size, size);
+        return canvas.toDataURL('image/png');
+    } finally {
+        URL.revokeObjectURL(url);
     }
-    const image = await createImageBitmap(file);
-    const isSquare = image.width === image.height && image.width <= 1024;
-    image.close();
-    if (!isSquare) throw new Error('Logo musí mít čtvercový poměr stran a rozměry nejvýše 1024 × 1024 px.');
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === 'string'
-            ? resolve(reader.result)
-            : reject(new Error('Logo se nepodařilo načíst.'));
-        reader.onerror = () => reject(new Error('Logo se nepodařilo načíst.'));
-        reader.readAsDataURL(file);
-    });
 }
 
 export function renderAdminTeamsList() {
@@ -873,7 +881,7 @@ export function renderAdminTeamsList() {
                 <option value="2_Liga" ${team.league === '2_Liga' ? 'selected' : ''}>CVFL 2. Liga</option>
             </select>
             <input id="admin-team-color-${team.id}" type="color" value="${getTeamColor(team)}" aria-label="Barva týmu ${escapeHtml(team.name)}" class="h-10 w-full rounded border border-[#1e307d] bg-[#0e1a4f] p-1">
-            <input id="admin-team-logo-${team.id}" type="file" accept="image/png,.png" aria-label="Nahrát čtvercové PNG logo týmu" class="min-w-0 bg-[#0e1a4f] border border-[#1e307d] rounded p-1.5 text-xs text-white">
+            <input id="admin-team-logo-${team.id}" type="file" accept="image/*" aria-label="Nahrát čtvercové logo týmu" class="min-w-0 bg-[#0e1a4f] border border-[#1e307d] rounded p-1.5 text-xs text-white">
             <button onclick="saveAdminTeam(${team.id})" class="px-3 py-2 bg-[#05fda3] text-[#13236b] font-bold rounded"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit</button>
             <button onclick="deleteAdminTeam(${team.id})" class="px-3 py-2 bg-[#f33332] text-white font-bold rounded"><i class="fa-solid fa-trash-can mr-1"></i> Smazat</button>
         </div>
