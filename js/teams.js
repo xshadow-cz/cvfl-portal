@@ -333,7 +333,7 @@ export function closePlayerProfile() {
     document.getElementById('tab-player')?.classList.add('hidden');
 }
 
-function showPlayerPage() {
+export function showPlayerPage() {
     document.querySelectorAll('main > section').forEach(section => {
         if (section.id !== 'tab-player') section.classList.add('hidden');
     });

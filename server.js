@@ -159,6 +159,11 @@ app.get('/player/:playerId', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+app.get('/referee/:refereeId', (req, res) => {
+    if (!/^\d+$/.test(req.params.refereeId)) return res.sendStatus(404);
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 app.get('/zapasy/:matchId/hodnoceni-delegata', (req, res) => {
     if (!/^\d+$/.test(req.params.matchId)) return res.sendStatus(404);
     res.sendFile(path.join(__dirname, 'index.html'));
@@ -2751,7 +2756,9 @@ app.get('/api/referees/profile', async (req, res) => {
     }
     try {
         const { refereesRaw, allMatchesRaw } = await loadStateSnapshot();
-        const referee = refereesRaw.find(row => row.roblox_nick === req.query.name);
+        const referee = refereesRaw.find(row => req.query.id !== undefined
+            ? row.id === Number(req.query.id)
+            : row.roblox_nick === req.query.name);
         if (!referee) return res.status(404).json({ success: false, error: 'Rozhodčí nebyl nalezen.' });
         res.json({
             success: true,

@@ -38,6 +38,8 @@ function getPageName(pathname) {
         return playersData.find(p => String(p.id) === playerId)?.robloxNick || 'Hráč';
     }
 
+    if (/^\/referee\/\d+$/.test(path)) return window.history.state?.cvflRefereeName || 'Rozhodčí';
+
     const [, matchId, subPage] = path.match(/^\/zapasy\/(\d+)(?:\/([^/]+))?$/) || [];
     if (matchId) {
         if (subPage === 'hodnoceni-delegata') return 'Hodnocení delegáta';

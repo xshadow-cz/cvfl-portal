@@ -7,6 +7,7 @@ import { openModal, closeSpecificModal, showToast } from './ui.js';
 import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
 import { apiSetRefereeDelegate, apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRefereeProfile } from './api.js';
 import { isRozhodciSite } from './navigation.js';
+import { showPlayerPage } from './teams.js';
 
 function canManageReferees() {
     return isRozhodciSite() && ['Admin', 'Referee_Manager'].includes(state.currentUserRole);
@@ -176,124 +177,159 @@ function getRefereeMatchHistory(referee) {
         .sort((a, b) => b.timestamp - a.timestamp || b.match.id - a.match.id);
 }
 
-export function openRefereeCard(refereeId) {
-    const referee = refereesData.find(item => Number(item.id) === Number(refereeId));
-    if (referee) showRefereeCard(referee);
+export function getRefereeIdFromPath(pathname) {
+    const match = /^\/referee\/(\d+)\/?$/.exec(pathname);
+    return match ? match[1] : null;
 }
 
-// Kliknutí na nominovaného rozhodčího; profil se načítá ze serveru, protože seznam portál nemá.
-export async function openNominatedRefereeCard(matchId, role) {
+export function openRefereeCard(refereeId) {
+    void openRefereePage(refereeId);
+}
+
+// Kliknutí na nominovaného rozhodčího; nominace zná jen jeho jméno.
+export function openNominatedRefereeCard(matchId, role) {
     const match = refereeAssignmentsData.find(item => item.id === matchId) ||
         matchesData.find(item => item.id === matchId);
-    if (!match?.[role]) return;
-    try {
-        showRefereeCard(await apiGetRefereeProfile(match[role]));
-    } catch (error) {
-        showToast(`Profil rozhodčího se nepodařilo otevřít: ${error.message}`, true);
-    }
+    if (match?.[role]) void openRefereePage(null, { name: match[role] });
 }
 
-function showRefereeCard(referee) {
-    const history = getRefereeMatchHistory(referee);
-    const appearances = Number(referee.matchStats?.appearances ?? history.length);
-    const totals = {
-        yellowCards: Number(referee.matchStats?.yellowCards ?? history.reduce((sum, item) => sum + item.yellowCards, 0)),
-        redCards: Number(referee.matchStats?.redCards ?? history.reduce((sum, item) => sum + item.redCards, 0)),
-        penalties: Number(referee.matchStats?.penalties ?? history.reduce((sum, item) => sum + item.penalties, 0))
+// Profil rozhodčího je samostatná stránka /referee/<id>, stejně jako profil hráče.
+export async function openRefereePage(refereeId, { name = null, updateHistory = true } = {}) {
+    // Portál nemá seznam rozhodčích, profil si proto vyžádá ze serveru.
+    let referee = refereesData.find(item => name
+        ? item.robloxNick === name
+        : String(item.id) === String(refereeId));
+    if (!referee) {
+        const startPath = window.location.pathname;
+        try {
+            referee = await apiGetRefereeProfile(name ? { name } : { id: refereeId });
+        } catch (error) {
+            showToast(`Profil rozhodčího se nepodařilo otevřít: ${error.message}`, true);
+            return;
+        }
+        // Uživatel mezitím odešel jinam.
+        if (window.location.pathname !== startPath) return;
+    }
+
+    const refereePath = `/referee/${encodeURIComponent(referee.id)}`;
+    const historyState = { cvflRefereeId: referee.id, cvflRefereeName: referee.robloxNick };
+    if (window.location.pathname === refereePath || !updateHistory) {
+        window.history.replaceState(historyState, '', refereePath);
+    } else {
+        window.history.pushState(historyState, '', refereePath);
+    }
+    renderRefereePage(referee);
+}
+
+function formatShortDate(timestamp) {
+    return timestamp ? new Date(timestamp).toLocaleDateString('cs-CZ', {
+        day: '2-digit', month: '2-digit', year: '2-digit'
+    }) : '–';
+}
+
+function renderRefereeMatchRow({ match, yellowCards, redCards, penalties, timestamp }) {
+    const homeScore = Number(match.homeScore) || 0;
+    const awayScore = Number(match.awayScore) || 0;
+    const teamRow = (teamId, fallback, score, isWinner) => {
+        const team = teamsData.find(item => Number(item.id) === Number(teamId));
+        return `
+        <div class="flex min-w-0 items-center justify-between gap-2 text-base leading-6 ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
+            <div class="flex min-w-0 overflow-hidden">
+                ${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', useShortName: true }) : fallback}
+            </div>
+            <span class="shrink-0 tabular-nums">${score}</span>
+        </div>`;
     };
-    const average = value => appearances ? (value / appearances).toFixed(2).replace('.', ',') : '0,00';
-    const content = document.getElementById('player-card-content');
+    const statCell = (value, activeClass, title) =>
+        `<span class="text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
+
+    return `
+        <article class="referee-match-grid border-t border-[#1e307d]/70 px-3 py-3 first:border-t-0">
+            <div class="min-w-0 space-y-1">
+                <div class="flex min-w-0 items-center gap-1.5 text-xs text-gray-400">
+                    <span class="shrink-0">${formatShortDate(timestamp)}</span>
+                    <span class="shrink-0">·</span>
+                    <span class="min-w-0 truncate">${escapeTeamName(match.competition || 'Soutěž neuvedena')}${match.status === 'In_Progress' ? ' · Probíhá' : ''}</span>
+                </div>
+                ${teamRow(match.homeTeamId, 'Domácí tým', homeScore, homeScore > awayScore)}
+                ${teamRow(match.awayTeamId, 'Hostující tým', awayScore, awayScore > homeScore)}
+            </div>
+            ${statCell(yellowCards, 'text-yellow-300', 'Žluté karty')}
+            ${statCell(redCards, 'text-red-400', 'Červené karty')}
+            ${statCell(penalties, 'text-[#aefb12]', 'Penalty')}
+        </article>`;
+}
+
+function renderRefereePage(referee) {
+    const content = document.getElementById('player-profile-content');
     if (!content) return;
 
+    const history = getRefereeMatchHistory(referee);
+    const appearances = Number(referee.matchStats?.appearances ?? history.length);
+    const total = key => Number(referee.matchStats?.[key] ?? history.reduce((sum, item) => sum + item[key], 0));
+    const average = key => appearances ? (total(key) / appearances).toFixed(2).replace('.', ',') : '0,00';
+    const isSuspended = referee.status === 'Suspended';
+    const statBox = (label, value, valueClass) => `
+        <div>
+            <span class="block text-gray-400">${label}</span>
+            <span class="text-lg font-black ${valueClass}">${value}</span>
+        </div>`;
+
     content.innerHTML = `
-        <div class="flex items-start justify-between gap-4 border-b border-[#aefb12]/30 bg-gradient-to-r from-[#13236b] to-[#0e1a4f] p-5 sm:p-6">
-            <div class="flex min-w-0 items-center gap-4">
-                <div class="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-[#aefb12]/40 bg-[#0e1a4f] shadow-lg sm:h-24 sm:w-24">
-                    <img id="referee-card-avatar-${referee.id}" alt="${escapeTeamName(referee.robloxNick)} Roblox avatar" class="hidden h-full w-full object-cover">
-                    <div class="flex h-full w-full items-center justify-center text-3xl text-gray-500"><i class="fa-solid fa-user-ninja"></i></div>
-                </div>
-                <div class="min-w-0">
-                    <span class="inline-flex rounded bg-[#aefb12] px-2 py-1 text-[10px] font-black uppercase text-[#13236b]">Licence ${escapeTeamName(referee.license || '—')}</span>
-                    <h2 class="mt-2 flex min-w-0 items-center gap-2 break-words text-xl font-black sm:text-2xl ${referee.isRegistered ? 'text-gray-400' : 'text-red-400'}">
-                        <span>${escapeTeamName(referee.robloxNick)}</span>
-                    </h2>
-                    <p class="mt-1 flex items-center gap-1.5 truncate text-xs text-gray-300"><i class="fa-brands fa-discord text-gray-300"></i><span>${escapeTeamName(referee.discordNick || 'Discord účet není propojen')}</span></p>
+        <div class="player-profile-hero flex items-center gap-3 sm:gap-4 sm:px-6">
+            <div class="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-white shadow-lg sm:h-24 sm:w-24">
+                <img id="referee-card-avatar-${referee.id}" alt="${escapeTeamName(referee.robloxNick)} Roblox avatar" class="hidden h-full w-full bg-white object-cover">
+                <div class="flex h-full w-full items-center justify-center bg-white text-3xl text-gray-500"><i class="fa-solid fa-user-ninja"></i></div>
+            </div>
+            <div class="grid min-h-20 min-w-0 grid-rows-[1fr_auto_1fr] sm:min-h-24">
+                <div class="max-w-full self-start overflow-x-auto text-xs font-bold uppercase text-white">Rozhodčí · Licence ${escapeTeamName(referee.license || '—')}</div>
+                <h2 class="min-w-0 break-words text-xl font-black leading-none text-white sm:text-5xl">${escapeTeamName(referee.robloxNick)}</h2>
+                <div class="flex min-w-0 items-center gap-3 self-end">
+                    <p class="flex min-w-0 items-center gap-1.5 text-xs text-white"><i class="fa-brands fa-discord text-gray-300"></i><span class="truncate">${escapeTeamName(referee.discordNick || 'Discord účet není propojen')}</span></p>
+                    ${isSuspended ? '<span class="inline-flex rounded border border-red-500/40 bg-red-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-red-200">Suspendován</span>' : ''}
                 </div>
             </div>
-            <button onclick="closeSpecificModal('modal-player-card')" aria-label="Zavřít profil rozhodčího" class="shrink-0 text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
         </div>
-        <div class="max-h-[70vh] space-y-4 overflow-y-auto p-4 text-xs sm:p-6">
-            <section class="grid grid-cols-2 gap-2 rounded-xl border border-[#1e307d] bg-[#13236b] p-3 text-center">
-                <div>
-                    <span class="block text-gray-400">Stav licence</span>
-                    <span class="mt-1 inline-flex rounded px-2 py-1 font-black ${referee.status === 'Suspended' ? 'bg-red-500/20 text-red-300' : 'bg-[#aefb12]/15 text-[#aefb12]'}">${referee.status === 'Suspended' ? 'Suspendován' : 'Aktivní'}</span>
-                </div>
-                <div>
-                    <span class="block text-gray-400">Odpískaná utkání</span>
-                    <span class="text-xl font-black text-[#aefb12]">${appearances}</span>
-                </div>
-            </section>
+        ${isSuspended ? `<section class="player-profile-body p-4 text-xs sm:p-6">
+            <article class="rounded-xl border border-red-500/30 bg-red-500/10 p-3">
+                <span class="font-black text-red-200">Suspendovaný rozhodčí</span>
+                <p class="mt-1 text-gray-300">${escapeTeamName(referee.suspensionReason || 'Důvod nebyl uveden.')}</p>
+            </article>
+        </section>` : ''}
 
-            ${referee.status === 'Suspended' ? `
-                <section class="rounded-xl border border-red-500/30 bg-red-500/10 p-3">
-                    <h3 class="font-black uppercase tracking-wide text-red-200"><i class="fa-solid fa-ban mr-1"></i> Suspendovaný rozhodčí</h3>
-                    ${referee.suspensionReason ? `<p class="mt-1 text-gray-300">${escapeTeamName(referee.suspensionReason)}</p>` : ''}
-                </section>
-            ` : ''}
-
-            <section class="space-y-2">
-                <h3 class="border-b border-[#1e307d] pb-2 font-black uppercase tracking-wide text-white">Průměr na utkání</h3>
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <div class="rounded-xl border border-[#1e307d] bg-[#13236b] p-3 text-center">
-                        <span class="block text-gray-400">Hodnocení</span><strong class="text-lg text-amber-300">—</strong>
+        <section class="player-matches space-y-4 pb-6">
+            <div class="flex items-center justify-between gap-2 border-b border-[#1e307d] pb-3">
+                <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Poslední utkání</h3>
+            </div>
+            ${history.length ? `
+                <div class="overflow-hidden border-y border-[#1e307d]">
+                    <div class="referee-match-grid px-3 py-3 text-sm font-bold uppercase text-gray-400">
+                        <span></span>
+                        <span class="mx-auto h-4 w-3 rounded-sm bg-yellow-400" title="Žluté karty"></span>
+                        <span class="mx-auto h-4 w-3 rounded-sm bg-red-500" title="Červené karty"></span>
+                        <span class="text-center" title="Penalty"><i class="fa-solid fa-futbol text-base text-white"></i></span>
                     </div>
-                    <div class="rounded-xl border border-[#1e307d] bg-[#13236b] p-3 text-center">
-                        <span class="block text-gray-400">Penalty</span><strong class="text-lg text-[#aefb12]">${average(totals.penalties)}</strong>
-                    </div>
-                    <div class="rounded-xl border border-[#1e307d] bg-[#13236b] p-3 text-center">
-                        <span class="block text-gray-400">Žluté karty</span><strong class="text-lg text-yellow-300">${average(totals.yellowCards)}</strong>
-                    </div>
-                    <div class="rounded-xl border border-[#1e307d] bg-[#13236b] p-3 text-center">
-                        <span class="block text-gray-400">Červené karty</span><strong class="text-lg text-red-400">${average(totals.redCards)}</strong>
-                    </div>
+                    ${history.slice(0, 10).map(renderRefereeMatchRow).join('')}
                 </div>
-            </section>
-
-            <section class="space-y-3">
-                <div class="flex items-center justify-between gap-2 border-b border-[#1e307d] pb-2">
-                    <h3 class="font-black uppercase tracking-wide text-white">Poslední utkání</h3>
-                    <span class="rounded-full bg-[#13236b] px-2.5 py-1 font-bold text-[#aefb12]">${appearances}</span>
-                </div>
-                ${history.length ? history.slice(0, 10).map(({ match, yellowCards, redCards, penalties, timestamp }) => {
-                    const home = teamsData.find(team => Number(team.id) === Number(match.homeTeamId));
-                    const away = teamsData.find(team => Number(team.id) === Number(match.awayTeamId));
-                    const dateText = timestamp ? new Date(timestamp).toLocaleDateString('cs-CZ', {
-                        day: 'numeric', month: 'short', year: 'numeric'
-                    }) : 'Datum neuvedeno';
-                    return `
-                        <article class="rounded-xl border border-[#1e307d] bg-[#13236b]/70 p-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-400">
-                                <span>${escapeTeamName(dateText)} · ${escapeTeamName(match.competition || 'Soutěž neuvedena')}</span>
-                                <span class="font-bold ${match.status === 'In_Progress' ? 'text-emerald-300' : 'text-gray-400'}">${match.status === 'In_Progress' ? 'Probíhá' : 'Odehráno'}</span>
-                            </div>
-                            <div class="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-                                <span class="min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-5 w-5', truncate: true }) : escapeTeamName('Domácí tým')}</span>
-                                <strong class="rounded-lg border border-[#1e307d] bg-[#0e1a4f] px-2 py-1 font-mono text-base text-[#aefb12]">${Number(match.homeScore) || 0}:${Number(match.awayScore) || 0}</strong>
-                                <span class="min-w-0 overflow-hidden text-right">${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-5 w-5', className: 'justify-end', truncate: true }) : escapeTeamName('Hostující tým')}</span>
-                            </div>
-                            <div class="mt-2 flex flex-wrap items-center gap-3 border-t border-[#1e307d]/70 pt-2 font-bold">
-                                <span class="text-yellow-300">🟨 ${yellowCards}</span>
-                                <span class="text-red-400">🟥 ${redCards}</span>
-                                <span class="text-[#aefb12]"><i class="fa-solid fa-futbol mr-1"></i>${penalties} pen.</span>
-                                <span class="ml-auto text-gray-400">Hodnocení: <strong class="text-amber-300">—</strong></span>
-                            </div>
-                        </article>
-                    `;
-                }).join('') : '<p class="rounded-xl border border-[#1e307d] bg-[#13236b]/50 p-4 text-center text-gray-400">Rozhodčí zatím nemá evidované utkání.</p>'}
-            </section>
+            ` : '<p class="rounded-xl border border-[#1e307d] bg-[#13236b]/50 p-4 text-center text-gray-400">Rozhodčí zatím nemá evidované utkání.</p>'}
+        </section>
+        <div class="player-profile-body space-y-4 p-4 text-xs sm:p-6">
+            <div class="grid grid-cols-2 gap-2 p-3 bg-[#13236b] rounded-xl border border-[#1e307d] text-center">
+                ${statBox('Odpískaná utkání', appearances, 'text-[#aefb12]')}
+                ${statBox('Stav licence', isSuspended ? 'Suspendován' : 'Aktivní', isSuspended ? 'text-red-300' : 'text-[#05fda3]')}
+            </div>
+            <h3 class="border-b border-[#1e307d] pb-2 font-black uppercase tracking-wide text-white">Průměr na utkání</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-[#13236b] rounded-xl border border-[#1e307d] text-center">
+                ${statBox('Hodnocení', '—', 'text-amber-300')}
+                ${statBox('Penalty', average('penalties'), 'text-[#aefb12]')}
+                ${statBox('Žluté karty', average('yellowCards'), 'text-yellow-300')}
+                ${statBox('Červené karty', average('redCards'), 'text-red-400')}
+            </div>
+            ${isRozhodciSite() ? '<button type="button" onclick="switchTab(\'referees\')" class="font-bold text-gray-300 hover:underline">← Zpět na rozhodčí</button>' : ''}
         </div>
     `;
-    openModal('modal-player-card');
+
+    showPlayerPage();
     const avatar = document.getElementById(`referee-card-avatar-${referee.id}`);
     apiGetRobloxRefereeAvatar(referee.id).then(avatarUrl => {
         if (!avatar || !avatarUrl || !avatar.isConnected) return;

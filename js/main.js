@@ -137,6 +137,8 @@ import {
     openSlotPicker,
     selectRefereeForSlot,
     selectRefereeForSlotById,
+    openRefereePage,
+    getRefereeIdFromPath
 } from './referees.js';
 
 import {
@@ -251,6 +253,11 @@ window.addEventListener('unhandledrejection', event => {
 
 window.addEventListener('popstate', () => {
     if (handleModalPopState()) return;
+    const popRefereeId = getRefereeIdFromPath(window.location.pathname);
+    if (popRefereeId !== null) {
+        void openRefereePage(popRefereeId, { updateHistory: false });
+        return;
+    }
     // Na webu rozhodčích zůstává funkční otevření zápisu (z upozornění delegáta).
     if (isAdminSite() || isKomiseSite() || (isRozhodciSite() && getMatchIdFromPath(window.location.pathname) === null)) {
         switchTab(getTabFromPath(window.location.pathname), { updateHistory: false });
@@ -919,6 +926,8 @@ async function initializeApp() {
     applyRBACPermissions();
     applyMaintenanceVisibility();
     const delegateReview = /\/hodnoceni-delegata\/?$/.test(window.location.pathname);
+    const directPlayerId = getPlayerIdFromPath(window.location.pathname);
+    const directRefereeId = getRefereeIdFromPath(window.location.pathname);
     const playerStatsPage = window.location.pathname === '/statistiky-hracu';
     const matchId = isSectionSite() ? null : getMatchIdFromPath(window.location.pathname);
     if (matchId !== null) {
@@ -941,12 +950,15 @@ async function initializeApp() {
             window.openStatsModal('goals', { updateHistory: false });
         }
     }
-    const directPlayerId = getPlayerIdFromPath(window.location.pathname);
     if (directPlayerId !== null && !isSectionSite() && matchId === null) {
         switchTab('teams', { updateHistory: false });
         if (!openPlayerCard(directPlayerId, { updateHistory: false })) {
             window.history.replaceState(null, '', '/tymy');
         }
+    }
+    if (directRefereeId !== null && !isAdminSite() && !isKomiseSite()) {
+        window.history.replaceState(null, '', `/referee/${directRefereeId}`);
+        void openRefereePage(directRefereeId, { updateHistory: false });
     }
     renderDashboard();
     updateAdminStats();

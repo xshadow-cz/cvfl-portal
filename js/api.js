@@ -243,8 +243,8 @@ export async function apiGetRobloxPlayerAvatar(playerId) {
     return result.avatarUrl;
 }
 
-export async function apiGetRefereeProfile(robloxNick) {
-    const result = await requestJSON(`/referees/profile?name=${encodeURIComponent(robloxNick)}`);
+export async function apiGetRefereeProfile(query) {
+    const result = await requestJSON(`/referees/profile?${new URLSearchParams(query)}`);
     return result.referee;
 }
 

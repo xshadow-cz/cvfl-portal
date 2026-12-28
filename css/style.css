@@ -513,6 +513,14 @@ html.dark table thead.sticky {
     align-items: center;
 }
 
+/* Řádek utkání v profilu rozhodčího: informace vlevo, karty a penalty vpravo */
+.referee-match-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, 2.5rem);
+    column-gap: 0.25rem;
+    align-items: center;
+}
+
 html.dark table tbody > tr + tr {
     border-top: 1px solid #2a2e36 !important;
 }
