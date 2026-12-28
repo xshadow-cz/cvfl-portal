@@ -6,13 +6,14 @@ import { state, refereesData, matchesData, refereeAssignmentsData, teamsData } f
 import { openModal, closeSpecificModal, showToast } from './ui.js';
 import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
 import { apiSetRefereeDelegate, apiSaveMatch, apiGetRobloxRefereeAvatar } from './api.js';
+import { isRozhodciSite } from './navigation.js';
 
 function canManageReferees() {
-    return ['Admin', 'Referee_Manager'].includes(state.currentUserRole);
+    return isRozhodciSite() && ['Admin', 'Referee_Manager'].includes(state.currentUserRole);
 }
 
 function canSeeRefereeDirectory() {
-    return ['Admin', 'Referee_Manager', 'DK', 'Delegate'].includes(state.currentUserRole);
+    return isRozhodciSite() && ['Admin', 'Referee_Manager', 'DK'].includes(state.currentUserRole);
 }
 
 export function renderRefereesTab() {
@@ -25,7 +26,7 @@ export function renderDelegateAlerts() {
     const container = document.getElementById('referee-delegate-alerts');
     if (!container) return;
 
-    const canSeeAlerts = ['Referee_Manager', 'Admin'].includes(state.currentUserRole);
+    const canSeeAlerts = canManageReferees();
     if (!canSeeAlerts) {
         container.innerHTML = '';
         container.classList.add('hidden');
@@ -306,11 +307,13 @@ export function renderRefereeAssignments() {
         m.status !== 'Completed' &&
         m.matchDate &&
         !['TBA', 'TBD'].includes(String(m.matchDate).trim().toUpperCase()) &&
-        !Number.isNaN(Date.parse(m.matchDate))
+        !Number.isNaN(Date.parse(m.matchDate)) &&
+        // Na portálu (Delegace) jen utkání, kde už je někdo nominovaný.
+        (isRozhodciSite() || [m.referee, m.delegate, m.fourthRef, m.var].some(Boolean))
     );
 
     if (unfinishedMatches.length === 0) {
-        container.innerHTML = `<div class="p-4 text-center text-gray-400 text-xs">Nejsou žádná utkání s určeným termínem, která by čekala na nominaci.</div>`;
+        container.innerHTML = `<div class="p-4 text-center text-gray-400 text-xs">${isRozhodciSite() ? 'Nejsou žádná utkání s určeným termínem, která by čekala na nominaci.' : 'Zatím nejsou zveřejněné žádné nominace.'}</div>`;
         return;
     }
 
