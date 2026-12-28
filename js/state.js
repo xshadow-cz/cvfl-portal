@@ -13,7 +13,6 @@ export const state = {
     isMaintenanceMode: false,
     maintenanceMode: false,
     maintenanceNotice: '',
-    systemAnnouncement: 'Vítejte v oficiálním CVFL Portálu!',
     playerSyncEnabled: false,
     refereeCount: 0,
     competitionVisibility: {

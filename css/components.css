@@ -101,7 +101,6 @@ body {
     overflow-x: clip;
 }
 
-body.auth-gated #system-banner,
 body.auth-gated #app-header,
 body.auth-gated main,
 body.auth-gated footer {

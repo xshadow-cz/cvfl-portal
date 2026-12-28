@@ -550,7 +550,6 @@ async function initPostgresDatabase() {
         `);
         await dbClient.query('ALTER TABLE discord_invites ADD COLUMN IF NOT EXISTS token_encrypted TEXT');
         
-        await dbClient.query("INSERT INTO site_settings (key, value) VALUES ('system_announcement', 'Vítejte v oficiálním CVFL Portálu!') ON CONFLICT DO NOTHING");
         await dbClient.query(
             `INSERT INTO site_settings (key, value) VALUES
                 ('competition_visibility_nadstavba', '0'),
@@ -602,7 +601,6 @@ function initSqliteDatabase() {
         dbClient.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_players_discord_id ON players(discord_id) WHERE discord_id IS NOT NULL').run();
         dbClient.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_players_roblox_id ON players(roblox_id) WHERE roblox_id IS NOT NULL').run();
         
-        dbClient.prepare("INSERT OR IGNORE INTO site_settings (key, value) VALUES ('system_announcement', 'Vítejte v oficiálním CVFL Portálu!')").run();
         dbClient.prepare("INSERT OR IGNORE INTO site_settings (key, value) VALUES ('competition_visibility_nadstavba', '0')").run();
         dbClient.prepare("INSERT OR IGNORE INTO site_settings (key, value) VALUES ('competition_visibility_baraz', '0')").run();
         dbClient.prepare("INSERT OR IGNORE INTO site_settings (key, value) VALUES ('competition_visibility_molcup', '0')").run();
@@ -1937,18 +1935,6 @@ app.post('/api/auth/logout', requireAuthenticated, async (req, res) => {
     }
 });
 
-app.get('/api/announcement', async (req, res) => {
-    try {
-        if (!isDatabaseReady) {
-            return res.status(503).json({ success: false, error: 'Databáze není připravena.' });
-        }
-        const setting = (await loadRows('settingsRaw')).find(row => row.key === 'system_announcement');
-        res.json({ success: true, announcement: setting?.value ?? '' });
-    } catch (err) {
-        res.status(500).json({ success: false, error: 'Oznámení se nepodařilo načíst.' });
-    }
-});
-
 app.get('/api/health', (req, res) => {
     res.json({
         status: 'ok',
@@ -1989,7 +1975,6 @@ function getReadableAuditAction(method, path, manualAction = '') {
         ['POST', /^\/api\/deductions$/, 'Odečet bodů týmu'],
         ['DELETE', /^\/api\/deductions\/team\/\d+$/, 'Zrušení odečtů bodů týmu'],
         ['DELETE', /^\/api\/deductions\/\d+$/, 'Zrušení odečtu bodů'],
-        ['PUT', /^\/api\/announcement$/, 'Změna oznámení portálu'],
         ['PUT', /^\/api\/competition-visibility$/, 'Změna viditelnosti soutěže'],
         ['PUT', /^\/api\/maintenance$/, 'Změna režimu údržby'],
         ['POST', /^\/api\/admin\/discord-invites$/, 'Vytvoření pozvánky'],
@@ -2154,23 +2139,6 @@ app.get('/api/referees/:id/avatar', async (req, res) => {
     } catch (err) {
         console.error(`Roblox avatar rozhodčího ${req.params.id} se nepodařilo načíst:`, err.message);
         res.status(502).json({ success: false, error: 'Avatar Roblox se nepodařilo načíst.' });
-    }
-});
-
-app.put('/api/announcement', requireRoles('Admin'), async (req, res) => {
-    try {
-        const announcement = req.body.announcement;
-        if (typeof announcement !== 'string' || announcement.length > 500) {
-            return res.status(400).json({ success: false, error: 'Oznámení musí být text do 500 znaků.' });
-        }
-        const value = announcement.trim();
-        await dbRun(
-            "INSERT INTO site_settings (key, value) VALUES ('system_announcement', ?) ON CONFLICT(key) DO UPDATE SET value = EXCLUDED.value",
-            [value]
-        );
-        res.json({ success: true, announcement: value });
-    } catch (err) {
-        res.status(500).json({ success: false, error: 'Oznámení se nepodařilo uložit.' });
     }
 });
 
@@ -2818,7 +2786,6 @@ app.get('/api/state', async (req, res) => {
             playerSyncEnabled: playerSyncStatus.enabled,
             maintenanceMode: settings.get('maintenance_mode') === '1',
             maintenanceNotice: settings.get('maintenance_notice') || '',
-            systemAnnouncement: settings.get('system_announcement') ?? '',
             competitionVisibility: {
                 nadstavba: Boolean(competitionVisibility.nadstavba),
                 baraz: Boolean(competitionVisibility.baraz),

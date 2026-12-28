@@ -60,15 +60,6 @@
         </div>
     </div>
 
-    <!-- League System Banner -->
-    <div id="system-banner" class="bg-[#1e307d] border-b border-[#aefb12]/30 text-white text-xs py-2 px-4 shadow-md flex justify-between items-center z-40">
-        <div class="flex items-center space-x-2 overflow-hidden">
-            <span class="bg-[#aefb12] text-[#13236b] text-[10px] uppercase font-black px-2 py-0.5 rounded-full">OZNÁMENÍ</span>
-            <span id="system-banner-text" class="truncate font-medium text-gray-200">Vítejte v oficiálním CVFL Portálu!</span>
-        </div>
-        <button onclick="document.getElementById('system-banner').classList.add('hidden')" class="text-gray-400 hover:text-white ml-2"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-
     <!-- Main Navigation Bar -->
     <header id="app-header" class="sticky top-0 z-30">
         <div id="header-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -463,14 +454,6 @@
                             <button onclick="submitAdminAddTrainer()" class="w-full py-2 bg-amber-300 text-[#13236b] font-black rounded-lg shadow-lg"><i class="fa-solid fa-user-plus mr-1"></i> Přidat do realizačního týmu</button>
                         </div>
                     </div>
-
-                <div class="admin-setting space-y-4 role-perm-admin">
-                        <h3><i class="fa-solid fa-bullhorn"></i> Horní oznámení</h3>
-                        <label class="block text-xs text-gray-300" for="admin-system-announcement">Text zobrazený v horním oznamovacím pruhu
-                            <textarea id="admin-system-announcement" maxlength="500" rows="3" placeholder="Zadejte oznámení pro návštěvníky portálu." class="mt-1 w-full resize-y bg-[#13236b] border border-[#1e307d] rounded p-2 text-white"></textarea>
-                        </label>
-                        <button type="button" onclick="saveSystemAnnouncement()" class="px-3 py-2 bg-[#aefb12] text-[#13236b] font-black rounded-lg text-xs"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit oznámení</button>
-                </div>
 
                 <div class="admin-setting space-y-4 role-perm-admin">
                         <h3><i class="fa-solid fa-screwdriver-wrench"></i> Režim údržby</h3>

@@ -166,14 +166,6 @@ html.dark body {
     color: #e5e7eb;
 }
 
-html.dark #system-banner {
-    background-color: #090b0e;
-    border-color: #202329;
-    box-shadow: none;
-    padding-left: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-left));
-    padding-right: max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right));
-}
-
 html.dark #app-header {
     background-color: transparent;
     background-image: linear-gradient(

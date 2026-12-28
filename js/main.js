@@ -27,8 +27,6 @@ import {
     toggleMaintenance,
     saveMaintenanceNotice,
     applyMaintenanceVisibility,
-    applySystemAnnouncement,
-    saveSystemAnnouncement,
     toggleRoleSelector,
     applyRBACPermissions,
     handleGlobalSearch
@@ -205,7 +203,6 @@ import {
     syncStateFromAPIIfChanged,
     isApiOnline,
     loadDiscordSession,
-    apiGetSystemAnnouncement,
     apiLogoutDiscord,
     getApiOrigin
 } from './api.js';
@@ -307,8 +304,6 @@ Object.assign(window, {
     toggleMaintenance,
     saveMaintenanceNotice,
     applyMaintenanceVisibility,
-    applySystemAnnouncement,
-    saveSystemAnnouncement,
     toggleRoleSelector,
     applyRBACPermissions,
     handleGlobalSearch,
@@ -543,7 +538,6 @@ function hasLiveMatch() {
 }
 
 function renderActiveSectionAfterSync() {
-    applySystemAnnouncement(state.systemAnnouncement);
     applyMaintenanceVisibility();
     updateAdminStats();
     renderDKAuditLogs();
@@ -779,7 +773,6 @@ async function initializeApp() {
         document.querySelector('#header-tools button[onclick="toggleRoleSelector()"]')?.classList.add('hidden');
         document.getElementById('role-dropdown')?.classList.add('hidden');
         document.getElementById('nav-links')?.classList.add('hidden');
-        document.getElementById('system-banner')?.classList.add('hidden');
         const brand = document.getElementById('header-brand');
         if (brand) {
             // Na admin/komise hostu logo vede zpět na hlavní portál (switchTab by na těchto hostech nic neudělal).
@@ -819,11 +812,6 @@ async function initializeApp() {
         discord_state: 'Ověření přihlášení se nezdařilo. Zkuste odkaz otevřít znovu.',
         discord_login: 'Přihlášení přes Discord se nezdařilo. Zkuste to znovu.'
     };
-    try {
-        applySystemAnnouncement(await apiGetSystemAnnouncement());
-    } catch (error) {
-        console.error(`Oznámení se nepodařilo načíst: ${error.message}`);
-    }
     const urlParams = new URLSearchParams(window.location.search);
     const authErrorCode = urlParams.get('authError');
     if (authErrorCode) {

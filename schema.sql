@@ -184,7 +184,6 @@ CREATE TABLE IF NOT EXISTS site_settings (
 
 INSERT OR IGNORE INTO site_settings (key, value) VALUES ('maintenance_mode', '0');
 INSERT OR IGNORE INTO site_settings (key, value) VALUES ('maintenance_notice', '');
-INSERT OR IGNORE INTO site_settings (key, value) VALUES ('system_announcement', 'Vítejte v oficiálním CVFL Portálu!');
 
 CREATE TABLE IF NOT EXISTS discord_users (
     discord_id TEXT PRIMARY KEY,

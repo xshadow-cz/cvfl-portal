@@ -192,19 +192,6 @@ export async function apiLogoutDiscord() {
     await requestJSON('/auth/logout', { method: 'POST' });
 }
 
-export async function apiGetSystemAnnouncement() {
-    const result = await requestJSON('/announcement');
-    return result.announcement;
-}
-
-export async function apiSetSystemAnnouncement(announcement) {
-    const result = await requestJSON('/announcement', {
-        method: 'PUT',
-        body: JSON.stringify({ announcement })
-    });
-    return result.announcement;
-}
-
 export async function apiGetDiscordUsers() {
     const result = await requestJSON('/admin/discord-users');
     return result.data;
@@ -313,9 +300,6 @@ function applyStateData(data) {
             baraz: Boolean(data.competitionVisibility.baraz),
             molcup: Boolean(data.competitionVisibility.molcup)
         };
-    }
-    if (typeof data.systemAnnouncement === 'string') {
-        state.systemAnnouncement = data.systemAnnouncement;
     }
 
     // Naplnění zápasů

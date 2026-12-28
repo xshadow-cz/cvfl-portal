@@ -3,7 +3,7 @@
  */
 
 import { state, teamsData, playersData } from './state.js';
-import { apiSetMaintenance, apiSetSystemAnnouncement } from './api.js';
+import { apiSetMaintenance } from './api.js';
 import { getTeamNameMarkup, escapeTeamName } from './team-logo.js';
 
 export function openConfirmModal(title, message, onConfirmCallback, requireReason = true) {
@@ -80,32 +80,6 @@ export function applyMaintenanceVisibility() {
     if (toggle) toggle.checked = state.isMaintenanceMode;
     if (notice) notice.textContent = state.maintenanceNotice || 'Probíhá údržba portálu. Zkuste to prosím později.';
     if (noticeInput && document.activeElement !== noticeInput) noticeInput.value = state.maintenanceNotice;
-}
-
-export function applySystemAnnouncement(announcement = state.systemAnnouncement) {
-    const banner = document.getElementById('system-banner');
-    const text = document.getElementById('system-banner-text');
-    if (typeof announcement !== 'string') return;
-    state.systemAnnouncement = announcement;
-    if (text) text.textContent = announcement;
-    if (banner) banner.classList.toggle('hidden', !announcement.trim());
-    const input = document.getElementById('admin-system-announcement');
-    if (input && document.activeElement !== input) input.value = announcement;
-}
-
-export async function saveSystemAnnouncement() {
-    const input = document.getElementById('admin-system-announcement');
-    if (state.currentUserRole !== 'Admin' || !input) {
-        showToast('Oznámení může měnit pouze vedení ligy.', true);
-        return;
-    }
-    try {
-        state.systemAnnouncement = await apiSetSystemAnnouncement(input.value);
-        applySystemAnnouncement();
-        showToast(state.systemAnnouncement ? 'Oznámení bylo uloženo.' : 'Oznámení bylo odebráno.');
-    } catch (error) {
-        showToast(`Oznámení se nepodařilo uložit: ${error.message}`, true);
-    }
 }
 
 export async function toggleMaintenance(stateVal) {

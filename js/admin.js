@@ -328,10 +328,6 @@ export function renderAdmin() {
         if (button) button.classList.toggle('hidden', !isShown);
     });
 
-    const announcementInput = document.getElementById('admin-system-announcement');
-    if (announcementInput && document.activeElement !== announcementInput) {
-        announcementInput.value = state.systemAnnouncement;
-    }
     const selectTrainerTeam = document.getElementById('admin-add-trainer-team');
     if (selectTrainerTeam) {
         selectTrainerTeam.innerHTML = teamsData.map(t => `<option value="${t.id}">${escapeTeamName(t.name)}</option>`).join('');
@@ -417,7 +413,6 @@ function getAuditActionLabel(action) {
         'DELETE /api/suspensions': 'Zrušení disciplinárního trestu',
         'POST /api/deductions': 'Odečet bodů týmu',
         'DELETE /api/deductions': 'Zrušení odečtu bodů',
-        'PUT /api/announcement': 'Změna oznámení portálu',
         'PUT /api/maintenance': 'Změna režimu údržby',
         'POST /api/admin/discord-invites': 'Vytvoření pozvánky',
         'DELETE /api/admin/discord-invites': 'Zrušení pozvánky',
