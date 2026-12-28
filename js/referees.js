@@ -320,9 +320,8 @@ function isReadyForNomination(match) {
 
 // Obsazené místo v nominaci bez možnosti úprav; klik otevře profil rozhodčího.
 function getNominatedRefereeMarkup(match, role) {
-    const base = 'w-full p-2 rounded border bg-[#0e1a4f]/50 border-[#1e307d]';
-    if (!match[role]) return `<div class="${base} text-gray-400">Nenominován</div>`;
-    return `<button type="button" onclick="openNominatedRefereeCard(${match.id}, '${role}')" class="${base} text-left text-white font-bold hover:border-[#aefb12] hover:underline">${escapeTeamName(match[role])}</button>`;
+    if (!match[role]) return '<div class="text-gray-400">Nenominován</div>';
+    return `<button type="button" onclick="openNominatedRefereeCard(${match.id}, '${role}')" class="block max-w-full truncate text-left text-white font-bold hover:underline">${escapeTeamName(match[role])}</button>`;
 }
 
 export function renderRefereeAssignments() {
@@ -390,7 +389,7 @@ export function renderRefereeAssignments() {
                         ${canManage ? `<button onclick="openSlotPicker(${m.id}, 'delegate')" class="w-full text-left p-2 rounded border transition flex justify-between items-center ${m.delegate ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-amber-400'}">
                             <span class="truncate">${escapeTeamName(m.delegate || '+ Vybrat Delegáta')}</span>
                             <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                        </button>` : `<div class="w-full p-2 rounded border ${m.delegate ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400'}">${escapeTeamName(m.delegate || 'Nenominován')}</div>`}
+                        </button>` : `<div class="${m.delegate ? 'text-white font-bold' : 'text-gray-400'}">${escapeTeamName(m.delegate || 'Nenominován')}</div>`}
                     </div>
 
                     <div>
