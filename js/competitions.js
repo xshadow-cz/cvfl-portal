@@ -638,7 +638,7 @@ export function renderCompetitions() {
 
         container.innerHTML = `
             <div class="flex justify-between items-center mb-4 border-b border-[#1e307d] pb-3">
-                <h3 class="flex items-center gap-2 font-black text-lg" style="color: ${accentColor}">${getCompetitionLogoMarkup(state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga', 'h-7 w-7')}<span>${state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span></h3>
+                <h3 class="flex items-center gap-2 font-black text-[2.8125rem] leading-tight" style="color: ${accentColor}">${getCompetitionLogoMarkup(state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga', 'h-[4.375rem] w-[4.375rem]')}<span>${state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span></h3>
             </div>
             <div class="overflow-x-auto">
             <table class="league-standings-table min-w-[64rem] text-xs text-left">
@@ -742,7 +742,7 @@ export function renderCompetitions() {
         const renderGroup = (title, group, { titleGroup = false, relegation = false, deductionTeams = [] } = {}) => `
             <div>
                 <div class="flex justify-between items-center mb-4 border-b border-[#1e307d] pb-3">
-                    <h3 class="flex items-center gap-2 font-black text-lg" style="color: ${titleGroup ? '#aefb12' : relegation ? '#ee5538' : '#ffffff'}">${getPlayoffGroupLogoMarkup(title, 'h-7 w-7')}<span>${title}</span></h3>
+                    <h3 class="flex items-center gap-2 font-black text-[2.8125rem] leading-tight" style="color: ${titleGroup ? '#aefb12' : relegation ? '#ee5538' : '#ffffff'}">${getPlayoffGroupLogoMarkup(title, 'h-[4.375rem] w-[4.375rem]')}<span>${title}</span></h3>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="league-standings-table min-w-[64rem] text-xs text-left">
@@ -839,7 +839,7 @@ export function renderCompetitions() {
         container.innerHTML = `
             <div class="space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#f33332]/40 pb-3">
-                    <h3 class="font-black text-xl text-[#f33332]">Baráž o 1. Ligu</h3>
+                    <h3 class="font-black text-[3.125rem] leading-tight text-[#f33332]">Baráž o 1. Ligu</h3>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     ${fixtures.map((tie, index) => {
@@ -904,6 +904,9 @@ export function renderCompetitions() {
 
         container.innerHTML = `
             <div class="space-y-5">
+                <div class="flex justify-between items-center mb-4 border-b border-[#1e307d] pb-3">
+                    <h3 class="flex items-center gap-2 font-black text-[2.8125rem] leading-tight" style="color: #f33332">${getCompetitionLogoMarkup('MOL Cup', 'h-[4.375rem] w-[4.375rem]')}<span>MOL Cup</span></h3>
+                </div>
                 <div class="overflow-x-auto">
                 <div class="grid min-w-[64rem] grid-cols-4 gap-4 items-stretch">
                     ${stages.map(stage => {
