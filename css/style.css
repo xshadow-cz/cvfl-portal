@@ -497,6 +497,12 @@ html.dark table thead.sticky {
     pointer-events: none;
 }
 
+/* Obsah pod hlavičkou (tresty i poslední utkání) začíná až tam, kde barva týmu úplně zmizí */
+#player-profile-content .player-profile-hero + * {
+    margin-top: 4rem;
+    padding-top: 0;
+}
+
 /* Řádek odehraného utkání: informace vlevo, góly, asistence, karty a výsledek vpravo */
 .player-match-grid {
     display: grid;
