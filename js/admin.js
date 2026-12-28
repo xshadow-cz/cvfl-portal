@@ -7,7 +7,7 @@ import { showToast, openConfirmModal } from './ui.js';
 import { logDKAction } from './disciplinary.js';
 import { renderMatches } from './matches.js';
 import { renderDashboard } from './dashboard.js';
-import { renderCompetitions, switchCompTab } from './competitions.js';
+import { renderCompetitions, switchCompTab, getPlayoffGroupStartingTeams } from './competitions.js';
 import { renderTeamManagersDropdown } from './navigation.js';
 import { renderRefereeAssignments } from './referees.js';
 import { renderTeams } from './teams.js';
@@ -31,24 +31,40 @@ let adminAuditLogs = [];
 let auditLogRequest = null;
 let auditLogsLoaded = false;
 
+// Skupina o titul a skupina o udržení se zakládají samostatně, ale patří do soutěže CVFL 1. Liga
+const PLAYOFF_GROUP_COMPETITIONS = ['Skupina o titul', 'Skupina o udržení'];
+
+function getCreateMatchCompetition(selectedComp) {
+    return PLAYOFF_GROUP_COMPETITIONS.includes(selectedComp) ? 'CVFL 1. Liga' : selectedComp;
+}
+
 export function updateCreateMatchTeams() {
     const compEl = document.getElementById('create-match-comp');
     if (!compEl) return;
-    const comp = compEl.value;
+    const selectedComp = compEl.value;
+    const comp = getCreateMatchCompetition(selectedComp);
     const selectRound = document.getElementById('create-match-round');
     const selectHome = document.getElementById('create-match-home');
     const selectAway = document.getElementById('create-match-away');
 
     if (!selectRound || !selectHome || !selectAway) return;
 
-    selectRound.innerHTML = getRoundFilterOptions(comp, { includeAll: false })
+    const isPlayoffGroup = PLAYOFF_GROUP_COMPETITIONS.includes(selectedComp);
+    const roundOptions = isPlayoffGroup
+        ? [1, 2, 3, 4].map(round => ({ value: `stage:${selectedComp} — ${round}. kolo`, label: `${round}. kolo` }))
+        : getRoundFilterOptions(comp, { includeAll: false })
+            // Kola skupin 1. Ligy se zakládají jen v jejich vlastní soutěži
+            .filter(option => !(comp === 'CVFL 1. Liga' && option.value.startsWith('stage:')));
+    selectRound.innerHTML = roundOptions
         .map(option => `<option value="${option.value}">${option.label}</option>`)
         .join('');
 
     let leagueKey = '1_Liga';
     if (comp === 'CVFL 2. Liga') leagueKey = '2_Liga';
 
-    const filteredTeams = teamsData.filter(t => ['MOL Cup', 'Baráž o 1. Ligu'].includes(comp) ? true : t.league === leagueKey);
+    const filteredTeams = isPlayoffGroup
+        ? getPlayoffGroupStartingTeams(selectedComp)
+        : teamsData.filter(t => ['MOL Cup', 'Baráž o 1. Ligu'].includes(comp) ? true : t.league === leagueKey);
 
     selectHome.innerHTML = filteredTeams.map(t => `<option value="${t.id}">${escapeTeamName(t.name)}</option>`).join('');
     selectAway.innerHTML = filteredTeams.map(t => `<option value="${t.id}">${escapeTeamName(t.name)}</option>`).join('');
@@ -68,7 +84,7 @@ function updateCreateMatchStadiumSelect() {
 }
 
 export async function submitCreateMatch() {
-    const comp = document.getElementById('create-match-comp').value;
+    const comp = getCreateMatchCompetition(document.getElementById('create-match-comp').value);
     const roundVal = document.getElementById('create-match-round').value;
     const postseasonRound = /^stage:(Skupina o (?:titul|udržení)) — (\d+)\. kolo$/.exec(roundVal);
     const dateVal = document.getElementById('create-match-date').value;

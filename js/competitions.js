@@ -136,7 +136,11 @@ function getPlayoffMatchRound(match) {
     return round ? Number(round[1]) : null;
 }
 
-function renderPlayoffGroupFixtures(groupName) {
+// Skupina o titul a skupina o udržení mají každá vlastní záložku, tabulku a program
+const PLAYOFF_GROUP_NAMES = ['Skupina o titul', 'Skupina o udržení'];
+let activePlayoffGroupTab = PLAYOFF_GROUP_NAMES[0];
+
+function renderPlayoffFixtures(groupName) {
     const matches = getPlayoffGroupMatches(groupName);
     const rounds = [...new Set(matches.map(getPlayoffMatchRound).filter(Number.isInteger))]
         .sort((a, b) => a - b);
@@ -162,8 +166,8 @@ function renderPlayoffGroupFixtures(groupName) {
                 if (aFuture !== bFuture) return aFuture ? -1 : 1;
                 return Number(a.id) - Number(b.id);
             })[0];
-        const scheduledRound = scheduled && /\u2014\s*(\d+)\.\s*kolo$/i.exec(String(scheduled.cupStage || ''));
-        selectedRound = scheduledRound ? Number(scheduledRound[1]) : rounds[0];
+        const scheduledRound = scheduled ? getPlayoffMatchRound(scheduled) : null;
+        selectedRound = Number.isInteger(scheduledRound) ? scheduledRound : rounds[0];
         selectedPlayoffFixtureRounds.set(groupName, selectedRound);
     }
     const roundIndex = rounds.indexOf(selectedRound);
@@ -196,6 +200,23 @@ function renderPlayoffGroupFixtures(groupName) {
             ${roundMatches.length ? roundMatches.map(match => renderLeagueFixtureMatch(match, { compact: true })).join('') : '<p class="py-5 text-sm text-gray-400">Pro toto kolo zatím nejsou evidována žádná utkání.</p>'}
         </div>
     </section>`;
+}
+
+// Týmy, které do skupiny postupují z tabulky 1. Ligy (používá i administrace při tvorbě zápasů)
+export function getPlayoffGroupStartingTeams(groupName) {
+    const leagueTeams = getBaseLeagueTable('1_Liga');
+    if (groupName === 'Skupina o titul') return leagueTeams.slice(0, 4);
+    return leagueTeams.length > 8 ? leagueTeams.slice(-4) : leagueTeams.slice(4, 8);
+}
+
+function renderPlayoffGroupTabButton(groupName, accentColor) {
+    const isActive = activePlayoffGroupTab === groupName;
+    // Aktivní záložka má barvy loga skupiny: pozadí loga = pozadí tlačítka, barva loga = text
+    const className = isActive
+        ? 'shadow'
+        : 'text-gray-300 hover:bg-[#1e307d]';
+    const style = isActive ? `background-color: ${accentColor}; color: #13236b;` : '';
+    return `<button type="button" data-playoff-group-tab="${escapeTeamName(groupName)}" aria-pressed="${isActive}" style="${style}" class="inline-flex items-center gap-2 px-4 py-2 font-black text-sm rounded-lg transition ${className}">${getPlayoffGroupLogoMarkup(groupName, 'h-5 w-5')}<span>${groupName}</span></button>`;
 }
 
 export function getCompetitionLogoMarkup(competition, className = 'h-5 w-5') {
@@ -637,13 +658,11 @@ export function renderCompetitions() {
     } else if (state.activeCompTab === 'nadstavba') {
         const leagueTeams = getBaseLeagueTable('1_Liga');
         const titleGroup = getPlayoffGroupTable('Skupina o titul', leagueTeams.slice(0, 4));
-        const relegationTeams = leagueTeams.length > 8
-            ? leagueTeams.slice(-4)
-            : leagueTeams.slice(4, 8);
+        const relegationTeams = getPlayoffGroupStartingTeams('Skupina o udržení');
         const relegationGroup = getPlayoffGroupTable('Skupina o udržení', relegationTeams);
         const renderGroup = (title, group, { titleGroup = false, relegation = false, deductionTeams = [] } = {}) => `
             <section class="league-group-table">
-                <div class="flex items-center justify-between border-b border-[#1e307d] pb-3">
+                <div class="mb-4 flex items-center justify-between border-b border-[#1e307d] pb-3">
                     <h3 class="flex items-center gap-2 font-black text-lg ${titleGroup ? 'text-[#aefb12]' : relegation ? 'text-[#ee5538]' : 'text-white'}">${getPlayoffGroupLogoMarkup(title, 'h-7 w-7')}<span>${title}</span></h3>
                 </div>
                 <div class="overflow-x-auto overscroll-x-contain touch-pan-x">
@@ -692,20 +711,32 @@ export function renderCompetitions() {
                         </tbody>
                     </table>
                 </div>
-                <div class="mt-3 flex flex-col gap-1 text-xs text-gray-300">
-                    ${titleGroup ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-amber-400"></i> Mistr ligy</span>' : ''}
-                    ${relegation ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-500"></i> Baráž o sestup</span>' : ''}
-                    ${relegation ? '<span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle text-red-800"></i> Sestup</span>' : ''}
+                <div class="mt-4 pt-3 border-t border-[#1e307d] space-y-1 text-xs">
+                    ${titleGroup ? '<div class="flex items-center space-x-2 text-gray-300"><i class="fa-solid fa-circle text-amber-400"></i><span>Mistr ligy</span></div>' : ''}
+                    ${relegation ? '<div class="flex items-center space-x-2 text-gray-300"><i class="fa-solid fa-circle text-red-500"></i><span>Baráž o sestup</span></div>' : ''}
+                    ${relegation ? '<div class="flex items-center space-x-2 text-gray-300"><i class="fa-solid fa-circle text-red-800"></i><span>Sestup</span></div>' : ''}
                 </div>
                 ${renderDeductionsFooter(deductionTeams)}
-                ${renderPlayoffGroupFixtures(title)}
+                ${renderPlayoffFixtures(title)}
             </section>`;
+        const isTitleTab = activePlayoffGroupTab === 'Skupina o titul';
         container.innerHTML = `
             <div class="space-y-5">
-                ${renderGroup('Skupina o titul', titleGroup, { titleGroup: true, deductionTeams: leagueTeams.slice(0, 4) })}
-                ${renderGroup('Skupina o udržení', relegationGroup, { relegation: true, deductionTeams: relegationTeams })}
+                <div class="flex flex-wrap gap-2 border-b border-[#1e307d] pb-3">
+                    ${renderPlayoffGroupTabButton('Skupina o titul', '#aefb12')}
+                    ${renderPlayoffGroupTabButton('Skupina o udržení', '#ee5538')}
+                </div>
+                ${isTitleTab
+                    ? renderGroup('Skupina o titul', titleGroup, { titleGroup: true, deductionTeams: leagueTeams.slice(0, 4) })
+                    : renderGroup('Skupina o udržení', relegationGroup, { relegation: true, deductionTeams: relegationTeams })}
                 ${renderDeductionsFooter(leagueTeams.filter(t => !leagueTeams.slice(0, 4).includes(t) && !relegationTeams.includes(t)))}
             </div>`;
+        container.querySelectorAll('[data-playoff-group-tab]').forEach(button => {
+            button.addEventListener('click', () => {
+                activePlayoffGroupTab = button.dataset.playoffGroupTab;
+                renderCompetitions();
+            });
+        });
         container.querySelectorAll('[data-playoff-round-step]').forEach(button => {
             button.addEventListener('click', () => {
                 const groupName = button.dataset.playoffGroup;

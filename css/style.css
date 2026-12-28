@@ -478,27 +478,34 @@ html.dark table thead.sticky {
     position: relative;
 }
 
+/* Nad začátkem přechodu je barva plná až k hornímu okraji stránky, přechod začíná těsně za fotkou */
 #player-profile-content .player-profile-hero::before {
     position: absolute;
     z-index: -1;
-    top: 2.5rem;
+    top: -16rem;
     bottom: 0;
     left: calc(50% - 50vw);
     width: 100vw;
     background: linear-gradient(
         to bottom,
-        var(--player-team-color, #13236b) 0%,
-        var(--player-team-color, #13236b) 45%,
+        var(--player-team-color, #13236b) 0,
+        var(--player-team-color, #13236b) 18.5rem,
         transparent 100%
     );
     content: '';
     pointer-events: none;
 }
 
+/* Odehraná utkání jdou od okraje do okraje webu */
+#player-profile-content .player-matches-bleed {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+}
+
 /* Řádek odehraného utkání: informace vlevo, góly, asistence, karty a výsledek vpravo */
 .player-match-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(4, 2rem) 1.75rem;
+    grid-template-columns: minmax(0, 1fr) repeat(4, 2.5rem) 2rem;
     column-gap: 0.25rem;
     align-items: center;
 }

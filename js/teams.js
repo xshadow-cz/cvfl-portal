@@ -337,6 +337,14 @@ function showPlayerPage() {
     document.querySelectorAll('main > section').forEach(section => {
         if (section.id !== 'tab-player') section.classList.add('hidden');
     });
+    // Profil hráče není záložka v navigaci, proto zrušíme zvýraznění předchozí záložky
+    ['dashboard', 'competitions', 'matches', 'teams', 'referees', 'disciplinary', 'admin'].forEach(tab => {
+        const nav = document.getElementById(`nav-${tab}`);
+        if (nav) {
+            nav.classList.remove('text-[#aefb12]');
+            nav.classList.add('text-gray-300');
+        }
+    });
     document.getElementById('tab-player')?.classList.remove('hidden');
     document.getElementById('app-header')?.classList.add('page-over-black');
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -369,14 +377,14 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
 
     const teamRow = (team, score, isWinner) => `
         <div class="flex min-w-0 items-center justify-between gap-2">
-            <div class="min-w-0 overflow-hidden text-[11px] ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
-                ${team ? getTeamNameMarkup(team, { logoClassName: 'h-4 w-4', className: 'gap-1.5', textClassName: isWinner ? 'text-white' : 'text-gray-300', useShortName: true }) : escapeTeamName('Soupeř')}
+            <div class="min-w-0 overflow-hidden text-sm ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
+                ${team ? getTeamNameMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', textClassName: isWinner ? 'text-white' : 'text-gray-300', useShortName: true }) : escapeTeamName('Soupeř')}
             </div>
-            <span class="shrink-0 font-black tabular-nums ${isWinner ? 'text-white' : 'text-gray-300'}">${score}</span>
+            <span class="shrink-0 text-lg font-black tabular-nums ${isWinner ? 'text-white' : 'text-gray-300'}">${score}</span>
         </div>`;
 
     const statCell = (value, activeClass, title) =>
-        `<span class="text-center font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
+        `<span class="text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
 
     const outcome = ownScore > opponentScore
         ? { letter: 'V', label: 'Výhra', className: 'bg-emerald-600' }
@@ -385,9 +393,9 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
             : { letter: 'P', label: 'Prohra', className: 'bg-red-600' };
 
     return `
-        <article class="player-match-grid border-t border-[#1e307d]/70 px-3 py-2.5 first:border-t-0 hover:bg-[#13236b]">
+        <article class="player-match-grid border-t border-[#1e307d]/70 px-3 py-3 first:border-t-0 hover:bg-[#13236b]">
             <div class="min-w-0 space-y-1">
-                <div class="flex min-w-0 items-center gap-1.5 text-[10px] text-gray-400">
+                <div class="flex min-w-0 items-center gap-1.5 text-xs text-gray-400">
                     <span class="shrink-0">${formatMatchDateShort(match.matchDate)}</span>
                     <span class="shrink-0">·</span>
                     <span class="min-w-0 truncate">${escapeTeamName(match.competition)} · ${escapeTeamName(stage)}${match.isForfeited ? ' · Kontumace' : ''}</span>
@@ -400,7 +408,7 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
             ${statCell(yellowCards, 'text-yellow-300', 'Žluté karty')}
             ${statCell(redCards, 'text-red-400', 'Červené karty')}
             <div class="flex justify-center">
-                <span class="flex h-6 w-6 items-center justify-center rounded text-[11px] font-black text-white ${outcome.className}" title="${outcome.label}">${outcome.letter}</span>
+                <span class="flex h-7 w-7 items-center justify-center rounded text-sm font-black text-white ${outcome.className}" title="${outcome.label}">${outcome.letter}</span>
             </div>
         </article>`;
 }
@@ -515,19 +523,19 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                 }).join('')}
             </section>` : ''}
 
-            <section class="space-y-3">
-                <div class="flex items-center justify-between gap-2 border-b border-[#1e307d] pb-2">
-                    <h3 class="font-black uppercase tracking-wide text-white">Odehraná utkání</h3>
-                    <span class="rounded-full bg-[#13236b] px-2.5 py-1 font-bold text-[#aefb12]">${finishedMatchHistory.length}</span>
+            <section class="player-matches-bleed space-y-4 px-4 sm:px-6">
+                <div class="flex items-center justify-between gap-2 border-b border-[#1e307d] pb-3">
+                    <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Odehraná utkání</h3>
+                    <span class="rounded-full bg-[#13236b] px-3 py-1 text-sm font-bold text-[#aefb12]">${finishedMatchHistory.length}</span>
                 </div>
                 ${finishedMatchHistory.length ? `
-                    <div class="overflow-hidden rounded-xl border border-[#1e307d] bg-[#13236b]/70">
-                        <div class="player-match-grid bg-[#0a1438] px-3 py-2 text-[10px] font-bold uppercase text-gray-400">
+                    <div class="overflow-hidden border-y border-[#1e307d] bg-[#13236b]/70">
+                        <div class="player-match-grid bg-[#0a1438] px-3 py-3 text-sm font-bold uppercase text-gray-400">
                             <span>Utkání</span>
-                            <span class="text-center" title="Góly"><i class="fa-solid fa-futbol text-[#aefb12]"></i></span>
-                            <span class="text-center" title="Asistence"><i class="fa-solid fa-handshake text-[#05fda3]"></i></span>
-                            <span class="mx-auto h-3 w-2.5 rounded-sm bg-yellow-400" title="Žluté karty"></span>
-                            <span class="mx-auto h-3 w-2.5 rounded-sm bg-red-500" title="Červené karty"></span>
+                            <span class="text-center" title="Góly"><i class="fa-solid fa-futbol text-base text-[#aefb12]"></i></span>
+                            <span class="text-center" title="Asistence"><i class="fa-solid fa-handshake text-base text-[#05fda3]"></i></span>
+                            <span class="mx-auto h-4 w-3 rounded-sm bg-yellow-400" title="Žluté karty"></span>
+                            <span class="mx-auto h-4 w-3 rounded-sm bg-red-500" title="Červené karty"></span>
                             <span></span>
                         </div>
                         ${finishedMatchHistory.map(renderPlayerMatchRow).join('')}

@@ -78,7 +78,7 @@
                 </button>
                 <!-- Logo & Brand -->
                 <a id="header-brand" href="/" class="flex shrink-0 items-center space-x-3 cursor-pointer" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('dashboard'); }">
-                    <img src="/assets/cvfl-portal-logo.webp" alt="CVFL Portál" class="h-auto w-32 object-contain">
+                    <img id="header-logo" src="/assets/cvfl-portal-logo.webp" alt="CVFL Portál" class="h-auto w-32 object-contain">
                 </a>
 
                 <!-- Desktop Navigation Links -->
@@ -129,6 +129,7 @@
                                 <div id="team-managers-dropdown-list" class="max-h-48 overflow-y-auto space-y-0.5 custom-scrollbar pr-1"></div>
                             </div>
                         </div>
+                        <a id="header-portal-link" href="https://portal.cvfl.cz/" title="Přejít na CVFL Portál" aria-label="Přejít na CVFL Portál" class="hidden h-9 items-center justify-center gap-2 rounded-lg border border-[#aefb12]/40 bg-[#13236b] px-3 text-sm font-black tracking-wide text-[#aefb12] hover:bg-[#1e307d] transition-colors"><i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>PORTAL</a>
                         <button id="header-discord-logout-button" onclick="logoutDiscord()" title="Odhlásit" aria-label="Odhlásit" class="hidden h-9 w-9 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/15 hover:text-red-300 transition-colors"><i class="fa-solid fa-door-open"></i></button>
                     </div>
                 </div>
@@ -405,6 +406,8 @@
                             <select id="create-match-comp" onchange="updateCreateMatchTeams()" class="w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-bold">
                                 <option value="CVFL 1. Liga">CVFL 1. Liga</option>
                                 <option value="CVFL 2. Liga">CVFL 2. Liga</option>
+                                <option value="Skupina o titul">Skupina o titul</option>
+                                <option value="Skupina o udržení">Skupina o udržení</option>
                                 <option value="MOL Cup">MOL Cup</option>
                                 <option value="Baráž o 1. Ligu">Baráž o 1. Ligu</option>
                             </select>

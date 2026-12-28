@@ -786,6 +786,14 @@ async function initializeApp() {
             brand.href = 'https://portal.cvfl.cz/';
             brand.removeAttribute('onclick');
         }
+        // Na admin/komise hostu se v hlavičce místo loga portálu zobrazí logo dané sekce.
+        const headerLogo = document.getElementById('header-logo');
+        if (headerLogo) {
+            headerLogo.src = isAdminSite() ? '/assets/cvfl-admin-logo.webp' : '/assets/cvfl-komise-logo.webp';
+            headerLogo.alt = isAdminSite() ? 'CVFL Administrace' : 'CVFL Disciplinární komise';
+        }
+        // Tlačítko PORTAL vedle odhlášení – návrat na portal.cvfl.cz.
+        document.getElementById('header-portal-link')?.classList.remove('hidden');
         const footerBrand = document.getElementById('site-footer-brand');
         if (footerBrand) footerBrand.href = '/';
     } else if (isPortalSite()) {
