@@ -533,6 +533,40 @@ function renderDeductionsFooter(teams) {
     `;
 }
 
+function getClubsLabel(count) {
+    if (count === 1) return 'klub';
+    return count >= 2 && count <= 4 ? 'kluby' : 'klubů';
+}
+
+function countClubs(matches) {
+    return new Set(matches
+        .flatMap(match => [match.homeTeamId, match.awayTeamId])
+        .filter(id => id !== null && id !== undefined)).size;
+}
+
+// Hlavička detailu soutěže: logo, název, počet klubů a odehrané zápasy
+function renderCompetitionHeader({ logo = '', title, color, clubCount, matches, titleClass = 'text-[2.8125rem]' }) {
+    const progress = getMatchProgress(matches);
+    return `<div data-comp-header class="flex items-center gap-6 pb-4">
+        ${logo}
+        <div class="min-w-0">
+            <h3 class="font-black leading-tight ${titleClass}" style="color: ${color}">${title}</h3>
+            <p class="mt-2 text-sm text-gray-400">${clubCount} ${getClubsLabel(clubCount)} · ${progress.done} z ${progress.total} zápasů odehráno</p>
+        </div>
+    </div>`;
+}
+
+// Hlavička a zpětný odkaz jsou mimo tabulku s přetečením, aby pozadí mohlo sahat až k ní
+function getDetailHeaderElement(container) {
+    let element = document.getElementById('comp-detail-header');
+    if (!element) {
+        element = document.createElement('div');
+        element.id = 'comp-detail-header';
+        container.before(element);
+    }
+    return element;
+}
+
 function getMatchProgress(matches) {
     const total = matches.length;
     const done = matches.filter(match => match.status === 'Completed').length;
@@ -617,6 +651,7 @@ export function renderCompetitions() {
     if (!container) return;
 
     if (state.competitionView === 'overview') {
+        getDetailHeaderElement(container).innerHTML = '';
         container.innerHTML = renderCompetitionOverview();
         container.querySelectorAll('[data-comp-open]').forEach(button => {
             button.addEventListener('click', () => switchCompTab(button.dataset.compOpen));
@@ -637,9 +672,13 @@ export function renderCompetitions() {
         }
 
         container.innerHTML = `
-            <div class="flex justify-between items-center mb-4 border-b border-[#1e307d] pb-3">
-                <h3 class="flex items-center gap-2 font-black text-[2.8125rem] leading-tight" style="color: ${accentColor}">${getCompetitionLogoMarkup(state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga', 'h-[4.375rem] w-[4.375rem]')}<span>${state.activeCompTab === 'liga1' ? 'CVFL 1. Liga' : 'CVFL 2. Liga'}</span></h3>
-            </div>
+            ${renderCompetitionHeader({
+                logo: getCompetitionLogoMarkup(targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga', 'h-[5.625rem] w-[5.625rem]'),
+                title: targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga',
+                color: accentColor,
+                clubCount: teams.length,
+                matches: getRegularLeagueMatches(targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga')
+            })}
             <div class="overflow-x-auto">
             <table class="league-standings-table min-w-[64rem] text-xs text-left">
                 ${renderStandingsColgroup()}
@@ -741,9 +780,13 @@ export function renderCompetitions() {
         const relegationGroup = getPlayoffGroupTable('Skupina o udržení', relegationTeams);
         const renderGroup = (title, group, { titleGroup = false, relegation = false, deductionTeams = [] } = {}) => `
             <div>
-                <div class="flex justify-between items-center mb-4 border-b border-[#1e307d] pb-3">
-                    <h3 class="flex items-center gap-2 font-black text-[2.8125rem] leading-tight" style="color: ${titleGroup ? '#aefb12' : relegation ? '#ee5538' : '#ffffff'}">${getPlayoffGroupLogoMarkup(title, 'h-[4.375rem] w-[4.375rem]')}<span>${title}</span></h3>
-                </div>
+                ${renderCompetitionHeader({
+                    logo: getPlayoffGroupLogoMarkup(title, 'h-[5.625rem] w-[5.625rem]'),
+                    title,
+                    color: titleGroup ? '#aefb12' : relegation ? '#ee5538' : '#ffffff',
+                    clubCount: group.teams.length,
+                    matches: getPlayoffGroupMatches(title)
+                })}
                 <div class="overflow-x-auto">
                     <table class="league-standings-table min-w-[64rem] text-xs text-left">
                         ${renderStandingsColgroup()}
@@ -838,9 +881,13 @@ export function renderCompetitions() {
         };
         container.innerHTML = `
             <div class="space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#f33332]/40 pb-3">
-                    <h3 class="font-black text-[3.125rem] leading-tight text-[#f33332]">Baráž o 1. Ligu</h3>
-                </div>
+                ${renderCompetitionHeader({
+                    title: 'Baráž o 1. Ligu',
+                    color: '#f33332',
+                    titleClass: 'text-[3.125rem]',
+                    clubCount: countClubs(matchesData.filter(match => match.competition === 'Baráž o 1. Ligu')),
+                    matches: matchesData.filter(match => match.competition === 'Baráž o 1. Ligu')
+                })}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     ${fixtures.map((tie, index) => {
                         const firstLeg = tie.find(match => Number(match.round) === 1);
@@ -904,9 +951,13 @@ export function renderCompetitions() {
 
         container.innerHTML = `
             <div class="space-y-5">
-                <div class="flex justify-between items-center mb-4 border-b border-[#1e307d] pb-3">
-                    <h3 class="flex items-center gap-2 font-black text-[2.8125rem] leading-tight" style="color: #f33332">${getCompetitionLogoMarkup('MOL Cup', 'h-[4.375rem] w-[4.375rem]')}<span>MOL Cup</span></h3>
-                </div>
+                ${renderCompetitionHeader({
+                    logo: getCompetitionLogoMarkup('MOL Cup', 'h-[5.625rem] w-[5.625rem]'),
+                    title: 'MOL Cup',
+                    color: '#f33332',
+                    clubCount: countClubs(cupMatches),
+                    matches: cupMatches
+                })}
                 <div class="overflow-x-auto">
                 <div class="grid min-w-[64rem] grid-cols-4 gap-4 items-stretch">
                     ${stages.map(stage => {
@@ -944,7 +995,10 @@ export function renderCompetitions() {
             </div>`;
     }
 
-    // Detail soutěže se otevírá jen z přehledu, zpět vede tlačítko nahoře
-    container.insertAdjacentHTML('afterbegin', `<button type="button" data-comp-back class="mb-4 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-gray-300 transition hover:bg-[#1e307d] hover:text-white"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Všechny soutěže</span></button>`);
-    container.querySelector('[data-comp-back]')?.addEventListener('click', showCompetitionOverview);
+    // Hlavička soutěže a zpětný odkaz jdou nad tabulku; detail se otevírá jen z přehledu
+    const detailHeader = getDetailHeaderElement(container);
+    detailHeader.innerHTML = '<button type="button" data-comp-back class="mb-4 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-gray-300 transition hover:bg-[#1e307d] hover:text-white"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>Všechny soutěže</span></button>';
+    const headerContent = container.querySelector('[data-comp-header]');
+    if (headerContent) detailHeader.append(headerContent);
+    detailHeader.querySelector('[data-comp-back]').addEventListener('click', showCompetitionOverview);
 }
