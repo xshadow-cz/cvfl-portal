@@ -243,7 +243,7 @@ function renderRefereeMatchRow({ match, yellowCards, redCards, penalties, timest
     const scoreCell = (score, isWinner) =>
         `<span class="text-center text-base tabular-nums ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">${score}</span>`;
     const statCell = (value, activeClass, title) =>
-        `<span class="w-5 text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
+        `<span class="w-7 text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
 
     return `
         <article class="referee-match-grid border-t border-[#1e307d]/70 px-3 py-3 first:border-t-0">
@@ -256,7 +256,7 @@ function renderRefereeMatchRow({ match, yellowCards, redCards, penalties, timest
             <div class="flex items-center justify-center gap-1">
                 ${statCell(yellowCards, 'text-yellow-300', 'Žluté karty')}
                 ${statCell(redCards, 'text-red-400', 'Červené karty')}
-                ${statCell(penalties, 'text-[#aefb12]', 'Penalty')}
+                ${statCell(penalties, 'text-white', 'Penalty')}
             </div>
             ${scoreCell(awayScore, awayWins)}
             ${teamCell(match.awayTeamId, 'Hostující tým', awayWins, false)}
@@ -301,7 +301,7 @@ function renderRefereePage(referee) {
         </section>` : ''}
 
         <section class="player-matches space-y-4 pb-6">
-            <div class="flex items-center justify-between gap-2 border-b border-[#1e307d] pb-3">
+            <div class="flex items-center justify-between gap-2 border-b border-[#1e307d]">
                 <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Poslední utkání</h3>
             </div>
             ${history.length ? `
@@ -311,9 +311,9 @@ function renderRefereePage(referee) {
                         <span></span>
                         <span></span>
                         <div class="flex items-center justify-center gap-1">
-                            <span class="flex w-5 justify-center" title="Žluté karty"><span class="h-4 w-3 rounded-sm bg-yellow-400"></span></span>
-                            <span class="flex w-5 justify-center" title="Červené karty"><span class="h-4 w-3 rounded-sm bg-red-500"></span></span>
-                            <span class="flex w-5 justify-center" title="Penalty"><i class="fa-solid fa-futbol text-base text-white"></i></span>
+                            <span class="flex w-7 justify-center" title="Žluté karty"><span class="h-4 w-3 rounded-sm bg-yellow-400"></span></span>
+                            <span class="flex w-7 justify-center" title="Červené karty"><span class="h-4 w-3 rounded-sm bg-red-500"></span></span>
+                            <span class="flex w-7 justify-center" title="Penalty">PEN</span>
                         </div>
                         <span></span>
                         <span></span>
