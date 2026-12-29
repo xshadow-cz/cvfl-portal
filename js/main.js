@@ -157,7 +157,9 @@ import {
     toggleSuspensionInputs,
     openAddSuspensionModal,
     updateSuspensionPlayers,
-    submitNewSuspension
+    submitNewSuspension,
+    openSuspensionMatchesModal,
+    toggleSuspensionMatch
 } from './disciplinary.js';
 
 import {
@@ -447,6 +449,8 @@ Object.assign(window, {
     openAddSuspensionModal,
     updateSuspensionPlayers,
     submitNewSuspension,
+    openSuspensionMatchesModal,
+    toggleSuspensionMatch,
 
     // Teams & Players
     renderTeams,

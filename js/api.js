@@ -633,6 +633,23 @@ export async function apiDeleteSuspension(suspId) {
     await requestJSON(`/suspensions/${suspId}`, { method: 'DELETE' });
 }
 
+/**
+ * Přiřadí zápas týmu hráče k odslouženému trestu
+ */
+export async function apiAddSuspensionMatch(suspId, matchId) {
+    await requestJSON(`/suspensions/${suspId}/matches`, {
+        method: 'POST',
+        body: JSON.stringify({ matchId })
+    });
+}
+
+/**
+ * Odebere zápas z odslouženého trestu
+ */
+export async function apiRemoveSuspensionMatch(suspId, matchId) {
+    await requestJSON(`/suspensions/${suspId}/matches/${matchId}`, { method: 'DELETE' });
+}
+
 export async function apiCreatePointsDeduction(teamId, points, reason) {
     return requestJSON('/deductions', {
         method: 'POST',

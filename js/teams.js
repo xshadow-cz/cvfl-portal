@@ -8,6 +8,7 @@ import {
     getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, getTeamColor, escapeTeamName
 } from './team-logo.js';
 import { apiGetRobloxPlayerAvatar } from './api.js';
+import { normalizeCardEvents } from './card-stats.js';
 
 /**
  * Spočítá statistiky karet hráče ze všech odehraných zápasů
@@ -17,10 +18,10 @@ function getPlayerCardStats(playerId) {
     let redCards = 0;
     const activeMatches = matchesData.filter(m => ['Completed', 'In_Progress'].includes(m.status) && Array.isArray(m.events));
     activeMatches.forEach(m => {
-        m.events.forEach(event => {
+        normalizeCardEvents(m.events).forEach(event => {
             if (event.targetType !== 'staff' && Number(event.playerId) === Number(playerId)) {
-                if (event.type === 'Yellow_Card' || event.type === 'Second_Yellow_Card') yellowCards++;
-                if (event.type === 'Red_Card' || event.type === 'Second_Yellow_Card') redCards++;
+                if (event.type === 'Yellow_Card') yellowCards++;
+                if (event.type === 'Red_Card') redCards++;
             }
         });
     });
@@ -113,7 +114,7 @@ function getPlayerMatchHistory(playerId) {
                         Number(event.playerInId) === Number(playerId) || Number(event.playerOutId) === Number(playerId)) &&
                     event.teamSide === 'home'
                 );
-            const events = (match.events || []).filter(event => event.targetType !== 'staff');
+            const events = normalizeCardEvents(match.events).filter(event => event.targetType !== 'staff');
             const goals = events.filter(event =>
                 event.type === 'Goal' && event.goalType !== 'Own' && Number(event.playerId) === Number(playerId)
             ).length;
@@ -121,10 +122,10 @@ function getPlayerMatchHistory(playerId) {
                 event.type === 'Goal' && event.goalType === 'Regular' && Number(event.secondaryPlayerId) === Number(playerId)
             ).length;
             const yellowCards = events.filter(event =>
-                Number(event.playerId) === Number(playerId) && ['Yellow_Card', 'Second_Yellow_Card'].includes(event.type)
+                Number(event.playerId) === Number(playerId) && event.type === 'Yellow_Card'
             ).length;
             const redCards = events.filter(event =>
-                Number(event.playerId) === Number(playerId) && ['Red_Card', 'Second_Yellow_Card'].includes(event.type)
+                Number(event.playerId) === Number(playerId) && event.type === 'Red_Card'
             ).length;
             const date = match.matchDate && !['TBA', 'TBD'].includes(String(match.matchDate).trim().toUpperCase())
                 ? new Date(match.matchDate)

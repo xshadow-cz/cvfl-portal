@@ -141,6 +141,7 @@ CREATE TABLE IF NOT EXISTS suspensions (
     duration_time TEXT,
     reason TEXT NOT NULL,
     is_active BOOLEAN DEFAULT 1,
+    match_id INTEGER,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

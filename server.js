@@ -468,6 +468,7 @@ async function initPostgresDatabase() {
                 duration_time TEXT,
                 reason TEXT NOT NULL,
                 is_active BOOLEAN DEFAULT TRUE,
+                match_id INT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
             CREATE TABLE IF NOT EXISTS suspension_served_matches (
@@ -564,7 +565,8 @@ async function initPostgresDatabase() {
             ON CONFLICT (name) DO NOTHING
         `);
         await dbClient.query('ALTER TABLE discord_invites ADD COLUMN IF NOT EXISTS token_encrypted TEXT');
-        
+        await dbClient.query('ALTER TABLE suspensions ADD COLUMN IF NOT EXISTS match_id INT');
+
         await dbClient.query(
             `INSERT INTO site_settings (key, value) VALUES
                 ('competition_visibility_nadstavba', '0'),
@@ -629,6 +631,7 @@ function initSqliteDatabase() {
         ensureDatabaseColumn('discord_invites', 'token_encrypted', 'TEXT');
         ensureDatabaseColumn('trainers', 'role', "TEXT NOT NULL DEFAULT 'Coach'");
         ensureDatabaseColumn('referees', 'discord_id', 'TEXT');
+        ensureDatabaseColumn('suspensions', 'match_id', 'INTEGER');
         dbClient.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_referees_discord_id ON referees(discord_id)').run();
         
         console.log('✅ Schéma SQLite databáze bylo ověřeno a inicializováno.');
@@ -2170,6 +2173,8 @@ const AUDIT_ROUTES = [
         body.reason ? `Důvod: ${auditText(body.reason, 1000)}` : ''
     ]],
     ['DELETE', /^\/api\/suspensions\/(\d+)$/, (body, [, id]) => [`Zrušen disciplinární trest (č. ${id})`]],
+    ['POST', /^\/api\/suspensions\/(\d+)\/matches$/, (body, [, id]) => [`Zápas ${matchName(body.matchId)} přiřazen k trestu (č. ${id})`]],
+    ['DELETE', /^\/api\/suspensions\/(\d+)\/matches\/(\d+)$/, (body, [, id, matchId]) => [`Zápas ${matchName(matchId)} odebrán z trestu (č. ${id})`]],
     ['POST', /^\/api\/deductions$/, body => [
         `Odečet bodů týmu „${teamName(body.teamId)}“: ${auditText(body.points, 4)}`,
         body.reason ? `Důvod: ${auditText(body.reason, 1000)}` : ''
@@ -2676,7 +2681,7 @@ const STATE_QUERIES = {
     )],
     suspensionsRaw: [['suspensions'], () => dbAll('SELECT * FROM suspensions ORDER BY id DESC')],
     servedRaw: [['suspension_served_matches'], () => dbAll(
-        'SELECT suspension_id, COUNT(*) AS count FROM suspension_served_matches GROUP BY suspension_id'
+        'SELECT suspension_id, match_id FROM suspension_served_matches ORDER BY match_id ASC'
     )],
     deductionsRaw: [['points_deductions', 'teams'], () => dbAll(`
         SELECT points_deductions.*, teams.name AS team_name
@@ -2806,6 +2811,18 @@ function buildStateDelta(previous, current, payload) {
     return { set, patch };
 }
 
+// Zrcadlí js/card-stats.js: druhá žlutá se ve statistikách počítá jen jako červená
+// a žluté karty téhož hráče v zápase se ruší.
+function normalizeCardEvents(events) {
+    const list = Array.isArray(events) ? events : [];
+    const secondYellowPlayers = new Set(list
+        .filter(event => event.type === 'Second_Yellow_Card' && event.targetType !== 'staff' && event.playerId)
+        .map(event => Number(event.playerId)));
+    return list
+        .filter(event => !(event.type === 'Yellow_Card' && event.targetType !== 'staff' && secondYellowPlayers.has(Number(event.playerId))))
+        .map(event => event.type === 'Second_Yellow_Card' ? { ...event, type: 'Red_Card' } : event);
+}
+
 function buildRefereeMatchStats(allMatchesRaw) {
     const refereeMatchStats = new Map();
     for (const match of allMatchesRaw) {
@@ -2820,6 +2837,7 @@ function buildRefereeMatchStats(allMatchesRaw) {
             console.warn(`Události zápasu ${match.id} nelze načíst pro profil rozhodčího:`, error.message);
         }
         if (!Array.isArray(events)) events = [];
+        events = normalizeCardEvents(events);
         const matchStats = {
             match: {
                 id: match.id,
@@ -2831,12 +2849,8 @@ function buildRefereeMatchStats(allMatchesRaw) {
                 competition: match.competition,
                 matchDate: match.match_date
             },
-            yellowCards: events.filter(event =>
-                ['Yellow_Card', 'Second_Yellow_Card'].includes(event.type)
-            ).length,
-            redCards: events.filter(event =>
-                ['Red_Card', 'Second_Yellow_Card'].includes(event.type)
-            ).length,
+            yellowCards: events.filter(event => event.type === 'Yellow_Card').length,
+            redCards: events.filter(event => event.type === 'Red_Card').length,
             penalties: events.filter(event =>
                 ['Goal', 'Missed_Penalty'].includes(event.type) && event.goalType === 'Penalty'
             ).length
@@ -2932,7 +2946,11 @@ app.get('/api/state', async (req, res) => {
         const refereeMatchStats = buildRefereeMatchStats(allMatchesRaw);
         const settings = new Map(settingsRaw.map(setting => [setting.key, setting.value]));
         const competitionVisibilitySettings = settingsRaw.filter(setting => setting.key.startsWith('competition_visibility_'));
-        const servedCounts = new Map(servedRaw.map(row => [row.suspension_id, Number(row.count)]));
+        const servedMatchIdsBySuspension = new Map();
+        for (const row of servedRaw) {
+            if (!servedMatchIdsBySuspension.has(row.suspension_id)) servedMatchIdsBySuspension.set(row.suspension_id, []);
+            servedMatchIdsBySuspension.get(row.suspension_id).push(Number(row.match_id));
+        }
         const competitionVisibility = Object.fromEntries(competitionVisibilitySettings.map(setting => [
             setting.key.replace('competition_visibility_', ''),
             setting.value === '1'
@@ -3044,8 +3062,9 @@ app.get('/api/state', async (req, res) => {
         });
 
         const suspensions = suspensionsRaw.map(s => {
+            const servedMatchIds = servedMatchIdsBySuspension.get(s.id) || [];
             const remainingMatches = s.type === 'Match_Count'
-                ? Math.max(0, (s.matches_count || 0) - (servedCounts.get(s.id) || 0))
+                ? Math.max(0, (s.matches_count || 0) - servedMatchIds.length)
                 : null;
             const isActive = s.type === 'Match_Count'
                 ? remainingMatches > 0
@@ -3058,8 +3077,11 @@ app.get('/api/state', async (req, res) => {
                 playerNick: s.player_nick,
                 teamName: s.team_name,
                 type: s.type,
+                matchesTotal: s.type === 'Match_Count' ? (s.matches_count || 0) : null,
+                servedMatchIds,
                 remainingMatches,
                 matchesLeft: remainingMatches,
+                matchId: s.match_id ?? null,
                 untilDate: s.duration_time,
                 reason: s.reason,
                 isActive,
@@ -3709,10 +3731,10 @@ app.put('/api/matches/:id', requireMatchEditor, async (req, res) => {
             });
         }
         if (m.status === 'Completed' && !m.isForfeited || m.periodChecks && m.periodChecks.h1Started) {
-            const lineupError = await validateMatchLineups(m);
+            const lineupError = await validateMatchLineups(m, id);
             if (lineupError) return res.status(400).json({ success: false, error: lineupError });
         } else if (m.homeRoster !== undefined || m.awayRoster !== undefined) {
-            const suspensionError = await validateMatchSuspensions(m);
+            const suspensionError = await validateMatchSuspensions(m, id);
             if (suspensionError) return res.status(400).json({ success: false, error: suspensionError });
         }
         const previousMatch = currentMatch;
@@ -3758,6 +3780,9 @@ app.put('/api/matches/:id', requireMatchEditor, async (req, res) => {
             if (m.status === 'Completed' && !m.isForfeited && previousMatch && previousMatch.status !== 'Completed' && result.changes) {
                 await recordSuspensionMatches(id, m.homeTeamId, m.homeRoster || []);
                 await recordSuspensionMatches(id, m.awayTeamId, m.awayRoster || []);
+            }
+            if (m.events !== undefined) {
+                await syncRedCardSuspensions(id, previousMatch, m.events);
             }
         }
         res.json({ success: true, isReady: Boolean(m.isReady ?? currentMatch.is_ready), checks: m.checks || nextChecks });
@@ -3952,7 +3977,7 @@ async function validateMatchPenalties(match, matchId, current) {
     return null;
 }
 
-async function validateMatchLineups(match) {
+async function validateMatchLineups(match, matchId) {
     for (const roster of [match.homeRoster, match.awayRoster]) {
         if (!Array.isArray(roster) || roster.length > 10) {
             return 'Zápasová soupiska může obsahovat nejvýše 10 hráčů.';
@@ -3962,10 +3987,56 @@ async function validateMatchLineups(match) {
             return 'Sestava obsahuje neplatného nebo duplicitního hráče.';
         }
     }
-    return await validateMatchSuspensions(match);
+    return await validateMatchSuspensions(match, matchId);
 }
 
-async function validateMatchSuspensions(match) {
+const RED_CARD_EVENT_TYPES = ['Red_Card', 'Second_Yellow_Card'];
+
+function isRedCardPlayerEvent(event) {
+    return Boolean(event) && RED_CARD_EVENT_TYPES.includes(event.type) &&
+        event.targetType !== 'staff' && Number(event.playerId) > 0;
+}
+
+// Červená karta (i druhá žlutá) hráči automaticky udělí stopku na 1 zápas.
+// Stopka vzniká jen při přidání nové karty a zanikne, když je karta z zápisu odebrána.
+async function syncRedCardSuspensions(matchId, previousMatch, events) {
+    let previousEvents = [];
+    try {
+        previousEvents = JSON.parse(previousMatch?.events_json || '[]');
+    } catch (error) {
+        previousEvents = [];
+    }
+    const previousReds = (Array.isArray(previousEvents) ? previousEvents : []).filter(isRedCardPlayerEvent);
+    const newReds = (Array.isArray(events) ? events : []).filter(isRedCardPlayerEvent);
+    const previousIds = new Set(previousReds.map(event => String(event.id)));
+    const newIds = new Set(newReds.map(event => String(event.id)));
+
+    for (const event of newReds) {
+        if (previousIds.has(String(event.id))) continue;
+        const teamId = event.teamSide === 'away' ? previousMatch.away_team_id : previousMatch.home_team_id;
+        const player = await dbGet('SELECT id, roblox_nick FROM players WHERE id = ? AND team_id = ?', [Number(event.playerId), teamId]);
+        const team = await dbGet('SELECT name FROM teams WHERE id = ?', [teamId]);
+        if (!player || !team) continue;
+        await dbRun(
+            `INSERT INTO suspensions (player_id, team_id, player_nick, team_name, type, matches_count, duration_time, reason, match_id)
+             VALUES (?, ?, ?, ?, 'Match_Count', 1, NULL, ?, ?)`,
+            [player.id, teamId, player.roblox_nick, team.name,
+                `Automatická stopka na 1 zápas za červenou kartu (zápas #${matchId})`, matchId]
+        );
+    }
+
+    for (const event of previousReds) {
+        if (newIds.has(String(event.id))) continue;
+        const playerStillSentOff = newReds.some(item => Number(item.playerId) === Number(event.playerId));
+        if (playerStillSentOff) continue;
+        await dbRun(
+            `DELETE FROM suspensions WHERE match_id = ? AND player_id = ? AND type = 'Match_Count'`,
+            [matchId, Number(event.playerId)]
+        );
+    }
+}
+
+async function validateMatchSuspensions(match, matchId) {
     for (const [teamId, roster] of [[match.homeTeamId, match.homeRoster || []], [match.awayTeamId, match.awayRoster || []]]) {
         if (!Array.isArray(roster) || roster.length > 10) {
             return 'Zápasová soupiska může obsahovat nejvýše 10 hráčů.';
@@ -3992,13 +4063,14 @@ async function validateMatchSuspensions(match) {
         if (playerIds.length && await dbGet(
             `SELECT id FROM suspensions
              WHERE is_active = TRUE AND team_id = ? AND player_id IN (${playerIds.map(() => '?').join(', ')})
+             AND COALESCE(match_id, -1) <> ?
              AND (
                  (type = 'Match_Count' AND matches_count > (
                      SELECT COUNT(*) FROM suspension_served_matches WHERE suspension_id = suspensions.id
                  ))
                  OR (type = 'Time_Period' AND duration_time::timestamp > CURRENT_TIMESTAMP)
              ) LIMIT 1`,
-            [teamId, ...playerIds]
+            [teamId, ...playerIds, Number(matchId) || -1]
         )) {
             return 'Hráč s aktivní stopkou nemůže nastoupit.';
         }
@@ -4072,6 +4144,62 @@ app.post('/api/suspensions', requireRoles('Admin', 'DK'), async (req, res) => {
 app.delete('/api/suspensions/:id', requireRoles('Admin', 'DK'), async (req, res) => {
     try {
         await dbRun('DELETE FROM suspensions WHERE id = ?', [req.params.id]);
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// DK přidá zápas týmu hráče do odslouženého trestu (stopka na zápasy).
+app.post('/api/suspensions/:id/matches', requireRoles('Admin', 'DK'), async (req, res) => {
+    try {
+        const suspensionId = Number(req.params.id);
+        const matchId = Number(req.body?.matchId);
+        if (!Number.isInteger(suspensionId) || !Number.isInteger(matchId) || matchId < 1) {
+            return res.status(400).json({ success: false, error: 'Neplatný trest nebo zápas.' });
+        }
+        const suspension = await dbGet('SELECT id, type, team_id, matches_count FROM suspensions WHERE id = ?', [suspensionId]);
+        if (!suspension) return res.status(404).json({ success: false, error: 'Trest nebyl nalezen.' });
+        if (suspension.type !== 'Match_Count') {
+            return res.status(400).json({ success: false, error: 'Časovou stopku nelze přiřadit k zápasům.' });
+        }
+        const match = await dbGet('SELECT id, home_team_id, away_team_id FROM matches WHERE id = ?', [matchId]);
+        if (!match) return res.status(404).json({ success: false, error: 'Zápas nebyl nalezen.' });
+        if (![match.home_team_id, match.away_team_id].includes(suspension.team_id)) {
+            return res.status(400).json({ success: false, error: 'Zápas nehraje tým hráče s tímto trestem.' });
+        }
+        const existing = await dbGet(
+            'SELECT 1 AS found FROM suspension_served_matches WHERE suspension_id = ? AND match_id = ?',
+            [suspensionId, matchId]
+        );
+        if (!existing) {
+            const served = await dbGet(
+                'SELECT COUNT(*) AS count FROM suspension_served_matches WHERE suspension_id = ?',
+                [suspensionId]
+            );
+            if (Number(served.count) >= Number(suspension.matches_count || 0)) {
+                return res.status(409).json({ success: false, error: 'Trest už má všechny zápasy přiřazené. Nejdříve některý odeberte.' });
+            }
+        }
+        await dbRun(
+            'INSERT INTO suspension_served_matches (suspension_id, match_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+            [suspensionId, matchId]
+        );
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// DK odebere zápas z odslouženého trestu.
+app.delete('/api/suspensions/:id/matches/:matchId', requireRoles('Admin', 'DK'), async (req, res) => {
+    try {
+        const suspensionId = Number(req.params.id);
+        const matchId = Number(req.params.matchId);
+        if (!Number.isInteger(suspensionId) || !Number.isInteger(matchId)) {
+            return res.status(400).json({ success: false, error: 'Neplatný trest nebo zápas.' });
+        }
+        await dbRun('DELETE FROM suspension_served_matches WHERE suspension_id = ? AND match_id = ?', [suspensionId, matchId]);
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });

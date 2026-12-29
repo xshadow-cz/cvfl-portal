@@ -7,10 +7,12 @@ import { openModal, closeSpecificModal, showToast, openConfirmModal, applyRBACPe
 import { renderCompetitions } from './competitions.js';
 import {
     apiCreateSuspension, apiDeleteSuspension, apiSaveMatch, apiLogDKAction,
-    apiCreatePointsDeduction, apiDeletePointsDeductionsForTeam
+    apiCreatePointsDeduction, apiDeletePointsDeductionsForTeam,
+    apiAddSuspensionMatch, apiRemoveSuspensionMatch
 } from './api.js';
 import { getTeamProfileLinkMarkup, getTeamNameMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { isKomiseSite } from './navigation.js';
+import { getMatchStatusLabel } from './match-status.js';
 
 // Disciplinární záznamy se neukládají ani nezobrazují v portálu; server je odešle do Discord webhooku.
 export function logDKAction(type, target, details) {
@@ -60,6 +62,7 @@ export function renderDisciplinary() {
                     </td>
                     <td class="p-3 text-gray-300">${escapeTeamName(s.reason)}</td>
                     <td class="p-3 text-right role-perm-admin role-perm-dk">
+                        ${canManageDK && s.type === 'Match_Count' ? `<button onclick="openSuspensionMatchesModal(${s.id})" class="mr-1 px-2.5 py-1 bg-[#13236b] hover:bg-[#1e307d] text-gray-200 border border-[#1e307d] rounded font-bold transition">Zápasy</button>` : ''}
                         ${canManageDK ? `<button onclick="cancelSuspensionWithConfirm(${s.id})" class="px-2.5 py-1 bg-[#13236b] hover:bg-[#1e307d] text-[#f33332] border border-[#f33332]/30 rounded font-bold transition">Zrušit Trest</button>` : ''}
                     </td>
                 </tr>
@@ -220,6 +223,78 @@ export async function submitPointsDeduction() {
     }
 }
 
+let suspensionMatchesTargetId = null;
+
+export function openSuspensionMatchesModal(id) {
+    const suspension = suspensionsData.find(s => s.id === id);
+    if (!suspension || suspension.type !== 'Match_Count') return;
+    suspensionMatchesTargetId = id;
+    renderSuspensionMatchesModal();
+    openModal('modal-suspension-matches');
+}
+
+function renderSuspensionMatchesModal() {
+    const suspension = suspensionsData.find(s => s.id === suspensionMatchesTargetId);
+    const list = document.getElementById('suspension-matches-list');
+    const summary = document.getElementById('suspension-matches-summary');
+    if (!suspension || !list || !summary) return;
+
+    const servedIds = new Set(suspension.servedMatchIds || []);
+    const total = suspension.matchesTotal ?? 0;
+    summary.textContent = `${suspension.playerName} · ${suspension.teamName} · přiřazeno ${servedIds.size} z ${total} zápasů`;
+
+    const teamMatches = matchesData
+        .filter(match => match.homeTeamId === suspension.teamId || match.awayTeamId === suspension.teamId)
+        .sort((a, b) => (b.id - a.id));
+    if (!teamMatches.length) {
+        list.innerHTML = `<p class="p-3 text-center text-gray-400">Tým nemá žádné zápasy.</p>`;
+        return;
+    }
+    const full = servedIds.size >= total;
+    list.innerHTML = teamMatches.map(match => {
+        const home = teamsData.find(team => team.id === match.homeTeamId);
+        const away = teamsData.find(team => team.id === match.awayTeamId);
+        const title = `${getTeamShortName(home) || 'Domácí'} – ${getTeamShortName(away) || 'Hosté'}`;
+        const checked = servedIds.has(match.id);
+        const disabled = !checked && full;
+        return `<label class="flex items-center gap-3 rounded-lg bg-[#13236b] p-2.5 ${disabled ? 'opacity-50' : 'cursor-pointer hover:bg-[#1e307d]/60'}">
+            <input type="checkbox" class="h-4 w-4 accent-[#f33332]" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="toggleSuspensionMatch(${match.id}, this.checked)">
+            <span class="min-w-0 flex-1">
+                <span class="block font-bold text-white">${escapeTeamName(title)}</span>
+                <span class="block text-[10px] text-gray-400">${escapeTeamName(match.matchDate || 'TBA')} · Zápas #${match.id} · ${escapeTeamName(getMatchStatusLabel(match.status))}</span>
+            </span>
+        </label>`;
+    }).join('');
+}
+
+export async function toggleSuspensionMatch(matchId, assign) {
+    const suspension = suspensionsData.find(s => s.id === suspensionMatchesTargetId);
+    if (!suspension) return;
+    const servedIds = suspension.servedMatchIds || [];
+    if (assign === servedIds.includes(matchId)) return;
+    try {
+        if (assign) {
+            await apiAddSuspensionMatch(suspension.id, matchId);
+        } else {
+            await apiRemoveSuspensionMatch(suspension.id, matchId);
+        }
+        suspension.servedMatchIds = assign ? [...servedIds, matchId] : servedIds.filter(id => id !== matchId);
+        suspension.remainingMatches = Math.max(0, (suspension.matchesTotal ?? 0) - suspension.servedMatchIds.length);
+        suspension.matchesLeft = suspension.remainingMatches;
+        suspension.isActive = suspension.remainingMatches > 0;
+        logDKAction(
+            assign ? 'ZÁPAS_PŘIŘAZEN_K_TRESTU' : 'ZÁPAS_ODEBRÁN_Z_TRESTU',
+            suspension.playerName,
+            `Zápas #${matchId} ${assign ? 'přiřazen k' : 'odebrán z'} trestu. Důvod trestu: ${suspension.reason}`
+        );
+        showToast(assign ? 'Zápas byl přiřazen k trestu.' : 'Zápas byl odebrán z trestu.');
+    } catch (error) {
+        showToast(`Změnu trestu se nepodařilo uložit: ${error.message}`, true);
+    }
+    renderSuspensionMatchesModal();
+    renderDisciplinary();
+}
+
 export function toggleSuspensionInputs() {
     const type = document.getElementById('suspension-type-select').value;
     const inputMatches = document.getElementById('suspension-input-matches');
@@ -292,6 +367,8 @@ export async function submitNewSuspension() {
             teamName: team ? team.name : 'Bez klubu',
             type: type,
             remainingMatches: type === 'Match_Count' ? count : null,
+            matchesTotal: type === 'Match_Count' ? count : null,
+            servedMatchIds: [],
             untilDate: type === 'Time_Period' ? new Date(untilDate).toISOString() : null,
             isActive: true,
             reason: reason

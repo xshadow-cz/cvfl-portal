@@ -7,6 +7,7 @@ import { getMatchStatusLabel } from './match-status.js';
 import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { getDashboardStandings, getCompetitionLogoMarkup } from './competitions.js';
 import { getStadiumImageUrl } from './api.js';
+import { normalizeCardEvents } from './card-stats.js';
 
 const STAT_CATEGORIES = [
     { key: 'goals', label: 'Góly', icon: 'fa-futbol', color: 'text-[#aefb12]' },
@@ -201,7 +202,7 @@ function collectFilteredPlayerStats(competitionFilter) {
             }
         }
 
-        const events = Array.isArray(match.events) ? match.events : [];
+        const events = normalizeCardEvents(match.events);
         getMatchAppearancePlayerIds(match).forEach(playerId => {
             const stats = getOrCreatePlayerStats(playerId);
             if (stats) stats.matchesPlayed++;
@@ -215,10 +216,10 @@ function collectFilteredPlayerStats(competitionFilter) {
                 addStat(event.secondaryPlayerId, 'assists');
             }
             if (event.targetType === 'player' && event.playerId) {
-                if (event.type === 'Yellow_Card' || event.type === 'Second_Yellow_Card') {
+                if (event.type === 'Yellow_Card') {
                     addStat(event.playerId, 'yellowCards');
                 }
-                if (event.type === 'Red_Card' || event.type === 'Second_Yellow_Card') {
+                if (event.type === 'Red_Card') {
                     addStat(event.playerId, 'redCards');
                 }
             }

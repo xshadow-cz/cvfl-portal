@@ -8,6 +8,7 @@ import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
 import { apiSetRefereeDelegate, apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRefereeProfile } from './api.js';
 import { isRozhodciSite } from './navigation.js';
 import { showPlayerPage } from './teams.js';
+import { normalizeCardEvents } from './card-stats.js';
 
 function canManageReferees() {
     return isRozhodciSite() && ['Admin', 'Referee_Manager'].includes(state.currentUserRole);
@@ -155,13 +156,9 @@ function getRefereeMatchHistory(referee) {
             [match.referee, match.fourthRef, match.var].includes(referee.robloxNick)
         )
         .map(match => {
-            const events = Array.isArray(match.events) ? match.events : [];
-            const yellowCards = events.filter(event =>
-                ['Yellow_Card', 'Second_Yellow_Card'].includes(event.type)
-            ).length;
-            const redCards = events.filter(event =>
-                ['Red_Card', 'Second_Yellow_Card'].includes(event.type)
-            ).length;
+            const events = normalizeCardEvents(match.events);
+            const yellowCards = events.filter(event => event.type === 'Yellow_Card').length;
+            const redCards = events.filter(event => event.type === 'Red_Card').length;
             const penalties = events.filter(event =>
                 ['Goal', 'Missed_Penalty'].includes(event.type) && event.goalType === 'Penalty'
             ).length;
