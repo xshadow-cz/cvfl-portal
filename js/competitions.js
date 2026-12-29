@@ -311,6 +311,7 @@ export function switchCompTab(comp, { updateHistory = true } = {}) {
         setCompetitionPath(`/souteze/${COMPETITION_PATH_SLUGS[comp]}`, { updateHistory });
     }
     renderCompetitions();
+    window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 // Návrat na přehled všech soutěží (klik na záložku Soutěže nebo tlačítko zpět)
@@ -318,6 +319,7 @@ export function showCompetitionOverview() {
     state.competitionView = 'overview';
     setCompetitionPath('/souteze');
     renderCompetitions();
+    window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 // Otevře konkrétní soutěž (u nadstavby i správnou skupinu), používá profil hráče
@@ -789,7 +791,7 @@ export function renderCompetitions() {
                 matches: getRegularLeagueMatches(targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga')
             })}
             <div class="overflow-x-auto">
-            <table class="league-standings-table min-w-[64rem] text-xs text-left">
+            <table class="league-standings-table standings-table min-w-[64rem] text-xs text-left">
                 ${renderStandingsColgroup()}
                 <thead class="bg-[#13236b] text-gray-300 uppercase">
                     <tr>
@@ -897,7 +899,7 @@ export function renderCompetitions() {
                     matches: getPlayoffGroupMatches(title)
                 })}
                 <div class="overflow-x-auto">
-                    <table class="league-standings-table min-w-[64rem] text-xs text-left">
+                    <table class="league-standings-table standings-table min-w-[64rem] text-xs text-left">
                         ${renderStandingsColgroup()}
                         <thead class="bg-[#13236b] text-gray-300 uppercase"><tr>
                             <th class="p-2.5 text-center">#</th><th class="p-2.5 text-left">Tým</th>

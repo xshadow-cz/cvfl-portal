@@ -191,6 +191,8 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     if (tabId === 'referees') renderRefereesTab();
     if (tabId === 'disciplinary') renderDisciplinary();
     if (tabId === 'admin') renderAdmin();
+    // Po kliknutí na tlačítko nebo odkaz se stránka vždy otevře od začátku
+    window.scrollTo({ top: 0, behavior: 'instant' });
     return true;
 }
 

@@ -409,6 +409,30 @@ main textarea,
     }
 }
 
+/* Na mobilu se v tabulkách soutěží skrývají V, R, P, GD a Forma, aby tabulka nescrollovala do stran.
+   Sloupce: 1 #, 2 Tým, 3 Z, 4 V, 5 R, 6 P, 7 Skóre, 8 GD, 9 Forma, 10 Body. */
+@media (max-width: 639px) {
+    .standings-table {
+        display: table;
+        min-width: 0 !important;
+    }
+
+    .standings-table th:nth-child(n+4):nth-child(-n+6),
+    .standings-table td:nth-child(n+4):nth-child(-n+6),
+    .standings-table th:nth-child(8),
+    .standings-table td:nth-child(8),
+    .standings-table th:nth-child(9),
+    .standings-table td:nth-child(9) {
+        display: none;
+    }
+
+    .standings-table col:nth-child(n+4):nth-child(-n+6),
+    .standings-table col:nth-child(8),
+    .standings-table col:nth-child(9) {
+        width: 0 !important;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     #nav-links.mobile-nav-panel,
     #mobile-nav-backdrop {
