@@ -246,6 +246,7 @@ html.dark main h1 {
 }
 
 #tab-matches,
+#tab-match,
 #tab-teams,
 #tab-referees,
 #tab-disciplinary,
@@ -254,7 +255,8 @@ html.dark main h1 {
     isolation: isolate;
 }
 
-#tab-matches {
+#tab-matches,
+#tab-match {
     --tab-page-background: url('/assets/zapasy-bg.webp');
 }
 
@@ -275,6 +277,7 @@ html.dark main h1 {
 }
 
 #tab-matches::before,
+#tab-match::before,
 #tab-teams::before,
 #tab-referees::before,
 #tab-disciplinary::before,

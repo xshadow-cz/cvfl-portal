@@ -331,21 +331,22 @@ export function getPlayerIdFromPath(pathname) {
 
 export function closePlayerProfile() {
     document.getElementById('tab-player')?.classList.add('hidden');
+    document.getElementById('tab-match')?.classList.add('hidden');
 }
 
-export function showPlayerPage() {
+// Zobrazí stránku mimo navigaci: profil hráče a rozhodčího (tab-player) nebo utkání (tab-match).
+export function showPlayerPage(sectionId = 'tab-player') {
     document.querySelectorAll('main > section').forEach(section => {
-        if (section.id !== 'tab-player') section.classList.add('hidden');
+        if (section.id !== sectionId) section.classList.add('hidden');
     });
     // Profil hráče není záložka v navigaci, proto zrušíme zvýraznění předchozí záložky
     ['dashboard', 'competitions', 'matches', 'teams', 'referees', 'disciplinary', 'admin'].forEach(tab => {
-        const nav = document.getElementById(`nav-${tab}`);
-        if (nav) {
-            nav.classList.remove('text-[#aefb12]');
-            nav.classList.add('text-gray-300');
-        }
+        [document.getElementById(`nav-${tab}`), document.getElementById(`bottom-nav-${tab}`)].forEach(nav => {
+            nav?.classList.remove('text-[#aefb12]');
+            nav?.classList.add('text-gray-300');
+        });
     });
-    document.getElementById('tab-player')?.classList.remove('hidden');
+    document.getElementById(sectionId)?.classList.remove('hidden');
     document.getElementById('app-header')?.classList.add('page-over-black');
     window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -429,10 +430,8 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
         </article>`;
 }
 
-export function openPlayerCard(playerId, { updateHistory = true } = {}) {
-    const player = playersData.find(p => String(p.id) === String(playerId));
-    if (!player) return false;
-
+// Zavře otevřený zápis před přechodem na jinou stránku; neuložené změny přechod zastaví.
+export function leaveMatchProtocol() {
     const protocolModal = document.getElementById('modal-match-protocol');
     if (protocolModal && !protocolModal.classList.contains('hidden')) {
         if (state.unsavedChangesGuard) {
@@ -443,6 +442,14 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
         state.matchProtocolSnapshotId = null;
         closeSpecificModal('modal-match-protocol');
     }
+    return true;
+}
+
+export function openPlayerCard(playerId, { updateHistory = true } = {}) {
+    const player = playersData.find(p => String(p.id) === String(playerId));
+    if (!player) return false;
+
+    if (!leaveMatchProtocol()) return false;
 
     const playerPath = `/player/${encodeURIComponent(player.id)}`;
     if (window.location.pathname !== playerPath) {

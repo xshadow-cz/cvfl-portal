@@ -40,13 +40,13 @@ function getPageName(pathname) {
 
     if (/^\/referee\/\d+$/.test(path)) return window.history.state?.cvflRefereeName || 'Rozhodčí';
 
-    const [, matchId, subPage] = path.match(/^\/zapasy\/(\d+)(?:\/([^/]+))?$/) || [];
+    const [, section, matchId, subPage] = path.match(/^\/(zapasy|utkani)\/(\d+)(?:\/([^/]+))?$/) || [];
     if (matchId) {
         if (subPage === 'hodnoceni-delegata') return 'Hodnocení delegáta';
         const match = matchesData.find(m => String(m.id) === matchId);
         const home = getTeamShortName(teamsData.find(t => t.id === match?.homeTeamId));
         const away = getTeamShortName(teamsData.find(t => t.id === match?.awayTeamId));
-        return home && away ? `${home} – ${away}` : 'Zápis o utkání';
+        return home && away ? `${home} – ${away}` : section === 'utkani' ? 'Souhrn utkání' : 'Zápis o utkání';
     }
 
     return pageNames[path] || null;

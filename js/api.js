@@ -248,6 +248,11 @@ export async function apiGetRefereeProfile(query) {
     return result.referee;
 }
 
+export async function apiGetMatchSummary(matchId) {
+    const result = await requestJSON(`/match-summary/${encodeURIComponent(matchId)}`);
+    return result.match;
+}
+
 export async function apiGetRobloxRefereeAvatar(refereeId) {
     const result = await requestJSON(`/referees/${encodeURIComponent(refereeId)}/avatar`);
     return result.avatarUrl;

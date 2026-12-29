@@ -154,7 +154,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         }
     }
 
-    ['dashboard', 'competitions', 'matches', 'teams', 'referees', 'disciplinary', 'admin', 'player'].forEach(tab => {
+    ['dashboard', 'competitions', 'matches', 'teams', 'referees', 'disciplinary', 'admin', 'player', 'match'].forEach(tab => {
         const el = document.getElementById(`tab-${tab}`);
         const navItems = [document.getElementById(`nav-${tab}`), document.getElementById(`bottom-nav-${tab}`)];
         if (el) el.classList.add('hidden');

@@ -141,6 +141,8 @@ import {
     getRefereeIdFromPath
 } from './referees.js';
 
+import { openMatchPage, getMatchSummaryIdFromPath } from './match-page.js';
+
 import {
     logDKAction,
     renderDisciplinary,
@@ -251,7 +253,7 @@ document.addEventListener('click', event => {
     if (!row) return;
     const control = target.closest('a, button, input, select, textarea, label');
     if (control && control !== row && !control.hasAttribute('data-public-match')) return;
-    window.location.assign(`/zapas.html?id=${encodeURIComponent(row.dataset.publicMatch)}`);
+    void openMatchPage(row.dataset.publicMatch);
 });
 
 window.addEventListener('error', event => {
@@ -270,6 +272,12 @@ window.addEventListener('popstate', () => {
     const popRefereeId = getRefereeIdFromPath(window.location.pathname);
     if (popRefereeId !== null) {
         void openRefereePage(popRefereeId, { updateHistory: false });
+        return;
+    }
+    const popSummaryId = getMatchSummaryIdFromPath(window.location.pathname);
+    if (popSummaryId !== null) {
+        window.closeStatsPageFromHistory?.();
+        void openMatchPage(popSummaryId, { updateHistory: false });
         return;
     }
     // Na webu rozhodčích zůstává funkční otevření zápisu (z upozornění delegáta).
@@ -949,6 +957,7 @@ async function initializeApp() {
     const delegateReview = /\/hodnoceni-delegata\/?$/.test(window.location.pathname);
     const directPlayerId = getPlayerIdFromPath(window.location.pathname);
     const directRefereeId = getRefereeIdFromPath(window.location.pathname);
+    const directSummaryId = getMatchSummaryIdFromPath(window.location.pathname);
     const playerStatsPage = window.location.pathname === '/statistiky-hracu';
     const matchId = isSectionSite() ? null : getMatchIdFromPath(window.location.pathname);
     if (matchId !== null) {
@@ -980,6 +989,9 @@ async function initializeApp() {
     if (directRefereeId !== null && !isAdminSite() && !isKomiseSite()) {
         window.history.replaceState(null, '', `/referee/${directRefereeId}`);
         void openRefereePage(directRefereeId, { updateHistory: false });
+    }
+    if (directSummaryId !== null && !isAdminSite() && !isKomiseSite()) {
+        void openMatchPage(directSummaryId, { updateHistory: false });
     }
     renderDashboard();
     updateAdminStats();
