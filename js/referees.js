@@ -246,7 +246,7 @@ function renderRefereeMatchRow({ match, yellowCards, redCards, penalties, timest
         `<span class="text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
 
     return `
-        <article class="referee-match-grid border-t border-[#1e307d]/70 px-3 py-3 first:border-t-0">
+        <article data-public-match="${match.id}" class="referee-match-grid cursor-pointer border-t border-[#1e307d]/70 px-3 py-3 transition hover:bg-[#13236b]/40 first:border-t-0">
             <div class="min-w-0 text-xs leading-tight text-gray-400">
                 <div class="whitespace-nowrap tabular-nums">${formatShortDate(timestamp)}</div>
                 <div class="truncate">${escapeTeamName(match.competition || 'Soutěž neuvedena')}${match.status === 'In_Progress' ? ' · Probíhá' : ''}</div>

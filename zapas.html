@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="cs" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Souhrn utkání | CVFL Portál</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/cvfl-favicon.svg">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Primera', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-[#050608] text-gray-100 min-h-screen flex flex-col">
+    <header class="border-b border-[#1e307d] bg-[#0e1a4f]">
+        <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4">
+            <a href="/" aria-label="Zpět na CVFL Portál" class="shrink-0">
+                <img src="/assets/cvfl-portal-logo.webp" alt="CVFL Portál" class="h-10 w-auto object-contain">
+            </a>
+            <a href="/" class="text-sm font-bold text-gray-300 hover:text-white"><i class="fa-solid fa-arrow-left mr-1" aria-hidden="true"></i>Na portál</a>
+        </div>
+    </header>
+
+    <div id="public-match-root" class="mx-auto w-full max-w-3xl flex-1 px-3 py-6 sm:px-6">
+        <p class="py-16 text-center text-gray-400">Načítám utkání…</p>
+    </div>
+
+    <script type="module" src="/js/public-match.js"></script>
+</body>
+</html>

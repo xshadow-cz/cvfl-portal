@@ -7,6 +7,7 @@ const root = path.join(__dirname, '..');
 const output = path.join(root, 'dist');
 const publicPaths = [
     'index.html',
+    'zapas.html',
     'privacy-policy.html',
     'terms-of-service.html',
     'assets',

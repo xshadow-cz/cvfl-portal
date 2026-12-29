@@ -46,17 +46,16 @@ function renderLeagueFixtureMatch(match, { compact = false } = {}) {
     const score = hasScore
         ? `${match.homeScore}:${match.awayScore}`
         : match.status === 'Postponed' ? 'Odloženo' : '—';
-    const status = getMatchStatusLabel(match.status);
-    return `<article class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-4 sm:gap-x-6">
+    // Celý zápas vede na souhrn utkání; odkazy na týmy zůstávají na profilech týmů
+    return `<article data-public-match="${match.id}" class="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-4 transition hover:bg-[#13236b]/40 sm:gap-x-6">
         <div class="min-w-0 justify-self-end text-right">
             ${home ? getTeamProfileLinkMarkup(home, { useShortName: true, logoClassName: 'h-6 w-6 sm:h-7 sm:w-7' }) : `<span class="text-sm text-gray-300">${compact ? 'TBD' : 'Domácí'}</span>`}
         </div>
-        <strong class="whitespace-nowrap rounded-lg bg-[#13236b] px-3 py-2 text-center font-mono text-base font-black text-white sm:px-4 sm:text-lg">${score}</strong>
+        <strong class="whitespace-nowrap rounded-lg bg-[#13236b] px-3 py-2 text-center text-base font-black text-white sm:px-4 sm:text-lg">${score}</strong>
         <div class="min-w-0 justify-self-start">
             ${away ? getTeamProfileLinkMarkup(away, { useShortName: true, logoClassName: 'h-6 w-6 sm:h-7 sm:w-7' }) : `<span class="text-sm text-gray-300">${compact ? 'TBD' : 'Hosté'}</span>`}
         </div>
         <div class="col-span-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-400">
-            ${compact ? '' : `<span>${status}</span>`}
             <span>${formatLeagueFixtureDate(match)}</span>
             ${match.stadium && !['TBA', 'TBD'].includes(String(match.stadium).trim().toUpperCase()) ? `<span><i class="fa-solid fa-location-dot mr-1" aria-hidden="true"></i>${escapeTeamName(match.stadium)}</span>` : ''}
         </div>
@@ -1095,15 +1094,15 @@ export function renderCompetitions() {
                                         const away = match && teamsData.find(team => team.id === match.awayTeamId);
                                         const score = match && ['Completed', 'In_Progress'].includes(match.status);
                                         return `
-                                            <div class="self-center rounded-lg border border-[#1e307d] bg-[#0e1a4f] p-2 text-xs" style="grid-row: ${index * rowsPerMatch + 1} / span ${rowsPerMatch};">
+                                            <div ${match ? `data-public-match="${match.id}"` : ''} class="self-center rounded-lg border border-[#1e307d] bg-[#0e1a4f] p-2 text-xs ${match ? 'cursor-pointer transition hover:border-[#f33332]/60' : ''}" style="grid-row: ${index * rowsPerMatch + 1} / span ${rowsPerMatch};">
                                                 <div class="flex justify-between gap-2 ${match ? 'text-white' : 'text-gray-600'}">
                                                     <div class="max-w-[80%] min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">TBD</span>'}</div>
-                                                    ${match ? `<button type="button" onclick="openMatchProtocol(${match.id})" title="Otevřít zápis utkání" class="w-6 shrink-0 text-center font-bold text-white transition hover:text-[#aefb12]">${score ? match.homeScore : '—'}</button>` : '<strong class="w-6 shrink-0 text-center">—</strong>'}
+                                                    ${match ? `<button type="button" data-public-match="${match.id}" title="Otevřít souhrn utkání" class="w-6 shrink-0 text-center font-bold text-white transition hover:text-[#aefb12]">${score ? match.homeScore : '—'}</button>` : '<strong class="w-6 shrink-0 text-center">—</strong>'}
                                                 </div>
                                                 <div class="my-1 border-t border-[#1e307d]"></div>
                                                 <div class="flex justify-between gap-2 ${match ? 'text-white' : 'text-gray-600'}">
                                                     <div class="max-w-[80%] min-w-0 overflow-hidden">${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-5 w-5', useShortName: true }) : '<span class="whitespace-nowrap">TBD</span>'}</div>
-                                                    ${match ? `<button type="button" onclick="openMatchProtocol(${match.id})" title="Otevřít zápis utkání" class="w-6 shrink-0 text-center font-bold text-white transition hover:text-[#aefb12]">${score ? match.awayScore : '—'}</button>` : '<strong class="w-6 shrink-0 text-center">—</strong>'}
+                                                    ${match ? `<button type="button" data-public-match="${match.id}" title="Otevřít souhrn utkání" class="w-6 shrink-0 text-center font-bold text-white transition hover:text-[#aefb12]">${score ? match.awayScore : '—'}</button>` : '<strong class="w-6 shrink-0 text-center">—</strong>'}
                                                 </div>
                                                 ${match ? `
                                                     ${match.status === 'Completed' && match.periodChecks?.penaltiesEnded && Number(match.homePenaltyScore) !== Number(match.awayPenaltyScore) ? `<div class="mt-1 text-[10px] font-bold text-amber-300">Rozhodly penalty ${match.homePenaltyScore}:${match.awayPenaltyScore} · postupuje ${escapeTeamName(getTeamShortName(match.homePenaltyScore > match.awayPenaltyScore ? home : away) || (match.homePenaltyScore > match.awayPenaltyScore ? 'domácí tým' : 'hostující tým'))}</div>` : ''}` : ''}

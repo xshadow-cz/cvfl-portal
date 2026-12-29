@@ -240,6 +240,19 @@ document.addEventListener('click', event => {
     }, 0);
 }, true);
 
+// Kliknutí na zápas kdekoli v portálu otevře souhrn utkání (zápis se otevírá jen z tlačítka v záložce Zápasy).
+// Odkazy a jiná tlačítka uvnitř řádku si zachovají vlastní akci.
+document.addEventListener('click', event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const row = target.closest('[data-public-match]');
+    if (!row) return;
+    const control = target.closest('a, button, input, select, textarea, label');
+    if (control && control !== row && !control.hasAttribute('data-public-match')) return;
+    window.location.assign(`/zapas.html?id=${encodeURIComponent(row.dataset.publicMatch)}`);
+});
+
 window.addEventListener('error', event => {
     if (event.target !== window) return;
     console.error('Chyba aplikace:', event.error || event.message);

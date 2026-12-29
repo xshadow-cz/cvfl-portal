@@ -1936,6 +1936,137 @@ app.get('/api/health', (req, res) => {
     });
 });
 
+// Souhrn utkání pro všechny přihlášené role (zápis se neotevírá). Vrací jen vybraná pole.
+function publicCompetitionTab(row) {
+    if (row.competition === 'MOL Cup') return 'molcup';
+    if (row.competition === 'Baráž o 1. Ligu') return 'baraz';
+    if (row.competition === 'CVFL 2. Liga') return 'liga2';
+    if (row.competition === 'CVFL 1. Liga') {
+        return String(row.cup_stage || '').startsWith('Skupina o ') ? 'nadstavba' : 'liga1';
+    }
+    return null;
+}
+
+app.get('/api/match-summary/:id', requireAuthenticated, async (req, res) => {
+    try {
+        const matchId = Number(req.params.id);
+        const { allMatchesRaw, teamsRaw, playersRaw, settingsRaw } = await loadStateSnapshot();
+        const row = Number.isInteger(matchId) ? allMatchesRaw.find(item => Number(item.id) === matchId) : null;
+        const tab = row ? publicCompetitionTab(row) : null;
+        const isVisible = tab && (['liga1', 'liga2'].includes(tab) ||
+            settingsRaw.some(setting => setting.key === `competition_visibility_${tab}` && setting.value === '1'));
+        if (!row || !isVisible) {
+            return res.status(404).json({ success: false, error: 'Zápas nebyl nalezen.' });
+        }
+
+        const teamsById = new Map(teamsRaw.map(team => [Number(team.id), team]));
+        const playersById = new Map(playersRaw.map(player => [Number(player.id), player]));
+        const parseList = value => {
+            try {
+                const parsed = JSON.parse(value || '[]');
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (error) {
+                return [];
+            }
+        };
+        const teamInfo = id => {
+            const team = teamsById.get(Number(id));
+            if (!team) return null;
+            return {
+                id: team.id,
+                name: team.name,
+                shortName: team.short_name || team.name,
+                logo: team.has_logo ? `/api/teams/${team.id}/logo?v=${encodeURIComponent(imageVersion(team))}` : null
+            };
+        };
+        const nickOf = id => playersById.get(Number(id))?.roblox_nick || null;
+        const rosterOf = list => parseList(list)
+            .map(item => ({ jersey: item.jersey ?? null, nick: nickOf(item.playerId) }))
+            .filter(item => item.nick)
+            .sort((a, b) => (Number(a.jersey) || 99) - (Number(b.jersey) || 99));
+        const staffOf = list => parseList(list).map(staff => ({
+            name: staff.robloxNick || null,
+            role: staff.role || '',
+            isTeamLeader: Boolean(staff.isTeamLeader)
+        }));
+        const events = parseList(row.events_json).flatMap(event => {
+            const base = {
+                type: event.type,
+                teamSide: event.teamSide || null,
+                timeStr: event.timeStr || null,
+                minute: event.minute ?? null
+            };
+            if (event.type === 'Goal') {
+                return [{ ...base, goalType: event.goalType || 'Regular', scorer: nickOf(event.playerId), assist: nickOf(event.secondaryPlayerId) }];
+            }
+            if (event.type === 'Substitution') {
+                return [{ ...base, playerOut: nickOf(event.playerOutId), playerIn: nickOf(event.playerInId) }];
+            }
+            if (event.type === 'Penalty_Kick') {
+                return [{
+                    ...base,
+                    kicker: nickOf(event.playerId),
+                    goalkeeper: nickOf(event.opposingGoalkeeperId),
+                    against: teamInfo(event.opposingTeamId)?.name || null,
+                    scored: Boolean(event.scored)
+                }];
+            }
+            if (String(event.type || '').includes('Card') || ['Yellow', 'Red', 'Second_Yellow'].includes(event.type)) {
+                const isStaff = event.targetType === 'staff';
+                return [{
+                    ...base,
+                    cardKind: event.cardKind || null,
+                    person: isStaff
+                        ? (event.staffName || 'Člen realizačního týmu')
+                        : (nickOf(event.playerId) || event.playerName || 'Hráč'),
+                    isStaff,
+                    reason: event.reason || ''
+                }];
+            }
+            return [];
+        });
+
+        const homeScore = Number.isInteger(Number(row.home_score)) ? Number(row.home_score) : null;
+        const awayScore = Number.isInteger(Number(row.away_score)) ? Number(row.away_score) : null;
+        const isPlayed = ['Completed', 'In_Progress'].includes(row.status) && homeScore !== null && awayScore !== null;
+        res.json({
+            success: true,
+            match: {
+                id: row.id,
+                competition: row.competition,
+                cupStage: row.cup_stage || null,
+                round: row.round ?? null,
+                stadium: row.stadium || null,
+                matchDate: row.match_date || null,
+                startTime: row.start_time || null,
+                endTime: row.end_time || null,
+                referee: row.referee || null,
+                fourthRef: row.fourth_ref || null,
+                var: row.var || null,
+                delegate: row.delegate || null,
+                spectators: row.spectators ?? null,
+                isForfeited: Boolean(row.is_forfeited),
+                forfeitReason: row.forfeit_reason || null,
+                isPlayed,
+                homeScore: isPlayed ? homeScore : null,
+                awayScore: isPlayed ? awayScore : null,
+                homePenaltyScore: Number(row.home_penalty_score) || 0,
+                awayPenaltyScore: Number(row.away_penalty_score) || 0,
+                home: teamInfo(row.home_team_id),
+                away: teamInfo(row.away_team_id),
+                homeRoster: rosterOf(row.home_roster_json),
+                awayRoster: rosterOf(row.away_roster_json),
+                homeStaff: staffOf(row.home_staff_json),
+                awayStaff: staffOf(row.away_staff_json),
+                events
+            }
+        });
+    } catch (error) {
+        console.error('Souhrn utkání se nepodařilo načíst:', error.message);
+        res.status(500).json({ success: false, error: 'Souhrn utkání se nepodařilo načíst.' });
+    }
+});
+
 app.use('/api', requireAuthenticated);
 
 // Auditní zprávy: co se stalo lidskou řečí, kdo to udělal a jestli se to povedlo.
@@ -2978,7 +3109,9 @@ app.get('/api/state', async (req, res) => {
     }
 });
 
-app.get('/api/teams/:id/logo', async (req, res) => {
+app.get('/api/teams/:id/logo', sendTeamLogo);
+
+async function sendTeamLogo(req, res) {
     try {
         const id = Number(req.params.id);
         const row = (await loadRows('teamsRaw')).find(team => team.id === id);
@@ -2992,7 +3125,7 @@ app.get('/api/teams/:id/logo', async (req, res) => {
         console.error('Logo týmu se nepodařilo načíst:', error.message);
         res.status(500).send('Logo týmu se nepodařilo načíst.');
     }
-});
+}
 
 app.put('/api/maintenance', requireRoles('Admin'), async (req, res) => {
     try {

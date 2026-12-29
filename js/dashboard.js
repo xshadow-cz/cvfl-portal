@@ -503,7 +503,7 @@ function renderDashboardNextMatch(match) {
         : 'Stadion bude upřesněn';
 
     container.innerHTML = `
-        <article class="dashboard-next-match-hero">
+        <article data-public-match="${match.id}" class="dashboard-next-match-hero cursor-pointer">
             <div class="dashboard-next-match-content">
                 <div>
                     <p class="dashboard-next-match-kicker">${getCompetitionLogoMarkup(match.competition, 'h-6 w-6')}<span>${escapeTeamName(match.competition)}</span><span aria-hidden="true">·</span><span>${escapeTeamName(match.cupStage || `${match.round || 1}. kolo`)}</span></p>

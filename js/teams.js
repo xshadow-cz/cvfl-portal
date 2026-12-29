@@ -410,7 +410,7 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
             : { letter: 'P', label: 'Prohra', className: 'bg-red-600' };
 
     return `
-        <article class="player-match-grid border-t border-[#1e307d]/70 px-3 py-3 first:border-t-0">
+        <article data-public-match="${match.id}" class="player-match-grid cursor-pointer border-t border-[#1e307d]/70 px-3 py-3 transition hover:bg-[#13236b]/40 first:border-t-0">
             <div class="min-w-0 text-xs leading-tight text-gray-400">
                 <div class="whitespace-nowrap tabular-nums">${formatMatchDateShort(match.matchDate)}</div>
                 <div class="truncate">${competitionMarkup} · ${escapeTeamName(stage)}${match.isForfeited ? ' · Kontumace' : ''}</div>
