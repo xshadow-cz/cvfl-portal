@@ -459,6 +459,44 @@ main textarea,
 
 }
 
+/* MOL Cup: tlačítka přepínání fází jsou jen na mobilu */
+.mol-stage-nav {
+    display: none;
+}
+
+@media (max-width: 639px) {
+    .mol-cup-grid.grid-cols-4 {
+        grid-template-columns: minmax(0, 1fr);
+        min-width: 0 !important;
+    }
+
+    .mol-cup-grid .mol-stage:not(.is-active) {
+        display: none;
+    }
+
+    .mol-stage-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+    }
+
+    .mol-stage-nav button {
+        border: 0;
+        background: none;
+        padding: 0.25rem 0;
+        color: #fff;
+        font-size: 0.875rem;
+        font-weight: 700;
+    }
+
+    .mol-stage-nav button:disabled {
+        opacity: 0.35;
+        cursor: default;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     #nav-links.mobile-nav-panel,
     #mobile-nav-backdrop {

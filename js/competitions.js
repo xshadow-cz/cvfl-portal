@@ -647,6 +647,9 @@ const MOL_CUP_STAGES = [
     { name: 'Finále', size: 1 }
 ];
 
+// Fáze MOL Cupu zobrazená na mobilu (index v MOL_CUP_STAGES); null = aktuální fáze
+let molCupMobileStageIndex = null;
+
 // Aktuální fáze MOL Cupu je první fáze, která ještě nemá všechny zápasy odehrané; po finále vrací vítěze
 function getMolCupStatus(cupMatches) {
     const final = cupMatches.find(match => match.cupStage === 'Finále' && match.status === 'Completed');
@@ -1058,6 +1061,9 @@ export function renderCompetitions() {
             stage.name,
             cupMatches.filter(match => match.cupStage === stage.name)
         ]));
+        // Na mobilu se ukazuje jen jedna fáze; bez výběru se otevře aktuální fáze
+        const currentStageName = getMolCupStatus(cupMatches).stage;
+        const activeStageIndex = molCupMobileStageIndex ?? Math.max(0, stages.findIndex(stage => stage.name === currentStageName));
 
         container.innerHTML = `
             <div class="space-y-5">
@@ -1068,12 +1074,12 @@ export function renderCompetitions() {
                     matches: cupMatches
                 })}
                 <div class="overflow-x-auto">
-                <div class="grid min-w-[64rem] grid-cols-4 gap-4 items-stretch">
-                    ${stages.map(stage => {
+                <div class="mol-cup-grid grid min-w-[64rem] grid-cols-4 gap-4 items-stretch">
+                    ${stages.map((stage, stageIndex) => {
                         const matches = stageMatches.get(stage.name);
                         const rowsPerMatch = 8 / stage.size;
                         return `
-                            <section class="min-w-0 flex flex-col rounded-xl border border-[#f33332]/30 bg-[#13236b]/60 p-3">
+                            <section class="mol-stage${stageIndex === activeStageIndex ? ' is-active' : ''} min-w-0 flex flex-col rounded-xl border border-[#f33332]/30 bg-[#13236b]/60 p-3">
                                 <h4 class="mb-3 text-center text-sm font-bold text-white">${stage.name}</h4>
                                 <div class="grid h-[38rem] flex-1 grid-cols-1 gap-y-2" style="grid-template-rows: repeat(8, minmax(0, 1fr));">
                                     ${Array.from({ length: stage.size }, (_, index) => {
@@ -1101,7 +1107,17 @@ export function renderCompetitions() {
                     }).join('')}
                 </div>
                 </div>
+                <div class="mol-stage-nav">
+                    <button type="button" data-mol-stage-step="-1" ${activeStageIndex === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Předchozí fáze</button>
+                    <button type="button" data-mol-stage-step="1" ${activeStageIndex === stages.length - 1 ? 'disabled' : ''}>Další fáze <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                </div>
             </div>`;
+        container.querySelectorAll('[data-mol-stage-step]').forEach(button => {
+            button.addEventListener('click', () => {
+                molCupMobileStageIndex = Math.min(stages.length - 1, Math.max(0, activeStageIndex + Number(button.dataset.molStageStep)));
+                renderCompetitions();
+            });
+        });
     }
 
     // Hlavička soutěže a zpětný odkaz jdou nad tabulku; detail se otevírá jen z přehledu
