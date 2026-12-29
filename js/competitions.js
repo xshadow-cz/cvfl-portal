@@ -609,7 +609,7 @@ function getMatchProgress(matches) {
 
 function getFirstTeamEntries(teams) {
     return teams.slice(0, 3).map(team => ({
-        logo: getTeamLogoMarkup(team, 'h-6 w-6'),
+        logo: getTeamLogoMarkup(team, 'h-10 w-10'),
         name: escapeTeamName(getTeamShortName(team)),
         value: `${team.finalPoints} b.`
     }));
@@ -619,11 +619,11 @@ function renderOverviewEntries(entries, numbered, firstPlace = 1) {
     if (!entries.length) return '<p class="min-w-0 flex-1 text-sm text-gray-400">Zatím bez dat.</p>';
     // Pořadí, logo a název jsou pohromadě vlevo; body jsou vždy zarovnané na pravý okraj sloupce
     return `<ol class="grid min-w-0 flex-1 grid-cols-3 gap-x-8">${entries.map((entry, index) => `
-        <li class="flex min-w-0 items-center justify-between gap-3 text-sm">
+        <li class="flex min-w-0 items-center justify-between gap-3 text-base">
             <span class="flex min-w-0 items-center gap-2">
-                ${numbered ? `<span class="w-4 shrink-0 text-center font-bold text-gray-400">${firstPlace + index}</span>` : ''}
-                ${entry.logo || '<span class="h-6 w-6 shrink-0" aria-hidden="true"></span>'}
-                <span class="min-w-0 truncate font-bold text-white">${entry.name}</span>
+                ${numbered ? `<span class="w-5 shrink-0 text-center font-bold text-gray-400">${firstPlace + index}</span>` : ''}
+                ${entry.logo || '<span class="h-10 w-10 shrink-0" aria-hidden="true"></span>'}
+                <span class="min-w-0 break-words font-bold text-white">${entry.name}</span>
             </span>
             <span class="shrink-0 font-black text-gray-300">${entry.value}</span>
         </li>`).join('')}</ol>`;
