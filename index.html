@@ -129,6 +129,16 @@
     </header>
     <button id="mobile-nav-backdrop" type="button" aria-label="Zavřít navigaci" class="hidden fixed inset-0 z-40 bg-black/60 opacity-0 transition-opacity"></button>
 
+    <!-- Spodní navigace: zobrazí se místo horního menu, když se nevejde (viz setupResponsiveNavigation) -->
+    <nav id="bottom-nav" aria-label="Spodní navigace">
+        <a id="bottom-nav-dashboard" href="/" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('dashboard'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-house"></i><span>Domů</span></a>
+        <a id="bottom-nav-competitions" href="/souteze" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('competitions'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-list"></i><span>Soutěže</span></a>
+        <a id="bottom-nav-matches" href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-calendar-days"></i><span>Zápasy</span></a>
+        <a id="bottom-nav-teams" href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-shield-halved"></i><span>Týmy</span></a>
+        <a id="bottom-nav-referees" href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-user-ninja"></i><span>Delegace</span></a>
+        <button id="bottom-nav-menu" type="button" aria-controls="nav-links" aria-expanded="false" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-bars"></i><span>Menu</span></button>
+    </nav>
+
     <!-- Main Content Container -->
     <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         

@@ -156,21 +156,23 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
 
     ['dashboard', 'competitions', 'matches', 'teams', 'referees', 'disciplinary', 'admin', 'player'].forEach(tab => {
         const el = document.getElementById(`tab-${tab}`);
-        const nav = document.getElementById(`nav-${tab}`);
+        const navItems = [document.getElementById(`nav-${tab}`), document.getElementById(`bottom-nav-${tab}`)];
         if (el) el.classList.add('hidden');
-        if (nav) {
+        navItems.forEach(nav => {
+            if (!nav) return;
             nav.classList.remove('text-[#aefb12]');
             nav.classList.add('text-gray-300');
-        }
+        });
     });
 
     const activeEl = document.getElementById(`tab-${tabId}`);
-    const activeNav = document.getElementById(`nav-${tabId}`);
+    const activeNavItems = [document.getElementById(`nav-${tabId}`), document.getElementById(`bottom-nav-${tabId}`)];
     if (activeEl) activeEl.classList.remove('hidden');
-    if (activeNav) {
+    activeNavItems.forEach(activeNav => {
+        if (!activeNav) return;
         activeNav.classList.add('text-[#aefb12]');
         activeNav.classList.remove('text-gray-300');
-    }
+    });
 
     if (tabId === 'dashboard') renderDashboard();
     if (tabId === 'competitions') {
