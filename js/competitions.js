@@ -306,6 +306,7 @@ function setCompetitionPath(path, { updateHistory = true } = {}) {
 
 export function switchCompTab(comp, { updateHistory = true } = {}) {
     state.activeCompTab = comp;
+    molCupMobileStageIndex = null;
     state.competitionView = 'detail';
     if (COMPETITION_PATH_SLUGS[comp]) {
         setCompetitionPath(`/souteze/${COMPETITION_PATH_SLUGS[comp]}`, { updateHistory });
@@ -1061,9 +1062,11 @@ export function renderCompetitions() {
             stage.name,
             cupMatches.filter(match => match.cupStage === stage.name)
         ]));
-        // Na mobilu se ukazuje jen jedna fáze; bez výběru se otevře aktuální fáze
-        const currentStageName = getMolCupStatus(cupMatches).stage;
-        const activeStageIndex = molCupMobileStageIndex ?? Math.max(0, stages.findIndex(stage => stage.name === currentStageName));
+        // Na mobilu se ukazuje jen jedna fáze; bez výběru se otevře poslední fáze s nedohraným zápasem
+        const lastUnfinishedStageIndex = stages.reduce((found, stage, index) =>
+            (stageMatches.get(stage.name).some(match => match.status !== 'Completed') ? index : found), -1);
+        const defaultStageIndex = lastUnfinishedStageIndex >= 0 ? lastUnfinishedStageIndex : stages.length - 1;
+        const activeStageIndex = molCupMobileStageIndex ?? defaultStageIndex;
 
         container.innerHTML = `
             <div class="space-y-5">
