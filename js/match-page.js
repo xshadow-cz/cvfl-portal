@@ -51,8 +51,12 @@ function playerLink(nick, fallback = 'Hráč') {
     return `<a href="/player/${Number(player.id)}" onclick="event.preventDefault(); openPlayerCard(${Number(player.id)});">${esc(nick)}</a>`;
 }
 
+// Hosté jsou vedle domácích zrcadlově (zarovnaní doprava); na mobilu jsou týmy pod sebou a obojí zůstává vlevo.
+const mirrorRow = side => side === 'away' ? 'md:flex-row-reverse' : '';
+const alignText = side => side === 'away' ? 'md:text-right' : '';
+
 function teamHeading(match, side, spacing = 'mb-2') {
-    return `<h4 class="${spacing} flex items-center gap-2 text-base font-black text-white">${teamLogo(match, side, 'h-6 w-6')}${teamLink(match, side, undefined, 'min-w-0 truncate')}</h4>`;
+    return `<h4 class="${spacing} ${mirrorRow(side)} flex items-center gap-2 text-base font-black text-white">${teamLogo(match, side, 'h-6 w-6')}${teamLink(match, side, undefined, 'min-w-0 truncate')}</h4>`;
 }
 
 function teamLogo(match, side, className) {
@@ -81,9 +85,9 @@ function section(title, content) {
 
 function rosterList(match, side) {
     const roster = side === 'home' ? match.homeRoster : match.awayRoster;
-    if (!roster?.length) return '<p class="text-sm text-gray-400">Sestava nebyla zveřejněna.</p>';
+    if (!roster?.length) return `<p class="text-sm text-gray-400 ${alignText(side)}">Sestava nebyla zveřejněna.</p>`;
     const playerList = players => `<ul class="text-sm">${players.map(player => `
-        <li class="flex items-center gap-3 border-t border-[#1e307d]/70 px-3 py-2.5 first:border-t-0">
+        <li class="${mirrorRow(side)} flex items-center gap-3 border-t border-[#1e307d]/70 px-3 py-2.5 first:border-t-0">
             <span class="w-8 shrink-0 text-center font-mono font-bold text-gray-400">${player.jersey ?? '—'}</span>
             <span class="min-w-0 break-words font-bold text-white">${playerLink(player.nick)}${player.isGK ? ' <span title="Brankář">(G)</span>' : ''}${player.isCaptain ? ' <span title="Kapitán">(C)</span>' : ''}</span>
         </li>`).join('')}</ul>`;
@@ -93,7 +97,7 @@ function rosterList(match, side) {
     if (!starters.length) return playerList(roster);
     const group = (title, players) => players.length ? `
         <div>
-            <h5 class="mb-1 text-xs font-bold uppercase tracking-wide text-gray-400">${title}</h5>
+            <h5 class="${alignText(side)} mb-1 text-xs font-bold uppercase tracking-wide text-gray-400">${title}</h5>
             ${playerList(players)}
         </div>` : '';
     return `<div class="space-y-5">${group('Základní sestava', starters)}${group('Střídačka', substitutes)}</div>`;
@@ -101,14 +105,14 @@ function rosterList(match, side) {
 
 function staffList(match, side) {
     const staff = side === 'home' ? match.homeStaff : match.awayStaff;
-    if (!staff?.length) return '<p class="text-sm text-gray-400">Realizační tým nebyl zveřejněn.</p>';
+    if (!staff?.length) return `<p class="text-sm text-gray-400 ${alignText(side)}">Realizační tým nebyl zveřejněn.</p>`;
     // Vedoucí týmu je samostatná role, člen s další rolí je proto v seznamu dvakrát.
     const rows = staff.flatMap(member => [
         ...(member.role || !member.isTeamLeader ? [{ name: member.name, role: member.role }] : []),
         ...(member.isTeamLeader && member.role !== 'Vedoucí týmu' ? [{ name: member.name, role: 'Vedoucí týmu' }] : [])
     ]);
     return `<ul class="text-sm">${rows.map(({ name, role }) => `
-        <li class="border-t border-[#1e307d]/70 px-3 py-2.5 font-bold text-white first:border-t-0">
+        <li class="${alignText(side)} border-t border-[#1e307d]/70 px-3 py-2.5 font-bold text-white first:border-t-0">
             ${esc(name || 'Neuvedeno')}${role ? ` <span class="text-gray-400">${esc(role)}</span>` : ''}
         </li>`).join('')}</ul>`;
 }
