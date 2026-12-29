@@ -360,6 +360,21 @@ function formatMatchDateShort(matchDate) {
 
 const PLAYOFF_GROUPS = ['Skupina o titul', 'Skupina o udržení'];
 
+// Odkaz na stránku soutěže; skryté části soutěže zůstanou jen jako text
+export function getCompetitionLinkMarkup(match) {
+    const playoffGroup = PLAYOFF_GROUPS.find(group => match.cupStage?.startsWith(group));
+    const competitionTab = match.competition === 'MOL Cup' ? 'molcup'
+        : match.competition === 'Baráž o 1. Ligu' ? 'baraz'
+            : match.competition === 'CVFL 2. Liga' ? 'liga2'
+                : match.competition === 'CVFL 1. Liga' ? (playoffGroup ? 'nadstavba' : 'liga1')
+                    : null;
+    const isTabVisible = competitionTab &&
+        (['liga1', 'liga2'].includes(competitionTab) || state.competitionVisibility?.[competitionTab]);
+    return isTabVisible
+        ? `<a href="/souteze" onclick="event.preventDefault(); if (switchTab('competitions')) openCompetition('${competitionTab}', '${playoffGroup || ''}');">${escapeTeamName(match.competition)}</a>`
+        : escapeTeamName(match.competition);
+}
+
 /**
  * Jeden řádek odehraného utkání v profilu hráče (datum, soutěž, týmy, skóre, statistiky a výsledek)
  */
@@ -388,18 +403,7 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
             <span class="relative left-1 shrink-0 tabular-nums">${score}</span>
         </div>`;
 
-    // Odkaz na stránku soutěže; skryté části soutěže zůstanou jen jako text
-    const playoffGroup = PLAYOFF_GROUPS.find(group => match.cupStage?.startsWith(group));
-    const competitionTab = match.competition === 'MOL Cup' ? 'molcup'
-        : match.competition === 'Baráž o 1. Ligu' ? 'baraz'
-            : match.competition === 'CVFL 2. Liga' ? 'liga2'
-                : match.competition === 'CVFL 1. Liga' ? (playoffGroup ? 'nadstavba' : 'liga1')
-                    : null;
-    const isTabVisible = competitionTab &&
-        (['liga1', 'liga2'].includes(competitionTab) || state.competitionVisibility?.[competitionTab]);
-    const competitionMarkup = isTabVisible
-        ? `<a href="/souteze" onclick="event.preventDefault(); if (switchTab('competitions')) openCompetition('${competitionTab}', '${playoffGroup || ''}');">${escapeTeamName(match.competition)}</a>`
-        : escapeTeamName(match.competition);
+    const competitionMarkup = getCompetitionLinkMarkup(match);
 
     const statCell = (value, activeClass, title) =>
         `<span class="text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;

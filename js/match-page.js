@@ -3,11 +3,12 @@
  * Data vrací /api/match-summary/:id.
  */
 
-import { teamsData, matchesData, stadiumsData } from './state.js';
+import { teamsData, playersData, matchesData, stadiumsData } from './state.js';
 import { apiGetMatchSummary, getStadiumImageUrl } from './api.js';
 import { getCompetitionLogoMarkup } from './competitions.js';
 import { getTeamLogoMarkup, escapeTeamName } from './team-logo.js';
-import { leaveMatchProtocol, showPlayerPage } from './teams.js';
+import { isRozhodciSite } from './navigation.js';
+import { getCompetitionLinkMarkup, leaveMatchProtocol, showPlayerPage } from './teams.js';
 
 const esc = value => escapeTeamName(String(value ?? ''));
 
@@ -36,8 +37,22 @@ function teamSideName(match, side) {
     return esc(team?.shortName || team?.name || (side === 'home' ? 'Domácí' : 'Hosté'));
 }
 
-function teamHeading(match, side) {
-    return `<h4 class="mb-2 flex items-center gap-2 text-base font-black text-white">${teamLogo(match, side, 'h-6 w-6')}<span class="min-w-0 truncate">${teamSideName(match, side)}</span></h4>`;
+// Jméno týmu jako odkaz na jeho profil
+function teamLink(match, side, content = teamSideName(match, side), className = '') {
+    const team = side === 'home' ? match.home : match.away;
+    if (!team) return content;
+    return `<a href="/tymy" onclick="event.preventDefault(); if (switchTab('teams')) selectTeam(${Number(team.id)});" title="${esc(team.name)}" class="${className}">${content}</a>`;
+}
+
+// Jméno hráče jako odkaz na jeho profil; souhrn zná jen přezdívku, která je v portálu jedinečná
+function playerLink(nick, fallback = 'Hráč') {
+    const player = nick ? playersData.find(item => item.robloxNick === nick) : null;
+    if (!player) return esc(nick || fallback);
+    return `<a href="/player/${Number(player.id)}" onclick="event.preventDefault(); openPlayerCard(${Number(player.id)});">${esc(nick)}</a>`;
+}
+
+function teamHeading(match, side, spacing = 'mb-2') {
+    return `<h4 class="${spacing} flex items-center gap-2 text-base font-black text-white">${teamLogo(match, side, 'h-6 w-6')}${teamLink(match, side, undefined, 'min-w-0 truncate')}</h4>`;
 }
 
 function teamLogo(match, side, className) {
@@ -46,14 +61,12 @@ function teamLogo(match, side, className) {
 }
 
 function scoreboardTeam(match, side) {
-    const summaryTeam = side === 'home' ? match.home : match.away;
     const content = `
         <span class="flex min-w-0 max-w-full flex-col items-center gap-3">
             ${teamLogo(match, side, 'h-16 w-16 sm:h-28 sm:w-28')}
             <span class="max-w-full break-words text-lg font-black leading-tight text-white sm:text-4xl">${teamSideName(match, side)}</span>
         </span>`;
-    if (!summaryTeam) return content;
-    return `<a href="/tymy" onclick="event.preventDefault(); if (switchTab('teams')) selectTeam(${Number(summaryTeam.id)});" title="${esc(summaryTeam.name)}" class="min-w-0 max-w-full">${content}</a>`;
+    return teamLink(match, side, content, 'min-w-0 max-w-full');
 }
 
 function section(title, content) {
@@ -69,13 +82,10 @@ function section(title, content) {
 function rosterList(match, side) {
     const roster = side === 'home' ? match.homeRoster : match.awayRoster;
     if (!roster?.length) return '<p class="text-sm text-gray-400">Sestava nebyla zveřejněna.</p>';
-    const badge = (label, className) => `<span class="rounded px-1.5 py-0.5 text-[11px] font-bold ${className}">${label}</span>`;
     const playerList = players => `<ul class="text-sm">${players.map(player => `
         <li class="flex items-center gap-3 border-t border-[#1e307d]/70 px-3 py-2.5 first:border-t-0">
             <span class="w-8 shrink-0 text-center font-mono font-bold text-gray-400">${player.jersey ?? '—'}</span>
-            <span class="min-w-0 break-words font-bold text-white">${esc(player.nick)}</span>
-            ${player.isGK ? badge('Brankář', 'bg-[#05fda3]/20 text-[#05fda3]') : ''}
-            ${player.isCaptain ? badge('Kapitán', 'bg-amber-500/20 text-amber-300') : ''}
+            <span class="min-w-0 break-words font-bold text-white">${playerLink(player.nick)}${player.isGK ? ' <span title="Brankář">(G)</span>' : ''}${player.isCaptain ? ' <span title="Kapitán">(C)</span>' : ''}</span>
         </li>`).join('')}</ul>`;
     const starters = roster.filter(player => player.isStarter);
     const substitutes = roster.filter(player => !player.isStarter);
@@ -92,11 +102,14 @@ function rosterList(match, side) {
 function staffList(match, side) {
     const staff = side === 'home' ? match.homeStaff : match.awayStaff;
     if (!staff?.length) return '<p class="text-sm text-gray-400">Realizační tým nebyl zveřejněn.</p>';
-    return `<ul class="text-sm">${staff.map(member => `
-        <li class="flex flex-wrap items-center gap-2 border-t border-[#1e307d]/70 px-3 py-2.5 first:border-t-0">
-            <span class="font-bold text-white">${esc(member.name || 'Neuvedeno')}</span>
-            <span class="rounded bg-[#aefb12]/20 px-1.5 py-0.5 text-[11px] font-bold text-[#aefb12]">${esc(member.role)}</span>
-            ${member.isTeamLeader ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">Vedoucí týmu</span>' : ''}
+    // Vedoucí týmu je samostatná role, člen s další rolí je proto v seznamu dvakrát.
+    const rows = staff.flatMap(member => [
+        ...(member.role || !member.isTeamLeader ? [{ name: member.name, role: member.role }] : []),
+        ...(member.isTeamLeader && member.role !== 'Vedoucí týmu' ? [{ name: member.name, role: 'Vedoucí týmu' }] : [])
+    ]);
+    return `<ul class="text-sm">${rows.map(({ name, role }) => `
+        <li class="border-t border-[#1e307d]/70 px-3 py-2.5 font-bold text-white first:border-t-0">
+            ${esc(name || 'Neuvedeno')}${role ? ` <span class="text-gray-400">${esc(role)}</span>` : ''}
         </li>`).join('')}</ul>`;
 }
 
@@ -154,20 +167,20 @@ function renderMatch(match) {
         const typeLabel = isDisallowed ? 'Neuznáno (VAR)' : isMissed ? 'Neproměněná penalta'
             : event.goalType === 'Penalty' ? 'Penalta' : event.goalType === 'Own' ? 'Vlastní' : 'Běžný';
         return `<tr>
-            <td class="p-2 font-bold text-white">${teamSideName(match, event.teamSide)}</td>
+            <td class="p-2 font-bold text-white">${teamLink(match, event.teamSide)}</td>
             <td class="p-2 font-mono text-gray-300">${eventTime(event)}</td>
             <td class="p-2 ${isDisallowed || isMissed ? 'font-bold text-red-300' : 'text-gray-300'}">${typeLabel}</td>
-            <td class="p-2 font-bold text-white"><span class="${isDisallowed ? 'text-gray-400 line-through' : ''}">${esc(event.scorer || 'Hráč')}</span>${event.goalType === 'Own' ? ' <span class="text-xs font-normal text-purple-400">(vlastní gól)</span>' : ''}
+            <td class="p-2 font-bold text-white"><span class="${isDisallowed ? 'text-gray-400 line-through' : ''}">${playerLink(event.scorer, 'Hráč')}</span>${event.goalType === 'Own' ? ' <span class="text-xs font-normal text-purple-400">(vlastní gól)</span>' : ''}
                 ${isDisallowed && event.reason ? `<span class="block text-xs font-normal text-gray-400">Důvod: ${esc(event.reason)}</span>` : ''}</td>
-            <td class="p-2 text-gray-300">${esc(event.assist || (event.goalType === 'Regular' && !isDisallowed ? 'Bez asistence' : '—'))}</td>
+            <td class="p-2 text-gray-300">${playerLink(event.assist, event.goalType === 'Regular' && !isDisallowed ? 'Bez asistence' : '—')}</td>
         </tr>`;
     });
 
     const subRows = subs.map(event => `<tr>
-        <td class="p-2 font-bold text-white">${teamSideName(match, event.teamSide)}</td>
+        <td class="p-2 font-bold text-white">${teamLink(match, event.teamSide)}</td>
         <td class="p-2 font-mono text-gray-300">${eventTime(event)}</td>
-        <td class="p-2 text-white">${esc(event.playerOut || '—')}</td>
-        <td class="p-2 text-white">${esc(event.playerIn || '—')}</td>
+        <td class="p-2 text-white">${playerLink(event.playerOut, '—')}</td>
+        <td class="p-2 text-white">${playerLink(event.playerIn, '—')}</td>
     </tr>`);
 
     const cardRows = cards.map(event => {
@@ -176,24 +189,24 @@ function renderMatch(match) {
                 : 'Červená';
         const kindClass = kind === 'Žlutá' ? 'text-yellow-300' : kind === '2. žlutá' ? 'text-amber-400' : 'text-[#f33332]';
         return `<tr>
-            <td class="p-2 font-bold text-white">${teamSideName(match, event.teamSide)}</td>
+            <td class="p-2 font-bold text-white">${teamLink(match, event.teamSide)}</td>
             <td class="p-2 font-mono text-gray-300">${eventTime(event)}</td>
-            <td class="p-2 text-white">${esc(event.person)}${event.isStaff ? ' <span class="text-xs text-amber-300">(RT)</span>' : ''}</td>
+            <td class="p-2 text-white">${event.isStaff ? esc(event.person) : playerLink(event.person)}${event.isStaff ? ' <span class="text-xs text-amber-300">(RT)</span>' : ''}</td>
             <td class="p-2 font-bold ${kindClass}">${kind}</td>
             <td class="p-2 text-gray-300">${esc(event.reason || '—')}</td>
         </tr>`;
     });
 
     const kickRows = kicks.map(event => `<tr>
-        <td class="p-2 font-bold text-white">${teamSideName(match, event.teamSide)}</td>
-        <td class="p-2 text-white">${esc(event.kicker || 'Hráč')}</td>
-        <td class="p-2 text-gray-300">${esc(event.goalkeeper || 'Neuveden')}</td>
+        <td class="p-2 font-bold text-white">${teamLink(match, event.teamSide)}</td>
+        <td class="p-2 text-white">${playerLink(event.kicker, 'Hráč')}</td>
+        <td class="p-2 text-gray-300">${playerLink(event.goalkeeper, 'Neuveden')}</td>
         <td class="p-2 font-bold ${event.scored ? 'text-[#aefb12]' : 'text-red-300'}">${event.scored ? 'Proměněna' : 'Neúspěšná'}</td>
     </tr>`);
 
     return `
         <div class="space-y-6 pb-6 pt-4 sm:pb-10">
-            <p class="flex items-center justify-center gap-2 text-center text-sm font-black uppercase tracking-wider text-[#aefb12]">${getCompetitionLogoMarkup(match.competition, 'h-6 w-6')}<span>${esc(match.competition)}${stage ? ` · ${esc(stage)}` : ''}</span></p>
+            <p class="flex items-center justify-center gap-2 text-center text-sm font-black uppercase tracking-wider text-[#aefb12]">${getCompetitionLogoMarkup(match.competition, 'h-6 w-6')}<span>${isRozhodciSite() ? esc(match.competition) : getCompetitionLinkMarkup(match)}${stage ? ` · ${esc(stage)}` : ''}</span></p>
             ${scoreboard}
         </div>
 
@@ -209,11 +222,11 @@ function renderMatch(match) {
         ${section('Sestavy týmů', `
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-x-12">
                 <div>
-                    ${teamHeading(match, 'home')}
+                    ${teamHeading(match, 'home', 'mb-6')}
                     ${rosterList(match, 'home')}
                 </div>
                 <div>
-                    ${teamHeading(match, 'away')}
+                    ${teamHeading(match, 'away', 'mb-6')}
                     ${rosterList(match, 'away')}
                 </div>
             </div>`)}
