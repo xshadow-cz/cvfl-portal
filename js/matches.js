@@ -351,7 +351,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                     <div class="flex justify-between items-center border-b border-[#1e307d] pb-2">
                         <div>
                             <h3 class="max-w-full overflow-hidden font-bold text-[#aefb12] text-sm">${home ? getTeamNameMarkup(home, { useShortName: true }) : ''} (${match.homeRoster.length}/10)</h3>
-                            <span class="text-[10px] text-gray-400">3–5 v základu, max. 10 na soupisce, 1 brankář</span>
+                            <span class="text-[10px] text-gray-400">3–5 v základu, max. 10 na soupisce, 1 brankář, 1 kapitán</span>
                         </div>
                         ${canEditHome && !match.isLocked ? `
                         <button onclick="openAddPlayerToRosterModal(${match.id}, 'home')" ${match.homeRoster.length >= 10 ? 'disabled title="Na soupisce může být maximálně 10 hráčů"' : ''} class="px-2.5 py-1 bg-[#aefb12] text-[#13236b] font-black rounded text-[11px] shadow hover:bg-opacity-90 disabled:opacity-40 disabled:cursor-not-allowed">
@@ -367,7 +367,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                     <div class="flex justify-between items-center border-b border-[#1e307d] pb-2">
                         <div>
                             <h3 class="max-w-full overflow-hidden font-bold text-[#05fda3] text-sm">${away ? getTeamNameMarkup(away, { useShortName: true }) : ''} (${match.awayRoster.length}/10)</h3>
-                            <span class="text-[10px] text-gray-400">3–5 v základu, max. 10 na soupisce, 1 brankář</span>
+                            <span class="text-[10px] text-gray-400">3–5 v základu, max. 10 na soupisce, 1 brankář, 1 kapitán</span>
                         </div>
                         ${canEditAway && !match.isLocked ? `
                         <button onclick="openAddPlayerToRosterModal(${match.id}, 'away')" ${match.awayRoster.length >= 10 ? 'disabled title="Na soupisce může být maximálně 10 hráčů"' : ''} class="px-2.5 py-1 bg-[#05fda3] text-[#13236b] font-black rounded text-[11px] shadow hover:bg-opacity-90 disabled:opacity-40 disabled:cursor-not-allowed">
@@ -618,25 +618,32 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                         </tr>
                     </thead>
                     <tbody id="goalsTableBody" class="divide-y divide-[#1e307d]">
-                        ${match.events.filter(e => e.type === 'Goal').map(e => {
+                        ${match.events.filter(e => ['Goal', 'Disallowed_Goal', 'Missed_Penalty'].includes(e.type)).map(e => {
                             const scorer = playersData.find(p => p.id === e.playerId);
                             const assist = playersData.find(p => p.id === e.secondaryPlayerId);
                             const isHome = e.teamSide === 'home' || (!e.teamSide && e.playerId && match.homeRoster.some(r => r.playerId === e.playerId));
                             const goalTeamName = escapeTeamName(isHome ? homeShortName : awayShortName);
                             const timeDisplay = e.timeStr || (e.minute !== undefined ? (String(e.minute).padStart(2, '0') + ':00') : '00:00');
-                            const typeLabel = e.goalType === 'Penalty' ? 'Penalta' : (e.goalType === 'Own' ? 'Vlastní' : 'Běžný');
-                            const typeBadge = e.goalType === 'Penalty' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : (e.goalType === 'Own' ? 'bg-purple-500/20 text-purple-400 border border-purple-500/30' : 'bg-[#aefb12]/20 text-[#aefb12] border border-[#aefb12]/30');
+                            const isDisallowed = e.type === 'Disallowed_Goal';
+                            const isMissed = e.type === 'Missed_Penalty';
+                            const typeLabel = isDisallowed ? 'Neuznáno (VAR)' : isMissed ? 'Neproměněná penalta'
+                                : e.goalType === 'Penalty' ? 'Penalta' : (e.goalType === 'Own' ? 'Vlastní' : 'Běžný');
+                            const typeBadge = isDisallowed || isMissed ? 'bg-red-500/20 text-red-300 border border-red-500/30' : e.goalType === 'Penalty' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' : (e.goalType === 'Own' ? 'bg-purple-500/20 text-purple-400 border border-purple-500/30' : 'bg-[#aefb12]/20 text-[#aefb12] border border-[#aefb12]/30');
 
                             return `
                             <tr>
                                 <td class="p-2 font-bold ${isHome ? 'text-[#aefb12]' : 'text-[#05fda3]'}">${goalTeamName}</td>
                                 <td class="p-2 font-mono text-gray-300">${timeDisplay}</td>
                                 <td class="p-2"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${typeBadge}">${typeLabel}</span></td>
-                                <td class="p-2 text-white font-bold">${scorer ? scorer.robloxNick : 'Hráč'} ${e.goalType === 'Own' ? '<span class="text-purple-400 text-[10px] font-normal">(vlastní gól)</span>' : ''}</td>
-                                <td class="p-2 text-gray-300">${assist ? assist.robloxNick : (e.goalType === 'Regular' ? 'Bez asistence' : '—')}</td>
-                                <td class="p-2 text-right">
+                                <td class="p-2 text-white font-bold"><span class="${isDisallowed ? 'line-through text-gray-400' : ''}">${scorer ? scorer.robloxNick : 'Hráč'}</span> ${e.goalType === 'Own' ? '<span class="text-purple-400 text-[10px] font-normal">(vlastní gól)</span>' : ''}
+                                    ${isDisallowed && e.varReason ? `<span class="block text-[11px] font-normal text-gray-400">Důvod: ${escapeTeamName(e.varReason)}</span>` : ''}</td>
+                                <td class="p-2 text-gray-300">${assist ? assist.robloxNick : (e.goalType === 'Regular' && !isDisallowed ? 'Bez asistence' : '—')}</td>
+                              <td class="whitespace-nowrap p-2 text-right">
                                     ${canEditEverything && !match.isLocked ? `
-                                    <button onclick="deleteMatchEvent(${match.id}, ${e.id})" class="px-2 py-1 bg-[#f33332]/20 hover:bg-[#f33332] text-[#f33332] hover:text-white rounded font-bold transition">
+                                    ${isDisallowed ? `<button onclick="restoreDisallowedGoal(${match.id}, ${e.id})" title="Zrušit rozhodnutí VAR a gól znovu uznat" class="mr-1 px-2 py-1 bg-[#aefb12]/20 hover:bg-[#aefb12] text-[#aefb12] hover:text-[#13236b] rounded font-bold transition">
+                                        <i class="fa-solid fa-rotate-left mr-1"></i>Uznat gól
+                                    </button>` : ''}
+                                    <button onclick="deleteMatchEvent(${match.id}, ${e.id})" title="Odebrat" aria-label="Odebrat" class="px-2 py-1 bg-[#f33332]/20 hover:bg-[#f33332] text-[#f33332] hover:text-white rounded font-bold transition">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>` : ''}
                                 </td>
@@ -1130,31 +1137,37 @@ export function renderRosterList(match, side, canEdit = true) {
         return `<div class="text-gray-400 italic text-center p-2">Sestava je prázdná. Přidejte hráče.</div>`;
     }
 
-    return roster.map(item => {
+    const renderPlayer = item => {
         const player = playersData.find(p => p.id === item.playerId);
         if (!player) return '';
 
         return `
-            <div class="grid grid-cols-12 gap-1 items-center bg-[#0e1a4f] p-2 rounded border border-[#1e307d] text-xs">
-                <div class="col-span-2">
+            <div class="grid grid-cols-[3rem_minmax(0,1fr)_2.5rem_3rem_4.25rem_1.5rem] gap-1 items-center bg-[#0e1a4f] p-2 rounded border border-[#1e307d] text-xs">
+                <div>
                     <input type="number" min="1" max="99" value="${item.jersey}" ${!canEdit || match.isLocked ? 'disabled' : ''} onchange="updatePlayerJerseyInRoster(${match.id}, '${side}', ${player.id}, this.value)" class="w-12 bg-[#13236b] border border-[#1e307d] text-center font-bold text-white rounded p-1 disabled:opacity-60">
                 </div>
-                <div class="col-span-5 font-semibold text-white truncate px-1">
+                <div class="font-semibold text-white truncate px-1">
                     <button type="button" onclick="openPlayerCard(${player.id})" class="hover:underline text-left">${escapeTeamName(player.robloxNick)}</button>
                 </div>
-                <div class="col-span-2 text-center">
+                <div class="text-center">
                     <label class="flex items-center justify-center space-x-1 cursor-pointer text-[10px] ${item.isGK ? 'text-[#05fda3] font-black' : 'text-gray-400'}">
                         <input type="checkbox" ${item.isGK ? 'checked' : ''} ${!canEdit || match.isLocked ? 'disabled' : ''} onchange="togglePlayerGKInRoster(${match.id}, '${side}', ${player.id}, this.checked)" class="accent-[#05fda3]">
                         <span>GK</span>
                     </label>
                 </div>
-                <div class="col-span-2 text-center">
+                <div class="text-center">
+                    <label title="Kapitán" class="flex items-center justify-center space-x-1 cursor-pointer text-[10px] ${item.isCaptain ? 'text-amber-300 font-black' : 'text-gray-400'}">
+                        <input type="checkbox" ${item.isCaptain ? 'checked' : ''} ${!canEdit || match.isLocked ? 'disabled' : ''} onchange="togglePlayerCaptainInRoster(${match.id}, '${side}', ${player.id}, this.checked)" class="accent-amber-400">
+                        <span>KAP</span>
+                    </label>
+                </div>
+                <div class="text-center">
                     <label class="flex items-center justify-center space-x-1 cursor-pointer text-[10px] ${item.isStarter ? 'text-[#aefb12] font-black' : 'text-gray-400'}">
                         <input type="checkbox" ${item.isStarter ? 'checked' : ''} ${!canEdit || match.isLocked ? 'disabled' : ''} onchange="togglePlayerStarterInRoster(${match.id}, '${side}', ${player.id}, this.checked)" class="accent-[#aefb12]">
                         <span>ZÁKLAD</span>
                     </label>
                 </div>
-                <div class="col-span-1 text-right">
+                <div class="text-right">
                     ${canEdit && !match.isLocked ? `
                     <button onclick="removePlayerFromRosterWithConfirm(${match.id}, '${side}', ${player.id})" class="text-[#f33332] hover:text-red-400 p-1">
                         <i class="fa-solid fa-trash"></i>
@@ -1162,7 +1175,15 @@ export function renderRosterList(match, side, canEdit = true) {
                 </div>
             </div>
         `;
-    }).join('');
+    };
+    const renderGroup = (title, players) => `
+        <div class="space-y-2">
+            <h4 class="pt-1 text-[10px] font-bold uppercase tracking-wide text-gray-400">${title} (${players.length})</h4>
+            ${players.map(renderPlayer).join('') || '<div class="text-gray-400 italic p-2">Žádní hráči.</div>'}
+        </div>`;
+
+    return renderGroup('Základní sestava', roster.filter(item => item.isStarter)) +
+        renderGroup('Střídačka', roster.filter(item => !item.isStarter));
 }
 
 export function updatePlayerJerseyInRoster(matchId, side, playerId, newJerseyVal) {
@@ -1204,6 +1225,20 @@ export function togglePlayerGKInRoster(matchId, side, playerId, checked) {
         const target = roster.find(r => r.playerId === playerId);
         if (target) target.isGK = false;
     }
+    state.unsavedChangesGuard = true;
+    openMatchProtocol(matchId);
+}
+
+// Tým má nejvýše jednoho kapitána, označení nového zruší předchozího.
+export function togglePlayerCaptainInRoster(matchId, side, playerId, checked) {
+    const match = matchesData.find(m => m.id === matchId);
+    if (!match) return;
+
+    const roster = side === 'home' ? match.homeRoster : match.awayRoster;
+    roster.forEach(item => {
+        if (item.playerId === playerId) item.isCaptain = checked;
+        else if (checked) item.isCaptain = false;
+    });
     state.unsavedChangesGuard = true;
     openMatchProtocol(matchId);
 }
@@ -1665,36 +1700,101 @@ export function removeStaffMemberWithConfirm(matchId, side, staffId) {
     }, false);
 }
 
-export function deleteMatchEvent(matchId, eventId) {
-    openConfirmModal("Smazat Událost Utkání?", "Opravdu chcete tuto událost smazat z protokolu?", () => {
-        const match = matchesData.find(m => m.id === matchId);
-        if (!match) return;
+function changeGoalScore(match, event, change) {
+    const scoreKey = event.teamSide === 'away' ? 'awayScore' : 'homeScore';
+    match[scoreKey] = Math.max(0, (Number(match[scoreKey]) || 0) + change);
+}
 
-        const idx = match.events.findIndex(e => e.id === eventId);
-        if (idx !== -1) {
-            const deletedEvent = match.events[idx];
-            if (deletedEvent.type === 'Goal') {
-                if (deletedEvent.teamSide === 'away') {
-                    match.awayScore = Math.max(0, match.awayScore - 1);
-                } else {
-                    match.homeScore = Math.max(0, match.homeScore - 1);
-                }
-            } else if (deletedEvent.type === 'Penalty_Kick' && deletedEvent.scored) {
-                const scoreKey = deletedEvent.teamSide === 'away' ? 'awayPenaltyScore' : 'homePenaltyScore';
-                match[scoreKey] = Math.max(0, (Number(match[scoreKey]) || 0) - 1);
-                if (match.periodChecks?.penaltiesEnded &&
-                    Number(match.homePenaltyScore) === Number(match.awayPenaltyScore)) {
-                    match.periodChecks.penaltiesEnded = false;
-                    match.status = 'In_Progress';
-                }
+// Odebrání gólu: buď se smaže úplně, nebo zůstane v zápisu jako neuznaný po VAR (do skóre a statistik se nepočítá).
+function openGoalRemovalDialog(matchId, eventId) {
+    document.getElementById('goal-removal-overlay')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'goal-removal-overlay';
+    overlay.className = 'fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-md';
+    overlay.innerHTML = `
+        <div role="dialog" aria-modal="true" aria-labelledby="goal-removal-title" class="my-auto w-full max-w-md space-y-4 rounded-2xl border border-[#1e307d] bg-[#0e1a4f] p-6 text-xs text-gray-300 shadow-2xl">
+            <h3 id="goal-removal-title" class="text-lg font-black text-white">Odebrat gól</h3>
+            <p>Chcete gól úplně smazat, nebo ho neuznal VAR? Neuznaný gól zůstane v zápisu i v souhrnu utkání, ale nepočítá se do skóre ani statistik.</p>
+            <label class="block font-bold">Důvod neuznání (volitelné)
+                <input type="text" data-goal-reason maxlength="200" placeholder="Např. ofsajd, faul před gólem" class="mt-1 w-full rounded border border-[#1e307d] bg-[#13236b] p-2 font-normal text-white">
+            </label>
+            <div class="flex flex-wrap justify-end gap-2 pt-2">
+                <button type="button" data-goal-action="cancel" class="rounded-xl border border-[#1e307d] bg-[#13236b] px-4 py-2 font-bold hover:bg-[#1e307d]">Zrušit</button>
+                <button type="button" data-goal-action="delete" class="rounded-xl bg-[#f33332] px-4 py-2 font-black text-white hover:bg-opacity-90">Smazat gól</button>
+                <button type="button" data-goal-action="var" class="rounded-xl bg-[#aefb12] px-4 py-2 font-black text-[#13236b] hover:bg-opacity-90">Neuznán po VAR</button>
+            </div>
+        </div>`;
+    overlay.addEventListener('click', event => {
+        const action = event.target.closest('[data-goal-action]')?.dataset.goalAction;
+        if (!action) return;
+        const reason = overlay.querySelector('[data-goal-reason]').value.trim();
+        overlay.remove();
+        if (action === 'delete') removeMatchEvent(matchId, eventId);
+        if (action === 'var') disallowGoal(matchId, eventId, reason);
+    });
+    document.body.appendChild(overlay);
+}
+
+function disallowGoal(matchId, eventId, reason) {
+    const match = matchesData.find(m => m.id === matchId);
+    const goal = match?.events.find(event => event.id === eventId && event.type === 'Goal');
+    if (!goal) return;
+    goal.type = 'Disallowed_Goal';
+    goal.varReason = reason;
+    changeGoalScore(match, goal, -1);
+    state.unsavedChangesGuard = true;
+    showToast('Gól byl označen jako neuznaný po VAR.');
+    openMatchProtocol(matchId);
+    switchFISTab('branky');
+}
+
+export function restoreDisallowedGoal(matchId, eventId) {
+    const match = matchesData.find(m => m.id === matchId);
+    const goal = match?.events.find(event => event.id === eventId && event.type === 'Disallowed_Goal');
+    if (!goal) return;
+    goal.type = 'Goal';
+    delete goal.varReason;
+    changeGoalScore(match, goal, 1);
+    state.unsavedChangesGuard = true;
+    showToast('Rozhodnutí VAR bylo zrušeno, gól znovu platí.');
+    openMatchProtocol(matchId);
+    switchFISTab('branky');
+}
+
+export function deleteMatchEvent(matchId, eventId) {
+    const event = matchesData.find(m => m.id === matchId)?.events.find(item => item.id === eventId);
+    if (event?.type === 'Goal') {
+        openGoalRemovalDialog(matchId, eventId);
+        return;
+    }
+    openConfirmModal("Smazat Událost Utkání?", "Opravdu chcete tuto událost smazat z protokolu?",
+        () => removeMatchEvent(matchId, eventId), false);
+}
+
+function removeMatchEvent(matchId, eventId) {
+    const match = matchesData.find(m => m.id === matchId);
+    if (!match) return;
+
+    const idx = match.events.findIndex(e => e.id === eventId);
+    if (idx !== -1) {
+        const deletedEvent = match.events[idx];
+        if (deletedEvent.type === 'Goal') {
+            changeGoalScore(match, deletedEvent, -1);
+        } else if (deletedEvent.type === 'Penalty_Kick' && deletedEvent.scored) {
+            const scoreKey = deletedEvent.teamSide === 'away' ? 'awayPenaltyScore' : 'homePenaltyScore';
+            match[scoreKey] = Math.max(0, (Number(match[scoreKey]) || 0) - 1);
+            if (match.periodChecks?.penaltiesEnded &&
+                Number(match.homePenaltyScore) === Number(match.awayPenaltyScore)) {
+                match.periodChecks.penaltiesEnded = false;
+                match.status = 'In_Progress';
             }
-            match.events.splice(idx, 1);
-            state.unsavedChangesGuard = true;
-            logDKAction("SMAZÁNÍ_UDÁLOSTI", `Zápas #${matchId}`, `Událost smazána z protokolu.`);
-            showToast("Událost smazána z protokolu.");
-            openMatchProtocol(matchId);
         }
-    }, false);
+        match.events.splice(idx, 1);
+        state.unsavedChangesGuard = true;
+        logDKAction("SMAZÁNÍ_UDÁLOSTI", `Zápas #${matchId}`, `Událost smazána z protokolu.`);
+        showToast("Událost smazána z protokolu.");
+        openMatchProtocol(matchId);
+    }
 }
 
 export function updateMatchChecks(matchId) {
@@ -1765,7 +1865,14 @@ export function closeGoalForm() {
 
 export function onGoalTypeChange(matchId, side, goalType) {
     state.activeGoalType = goalType;
+    // Překreslení formuláře nesmí smazat už vyplněný čas.
+    const timeStr = document.getElementById('goal-time-input')?.value;
     renderGoalForm(matchId, side, goalType);
+    const timeInput = document.getElementById('goal-time-input');
+    if (timeInput && timeStr) {
+        timeInput.value = timeStr;
+        onGoalTimeChange(matchId, side);
+    }
 }
 
 export function renderGoalForm(matchId, side, goalType = 'Regular') {
@@ -1840,12 +1947,22 @@ export function renderGoalForm(matchId, side, goalType = 'Regular') {
                         ${assistOptions}
                     </select>
                 </div>
+
+                <!-- VÝSLEDEK (POUZE PRO PENALTU) -->
+                ${goalType === 'Penalty' ? `
+                <fieldset>
+                    <legend class="mb-1 block text-gray-400">Výsledek penalty:</legend>
+                    <div class="flex flex-wrap gap-x-4 gap-y-2 py-2 font-bold text-white">
+                        <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="goal-penalty-result" value="scored" class="accent-[#aefb12]">Proměněna</label>
+                        <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="goal-penalty-result" value="missed" class="accent-[#f33332]">Neproměněna</label>
+                    </div>
+                </fieldset>` : ''}
             </div>
 
             <div class="flex justify-end gap-2 pt-2 border-t border-[#1e307d]">
                 <button type="button" onclick="closeGoalForm()" class="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-300 font-bold rounded-lg transition">Zrušit</button>
                 <button type="button" onclick="submitGoal(${matchId}, '${side}')" class="px-4 py-1.5 bg-[#aefb12] hover:bg-opacity-90 text-[#13236b] font-black rounded-lg shadow transition">
-                    <i class="fa-solid fa-check mr-1"></i> Přidat Gól
+                    <i class="fa-solid fa-check mr-1"></i> ${goalType === 'Penalty' ? 'Přidat Penaltu' : 'Přidat Gól'}
                 </button>
             </div>
         </div>
@@ -1874,6 +1991,12 @@ export function submitGoal(matchId, side) {
     }
 
     const goalType = typeEl.value; // 'Regular', 'Own', 'Penalty'
+    const penaltyResult = document.querySelector('input[name="goal-penalty-result"]:checked')?.value;
+    if (goalType === 'Penalty' && !penaltyResult) {
+        showToast('Označte, zda byla penalta proměněna, nebo neproměněna.', true);
+        return;
+    }
+    const isMissedPenalty = goalType === 'Penalty' && penaltyResult === 'missed';
     let assistId = null;
     if (goalType === 'Regular' && assistEl && assistEl.value) {
         assistId = parseInt(assistEl.value) || null;
@@ -1892,17 +2015,13 @@ export function submitGoal(matchId, side) {
         return;
     }
 
-    if (side === 'home') {
-        match.homeScore += 1;
-    } else {
-        match.awayScore += 1;
-    }
+    if (!isMissedPenalty) changeGoalScore(match, { teamSide: side }, 1);
 
     const [min, sec] = timeStr.split(':').map(n => parseInt(n) || 0);
 
     match.events.push({
         id: Date.now(),
-        type: 'Goal',
+        type: isMissedPenalty ? 'Missed_Penalty' : 'Goal',
         goalType: goalType,
         teamSide: side,
         timeStr: timeStr,
@@ -1913,7 +2032,9 @@ export function submitGoal(matchId, side) {
     });
 
     state.unsavedChangesGuard = true;
-    showToast(`Gól pro ${side === 'home' ? 'domácí' : 'hosty'} byl úspěšně zaznamenán!`);
+    showToast(isMissedPenalty
+        ? 'Neproměněná penalta byla zaznamenána.'
+        : `Gól pro ${side === 'home' ? 'domácí' : 'hosty'} byl úspěšně zaznamenán!`);
     openMatchProtocol(matchId);
     switchFISTab('branky');
 }
@@ -2299,6 +2420,7 @@ Object.assign(window, {
     renderRosterList,
     updatePlayerJerseyInRoster,
     togglePlayerGKInRoster,
+    togglePlayerCaptainInRoster,
     togglePlayerStarterInRoster,
     openAddPlayerToRosterModal,
     addPlayerToRoster,
@@ -2320,6 +2442,7 @@ Object.assign(window, {
     onCardTimeChange,
     submitCard,
     deleteMatchEvent,
+    restoreDisallowedGoal,
     saveDelegateReview,
     saveMatchProtocol,
     markUnsavedChanges,

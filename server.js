@@ -1986,7 +1986,13 @@ app.get('/api/match-summary/:id', requireAuthenticated, async (req, res) => {
         };
         const nickOf = id => playersById.get(Number(id))?.roblox_nick || null;
         const rosterOf = list => parseList(list)
-            .map(item => ({ jersey: item.jersey ?? null, nick: nickOf(item.playerId) }))
+            .map(item => ({
+                jersey: item.jersey ?? null,
+                nick: nickOf(item.playerId),
+                isStarter: Boolean(item.isStarter),
+                isGK: Boolean(item.isGK),
+                isCaptain: Boolean(item.isCaptain)
+            }))
             .filter(item => item.nick)
             .sort((a, b) => (Number(a.jersey) || 99) - (Number(b.jersey) || 99));
         const staffOf = list => parseList(list).map(staff => ({
@@ -2003,6 +2009,12 @@ app.get('/api/match-summary/:id', requireAuthenticated, async (req, res) => {
             };
             if (event.type === 'Goal') {
                 return [{ ...base, goalType: event.goalType || 'Regular', scorer: nickOf(event.playerId), assist: nickOf(event.secondaryPlayerId) }];
+            }
+            if (event.type === 'Disallowed_Goal') {
+                return [{ ...base, goalType: event.goalType || 'Regular', scorer: nickOf(event.playerId), reason: event.varReason || '' }];
+            }
+            if (event.type === 'Missed_Penalty') {
+                return [{ ...base, goalType: 'Penalty', scorer: nickOf(event.playerId) }];
             }
             if (event.type === 'Substitution') {
                 return [{ ...base, playerOut: nickOf(event.playerOutId), playerIn: nickOf(event.playerInId) }];
@@ -2826,7 +2838,7 @@ function buildRefereeMatchStats(allMatchesRaw) {
                 ['Red_Card', 'Second_Yellow_Card'].includes(event.type)
             ).length,
             penalties: events.filter(event =>
-                event.type === 'Goal' && event.goalType === 'Penalty'
+                ['Goal', 'Missed_Penalty'].includes(event.type) && event.goalType === 'Penalty'
             ).length
         };
         const timestamp = match.match_date && match.match_date !== 'TBA'
@@ -3964,6 +3976,9 @@ async function validateMatchSuspensions(match) {
         }
         if (roster.filter(player => player.isStarter).length > 5) {
             return 'V základní sestavě může být nejvýše 5 hráčů.';
+        }
+        if (roster.filter(player => player.isCaptain).length > 1) {
+            return 'Tým může mít nejvýše jednoho kapitána.';
         }
         if (playerIds.length) {
             const registeredPlayers = await dbGet(

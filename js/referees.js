@@ -163,7 +163,7 @@ function getRefereeMatchHistory(referee) {
                 ['Red_Card', 'Second_Yellow_Card'].includes(event.type)
             ).length;
             const penalties = events.filter(event =>
-                event.type === 'Goal' && event.goalType === 'Penalty'
+                ['Goal', 'Missed_Penalty'].includes(event.type) && event.goalType === 'Penalty'
             ).length;
             const date = match.matchDate && match.matchDate !== 'TBA' ? new Date(match.matchDate) : null;
             return {

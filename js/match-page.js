@@ -59,7 +59,7 @@ function scoreboardTeam(match, side) {
 function section(title, content) {
     return `
         <section class="space-y-4">
-            <div class="border-b border-[#1e307d]">
+            <div class="border-b border-[#1e307d] pb-3">
                 <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">${title}</h3>
             </div>
             ${content}
@@ -69,11 +69,24 @@ function section(title, content) {
 function rosterList(match, side) {
     const roster = side === 'home' ? match.homeRoster : match.awayRoster;
     if (!roster?.length) return '<p class="text-sm text-gray-400">Sestava nebyla zveřejněna.</p>';
-    return `<ul class="text-sm">${roster.map(player => `
+    const badge = (label, className) => `<span class="rounded px-1.5 py-0.5 text-[11px] font-bold ${className}">${label}</span>`;
+    const playerList = players => `<ul class="text-sm">${players.map(player => `
         <li class="flex items-center gap-3 border-t border-[#1e307d]/70 px-3 py-2.5 first:border-t-0">
             <span class="w-8 shrink-0 text-center font-mono font-bold text-gray-400">${player.jersey ?? '—'}</span>
-            <span class="font-bold text-white">${esc(player.nick)}</span>
+            <span class="min-w-0 break-words font-bold text-white">${esc(player.nick)}</span>
+            ${player.isGK ? badge('Brankář', 'bg-[#05fda3]/20 text-[#05fda3]') : ''}
+            ${player.isCaptain ? badge('Kapitán', 'bg-amber-500/20 text-amber-300') : ''}
         </li>`).join('')}</ul>`;
+    const starters = roster.filter(player => player.isStarter);
+    const substitutes = roster.filter(player => !player.isStarter);
+    // Bez označeného základu není co rozdělovat.
+    if (!starters.length) return playerList(roster);
+    const group = (title, players) => players.length ? `
+        <div>
+            <h5 class="mb-1 text-xs font-bold uppercase tracking-wide text-gray-400">${title}</h5>
+            ${playerList(players)}
+        </div>` : '';
+    return `<div class="space-y-5">${group('Základní sestava', starters)}${group('Střídačka', substitutes)}</div>`;
 }
 
 function staffList(match, side) {
@@ -130,19 +143,23 @@ function renderMatch(match) {
     ];
 
     const events = match.events || [];
-    const goals = events.filter(event => event.type === 'Goal');
+    const goals = events.filter(event => ['Goal', 'Disallowed_Goal', 'Missed_Penalty'].includes(event.type));
     const subs = events.filter(event => event.type === 'Substitution');
     const cards = events.filter(event => event.type?.includes?.('Card') || ['Yellow', 'Red', 'Second_Yellow'].includes(event.type));
     const kicks = events.filter(event => event.type === 'Penalty_Kick');
 
     const goalRows = goals.map(event => {
-        const typeLabel = event.goalType === 'Penalty' ? 'Penalta' : event.goalType === 'Own' ? 'Vlastní' : 'Běžný';
+        const isDisallowed = event.type === 'Disallowed_Goal';
+        const isMissed = event.type === 'Missed_Penalty';
+        const typeLabel = isDisallowed ? 'Neuznáno (VAR)' : isMissed ? 'Neproměněná penalta'
+            : event.goalType === 'Penalty' ? 'Penalta' : event.goalType === 'Own' ? 'Vlastní' : 'Běžný';
         return `<tr>
             <td class="p-2 font-bold text-white">${teamSideName(match, event.teamSide)}</td>
             <td class="p-2 font-mono text-gray-300">${eventTime(event)}</td>
-            <td class="p-2 text-gray-300">${typeLabel}</td>
-            <td class="p-2 font-bold text-white">${esc(event.scorer || 'Hráč')}${event.goalType === 'Own' ? ' <span class="text-xs font-normal text-purple-400">(vlastní gól)</span>' : ''}</td>
-            <td class="p-2 text-gray-300">${esc(event.assist || (event.goalType === 'Regular' ? 'Bez asistence' : '—'))}</td>
+            <td class="p-2 ${isDisallowed || isMissed ? 'font-bold text-red-300' : 'text-gray-300'}">${typeLabel}</td>
+            <td class="p-2 font-bold text-white"><span class="${isDisallowed ? 'text-gray-400 line-through' : ''}">${esc(event.scorer || 'Hráč')}</span>${event.goalType === 'Own' ? ' <span class="text-xs font-normal text-purple-400">(vlastní gól)</span>' : ''}
+                ${isDisallowed && event.reason ? `<span class="block text-xs font-normal text-gray-400">Důvod: ${esc(event.reason)}</span>` : ''}</td>
+            <td class="p-2 text-gray-300">${esc(event.assist || (event.goalType === 'Regular' && !isDisallowed ? 'Bez asistence' : '—'))}</td>
         </tr>`;
     });
 

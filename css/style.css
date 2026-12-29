@@ -303,7 +303,7 @@ html.dark main h1 {
     height: 34rem;
     background-image:
         linear-gradient(to bottom, transparent 0%, transparent 45%, rgba(5, 6, 8, 0.75) 80%, #050608 100%),
-        linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)),
+        linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)),
         var(--tab-page-background);
     background-position: center;
 }
