@@ -503,7 +503,7 @@ function renderDashboardNextMatch(match) {
         : 'Stadion bude upřesněn';
 
     container.innerHTML = `
-        <article data-public-match="${match.id}" class="dashboard-next-match-hero cursor-pointer">
+        <article class="dashboard-next-match-hero">
             <div class="dashboard-next-match-content">
                 <div>
                     <p class="dashboard-next-match-kicker">${getCompetitionLogoMarkup(match.competition, 'h-6 w-6')}<span>${escapeTeamName(match.competition)}</span><span aria-hidden="true">·</span><span>${escapeTeamName(match.cupStage || `${match.round || 1}. kolo`)}</span></p>
@@ -515,7 +515,7 @@ function renderDashboardNextMatch(match) {
                         <span><i class="fa-regular fa-calendar mr-2"></i>${escapeTeamName(dateLabel)}</span>
                         <span><i class="fa-solid fa-location-dot mr-2"></i>${escapeTeamName(stadiumLabel)}</span>
                     </div>
-                    <button type="button" onclick="switchTab('matches')" class="dashboard-next-match-action">
+                    <button type="button" data-public-match="${match.id}" class="dashboard-next-match-action">
                         Zápasový přehled <i class="fa-solid fa-arrow-right"></i>
                     </button>
                 </div>

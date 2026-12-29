@@ -242,6 +242,7 @@ document.addEventListener('click', event => {
 
 // Kliknutí na zápas kdekoli v portálu otevře souhrn utkání (zápis se otevírá jen z tlačítka v záložce Zápasy).
 // Odkazy a jiná tlačítka uvnitř řádku si zachovají vlastní akci.
+// Výjimka: příští utkání na úvodní stránce otevírá souhrn jen svým tlačítkem.
 document.addEventListener('click', event => {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const target = event.target;
