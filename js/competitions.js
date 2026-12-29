@@ -1076,6 +1076,10 @@ export function renderCompetitions() {
                     clubCount: countClubs(cupMatches),
                     matches: cupMatches
                 })}
+                <div class="mol-stage-nav">
+                    <button type="button" data-mol-stage-step="-1" ${activeStageIndex === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Předchozí fáze</button>
+                    <button type="button" data-mol-stage-step="1" ${activeStageIndex === stages.length - 1 ? 'disabled' : ''}>Další fáze <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                </div>
                 <div class="overflow-x-auto">
                 <div class="mol-cup-grid grid min-w-[64rem] grid-cols-4 gap-4 items-stretch">
                     ${stages.map((stage, stageIndex) => {
@@ -1109,10 +1113,6 @@ export function renderCompetitions() {
                             </section>`;
                     }).join('')}
                 </div>
-                </div>
-                <div class="mol-stage-nav">
-                    <button type="button" data-mol-stage-step="-1" ${activeStageIndex === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Předchozí fáze</button>
-                    <button type="button" data-mol-stage-step="1" ${activeStageIndex === stages.length - 1 ? 'disabled' : ''}>Další fáze <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
                 </div>
             </div>`;
         container.querySelectorAll('[data-mol-stage-step]').forEach(button => {

@@ -479,7 +479,7 @@ main textarea,
         align-items: center;
         justify-content: space-between;
         gap: 0.5rem;
-        margin-top: 0.75rem;
+        margin-bottom: 0.75rem;
     }
 
     .mol-stage-nav button {
