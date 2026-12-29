@@ -203,11 +203,11 @@ main .grid > * {
     position: fixed;
     inset: auto 0 0 0;
     z-index: 35;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid #1e307d;
-    background: #0e1a4f;
-    box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 30%);
+    background: #000;
+    box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 60%);
 }
 
 #app-header.nav-compact ~ #bottom-nav {

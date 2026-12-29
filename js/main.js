@@ -635,7 +635,6 @@ function setupResponsiveNavigation() {
     const roleControl = document.getElementById('role-dropdown')?.parentElement;
     const toggle = document.getElementById('mobile-nav-toggle');
     const backdrop = document.getElementById('mobile-nav-backdrop');
-    const bottomMenu = document.getElementById('bottom-nav-menu');
     if (!header || !headerContent || !brand || !nav || !headerRow || !tools || !search || !roleControl || !toggle || !backdrop) return;
 
     const updateScrollState = () => header.classList.toggle('page-scrolled', window.scrollY > 8);
@@ -694,7 +693,6 @@ function setupResponsiveNavigation() {
         toggle.setAttribute('aria-expanded', 'false');
         toggle.setAttribute('aria-label', 'Otevřít navigaci');
         toggle.innerHTML = '<i class="fa-solid fa-bars text-lg"></i>';
-        bottomMenu?.setAttribute('aria-expanded', 'false');
         document.body.classList.remove('mobile-nav-visible');
     };
     const openMenu = () => {
@@ -705,7 +703,6 @@ function setupResponsiveNavigation() {
         toggle.setAttribute('aria-expanded', 'true');
         toggle.setAttribute('aria-label', 'Zavřít navigaci');
         toggle.innerHTML = '<i class="fa-solid fa-xmark text-lg"></i>';
-        bottomMenu?.setAttribute('aria-expanded', 'true');
         document.body.classList.add('mobile-nav-visible');
     };
 
@@ -713,15 +710,13 @@ function setupResponsiveNavigation() {
         if (toggle.getAttribute('aria-expanded') === 'true') closeMenu();
         else openMenu();
     });
-    // Tlačítko Menu ve spodní navigaci ovládá stejný panel jako dřívější hamburger.
-    bottomMenu?.addEventListener('click', () => toggle.click());
     backdrop.addEventListener('click', closeMenu);
     const searchResults = document.getElementById('search-results');
     document.addEventListener('pointerdown', event => {
         const target = event.target;
         if (!(target instanceof Node)) return;
         if (toggle.getAttribute('aria-expanded') === 'true' &&
-            !nav.contains(target) && !toggle.contains(target) && !bottomMenu?.contains(target)) closeMenu();
+            !nav.contains(target) && !toggle.contains(target)) closeMenu();
         if (!search.contains(target) && !searchResults?.contains(target)) {
             searchResults?.classList.add('hidden');
         }
