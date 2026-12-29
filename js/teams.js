@@ -419,7 +419,7 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
         <article data-public-match="${match.id}" class="player-match-grid cursor-pointer border-t border-[#1e307d]/70 px-3 py-3 transition hover:bg-[#13236b]/40 first:border-t-0">
             <div class="min-w-0 text-xs leading-tight text-gray-400">
                 <div class="whitespace-nowrap tabular-nums">${formatMatchDateShort(match.matchDate)}</div>
-                <div class="truncate">${competitionMarkup} · ${escapeTeamName(stage)}${match.isForfeited ? ' · Kontumace' : ''}</div>
+                <div class="break-words">${competitionMarkup} · ${escapeTeamName(stage)}${match.isForfeited ? ' · Kontumace' : ''}</div>
             </div>
             <div class="min-w-0 space-y-1">
                 ${teamRow(homeTeam, homeScore, homeWins)}

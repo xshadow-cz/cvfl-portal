@@ -528,9 +528,15 @@ html.dark table thead.sticky {
 /* Řádek odehraného utkání: datum a soutěž vlevo, týmy se skóre, góly, asistence, karty a výsledek vpravo */
 .player-match-grid {
     display: grid;
-    grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr) repeat(4, 2.5rem) 2rem;
+    grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) repeat(4, 2.5rem) 2rem;
     column-gap: 0.25rem;
     align-items: center;
+}
+
+@media (min-width: 640px) {
+    .player-match-grid {
+        grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) repeat(4, 2.5rem) 2rem;
+    }
 }
 
 /* Řádek utkání v profilu rozhodčího: datum a soutěž vlevo, týmy se skóre, karty a penalty vpravo */
