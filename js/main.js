@@ -785,10 +785,9 @@ async function initializeApp() {
         }
         // Na admin/komise hostu se v hlavičce místo loga portálu zobrazí logo dané sekce.
         const headerLogo = document.getElementById('header-logo');
-        // Web rozhodčích zatím vlastní logo nemá, zůstává logo portálu.
-        if (headerLogo && !isRozhodciSite()) {
-            headerLogo.src = isAdminSite() ? '/assets/cvfl-admin-logo.webp' : '/assets/cvfl-komise-logo.webp';
-            headerLogo.alt = isAdminSite() ? 'CVFL Administrace' : 'CVFL Disciplinární komise';
+        if (headerLogo) {
+            headerLogo.src = isAdminSite() ? '/assets/cvfl-admin-logo.webp' : isKomiseSite() ? '/assets/cvfl-komise-logo.webp' : '/assets/cvfl-rozhodci-logo.png';
+            headerLogo.alt = isAdminSite() ? 'CVFL Administrace' : isKomiseSite() ? 'CVFL Disciplinární komise' : 'CVFL Rozhodčí';
         }
         // Na portálu se záložka jmenuje Delegace, na webu rozhodčích Správa Rozhodčích.
         const refereesHeading = document.getElementById('referees-heading');
