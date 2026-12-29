@@ -83,13 +83,26 @@ function section(title, content) {
         </section>`;
 }
 
+// Označení brankáře (G) a kapitána (C): u hostů před jménem, u domácích za jménem.
+function rosterNameWithMarks(player, side) {
+    const marks = [
+        player.isGK ? '<span title="Brankář">(G)</span>' : '',
+        player.isCaptain ? '<span title="Kapitán">(C)</span>' : ''
+    ].filter(Boolean);
+    const name = playerLink(player.nick);
+    if (!marks.length) return name;
+    return side === 'away'
+        ? `${marks.join(' ')} ${name}`
+        : `${name} ${marks.join(' ')}`;
+}
+
 function rosterList(match, side) {
     const roster = side === 'home' ? match.homeRoster : match.awayRoster;
     if (!roster?.length) return `<p class="text-sm text-gray-400 ${alignText(side)}">Sestava nebyla zveřejněna.</p>`;
     const playerList = players => `<ul class="text-sm">${players.map(player => `
         <li class="${mirrorRow(side)} flex items-center gap-3 border-t border-[#1e307d]/70 px-3 py-2.5 first:border-t-0">
             <span class="w-8 shrink-0 text-center font-bold text-gray-400">${player.jersey ?? '—'}</span>
-            <span class="min-w-0 break-words font-bold text-white">${playerLink(player.nick)}${player.isGK ? ' <span title="Brankář">(G)</span>' : ''}${player.isCaptain ? ' <span title="Kapitán">(C)</span>' : ''}</span>
+            <span class="min-w-0 break-words font-bold text-white">${rosterNameWithMarks(player, side)}</span>
         </li>`).join('')}</ul>`;
     const starters = roster.filter(player => player.isStarter);
     const substitutes = roster.filter(player => !player.isStarter);
