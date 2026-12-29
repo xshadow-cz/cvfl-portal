@@ -88,7 +88,7 @@ function rosterList(match, side) {
     if (!roster?.length) return `<p class="text-sm text-gray-400 ${alignText(side)}">Sestava nebyla zveřejněna.</p>`;
     const playerList = players => `<ul class="text-sm">${players.map(player => `
         <li class="${mirrorRow(side)} flex items-center gap-3 border-t border-[#1e307d]/70 px-3 py-2.5 first:border-t-0">
-            <span class="w-8 shrink-0 text-center font-mono font-bold text-gray-400">${player.jersey ?? '—'}</span>
+            <span class="w-8 shrink-0 text-center font-bold text-gray-400">${player.jersey ?? '—'}</span>
             <span class="min-w-0 break-words font-bold text-white">${playerLink(player.nick)}${player.isGK ? ' <span title="Brankář">(G)</span>' : ''}${player.isCaptain ? ' <span title="Kapitán">(C)</span>' : ''}</span>
         </li>`).join('')}</ul>`;
     const starters = roster.filter(player => player.isStarter);

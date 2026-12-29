@@ -1032,12 +1032,12 @@ export function renderCompetitions() {
                             <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-lg bg-[#0e1a4f] p-3 text-white">
                                 <div class="min-w-0 text-center">
                                     <div class="overflow-hidden text-sm font-black">${home ? getTeamProfileLinkMarkup(home, { useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
-                                    <strong class="mt-1 block font-mono text-2xl font-black text-[#4dcdff]">${aggregateVisible ? aggregateHome : '—'}</strong>
+                                    <strong class="mt-1 block text-2xl font-black text-[#4dcdff]">${aggregateVisible ? aggregateHome : '—'}</strong>
                                 </div>
                                 <span class="text-xs font-black text-gray-500">:</span>
                                 <div class="min-w-0 text-center">
                                     <div class="overflow-hidden text-sm font-black">${away ? getTeamProfileLinkMarkup(away, { useShortName: true }) : '<span class="whitespace-nowrap">Čeká se na tým</span>'}</div>
-                                    <strong class="mt-1 block font-mono text-2xl font-black text-[#4dcdff]">${aggregateVisible ? aggregateAway : '—'}</strong>
+                                    <strong class="mt-1 block text-2xl font-black text-[#4dcdff]">${aggregateVisible ? aggregateAway : '—'}</strong>
                                 </div>
                             </div>
                             <div class="space-y-2">${renderLeg(firstLeg, 1)}${renderLeg(secondLeg, 2)}</div>

@@ -284,7 +284,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                                 ${home ? getTeamNameMarkup(home, { useShortName: true }) : '<span class="whitespace-nowrap">Domácí</span>'}
                             </div>
                         </div>
-                        <strong id="zou-scoreboard" class="shrink-0 whitespace-nowrap rounded-xl border border-[#1e307d] bg-[#13236b] px-2 py-2 text-center font-mono text-lg font-black text-[#aefb12] sm:px-4 sm:text-2xl">${match.homeScore}:${match.awayScore}</strong>
+                        <strong id="zou-scoreboard" class="shrink-0 whitespace-nowrap rounded-xl border border-[#1e307d] bg-[#13236b] px-2 py-2 text-center text-lg font-black text-[#aefb12] sm:px-4 sm:text-2xl">${match.homeScore}:${match.awayScore}</strong>
                         <div class="min-w-0 overflow-x-auto text-right font-black text-white">
                             <div class="inline-flex min-w-max justify-center">
                                 ${away ? getTeamNameMarkup(away, { useShortName: true }) : '<span class="whitespace-nowrap">Hosté</span>'}
