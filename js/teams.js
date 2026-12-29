@@ -384,7 +384,7 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
             <div class="flex min-w-0 overflow-hidden">
                 ${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', useShortName: true }) : 'Soupeř'}
             </div>
-            <span class="shrink-0 tabular-nums">${score}</span>
+            <span class="relative left-1 shrink-0 tabular-nums">${score}</span>
         </div>`;
 
     // Odkaz na stránku soutěže; skryté části soutěže zůstanou jen jako text
@@ -419,8 +419,8 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
                 ${teamRow(homeTeam, homeScore, homeWins)}
                 ${teamRow(awayTeam, awayScore, awayWins)}
             </div>
-            ${statCell(goals, 'text-[#aefb12]', 'Góly')}
-            ${statCell(assists, 'text-[#05fda3]', 'Asistence')}
+            ${statCell(goals, 'text-white', 'Góly')}
+            ${statCell(assists, 'text-white', 'Asistence')}
             ${statCell(yellowCards, 'text-yellow-300', 'Žluté karty')}
             ${statCell(redCards, 'text-red-400', 'Červené karty')}
             <div class="flex justify-center">
