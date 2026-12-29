@@ -3,8 +3,8 @@
  * Data vrací /api/match-summary/:id.
  */
 
-import { teamsData } from './state.js';
-import { apiGetMatchSummary } from './api.js';
+import { teamsData, matchesData, stadiumsData } from './state.js';
+import { apiGetMatchSummary, getStadiumImageUrl } from './api.js';
 import { getCompetitionLogoMarkup } from './competitions.js';
 import { getTeamLogoMarkup, escapeTeamName } from './team-logo.js';
 import { leaveMatchProtocol, showPlayerPage } from './teams.js';
@@ -220,6 +220,14 @@ function renderMatch(match) {
     `;
 }
 
+// Pozadí hlavičky je fotka stadionu utkání; bez fotky zůstane výchozí pozadí z CSS.
+function setMatchBackground(stadiumName) {
+    const page = document.getElementById('tab-match');
+    const stadium = stadiumsData.find(item => item.name === stadiumName && item.hasImage);
+    if (stadium) page?.style.setProperty('--tab-page-background', `url("${getStadiumImageUrl(stadium)}")`);
+    else page?.style.removeProperty('--tab-page-background');
+}
+
 export function getMatchSummaryIdFromPath(pathname) {
     const match = /^\/utkani\/(\d+)\/?$/.exec(pathname);
     return match ? match[1] : null;
@@ -235,14 +243,19 @@ export async function openMatchPage(matchId, { updateHistory = true } = {}) {
         else window.history.replaceState(null, '', matchPath);
     }
     content.innerHTML = '<p class="py-16 text-center text-gray-400">Načítám utkání…</p>';
+    setMatchBackground(matchesData.find(match => String(match.id) === String(matchId))?.stadium);
     showPlayerPage('tab-match');
 
     let html;
+    let summary = null;
     try {
-        html = renderMatch(await apiGetMatchSummary(matchId));
+        summary = await apiGetMatchSummary(matchId);
+        html = renderMatch(summary);
     } catch (error) {
         html = `<p class="py-16 text-center text-gray-400">${esc(error.message || 'Souhrn utkání se nepodařilo načíst.')}</p>`;
     }
     // Uživatel mezitím mohl odejít jinam.
-    if (window.location.pathname === matchPath) content.innerHTML = html;
+    if (window.location.pathname !== matchPath) return;
+    if (summary) setMatchBackground(summary.stadium);
+    content.innerHTML = html;
 }

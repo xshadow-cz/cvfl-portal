@@ -298,6 +298,16 @@ html.dark main h1 {
     pointer-events: none;
 }
 
+/* Utkání: fotka stadionu sahá až za skóre, aby byl stadion vidět */
+#tab-match::before {
+    height: 34rem;
+    background-image:
+        linear-gradient(to bottom, transparent 0%, transparent 45%, rgba(5, 6, 8, 0.75) 80%, #050608 100%),
+        linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)),
+        var(--tab-page-background);
+    background-position: center;
+}
+
 /* Detail soutěže používá stejné pozadí jako Zápasy; hlavička je nad tabulkou bez vlastní vrstvy */
 #comp-detail-header {
     position: relative;
