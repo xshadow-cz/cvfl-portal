@@ -230,33 +230,36 @@ function formatShortDate(timestamp) {
 function renderRefereeMatchRow({ match, yellowCards, redCards, penalties, timestamp }) {
     const homeScore = Number(match.homeScore) || 0;
     const awayScore = Number(match.awayScore) || 0;
-    const teamRow = (teamId, fallback, score, isWinner) => {
+    const homeWins = homeScore > awayScore;
+    const awayWins = awayScore > homeScore;
+    // Tým s logem; domácí je zarovnaný doprava k vlastnímu skóre
+    const teamCell = (teamId, fallback, isWinner, alignEnd) => {
         const team = teamsData.find(item => Number(item.id) === Number(teamId));
         return `
-        <div class="flex min-w-0 items-center justify-between gap-2 text-base leading-6 ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
-            <div class="flex min-w-0 overflow-hidden">
+            <div class="flex min-w-0 overflow-hidden text-base leading-6 ${alignEnd ? 'justify-end' : ''} ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
                 ${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', useShortName: true }) : fallback}
-            </div>
-            <span class="shrink-0 tabular-nums">${score}</span>
-        </div>`;
+            </div>`;
     };
+    const scoreCell = (score, isWinner) =>
+        `<span class="text-center text-base tabular-nums ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">${score}</span>`;
     const statCell = (value, activeClass, title) =>
-        `<span class="text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
+        `<span class="w-5 text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
 
     return `
         <article class="referee-match-grid border-t border-[#1e307d]/70 px-3 py-3 first:border-t-0">
-            <div class="min-w-0 space-y-1">
-                <div class="flex min-w-0 items-center gap-1.5 text-xs text-gray-400">
-                    <span class="shrink-0">${formatShortDate(timestamp)}</span>
-                    <span class="shrink-0">·</span>
-                    <span class="min-w-0 truncate">${escapeTeamName(match.competition || 'Soutěž neuvedena')}${match.status === 'In_Progress' ? ' · Probíhá' : ''}</span>
-                </div>
-                ${teamRow(match.homeTeamId, 'Domácí tým', homeScore, homeScore > awayScore)}
-                ${teamRow(match.awayTeamId, 'Hostující tým', awayScore, awayScore > homeScore)}
+            <div class="min-w-0 text-xs leading-tight text-gray-400">
+                <div class="whitespace-nowrap tabular-nums">${formatShortDate(timestamp)}</div>
+                <div class="truncate">${escapeTeamName(match.competition || 'Soutěž neuvedena')}${match.status === 'In_Progress' ? ' · Probíhá' : ''}</div>
             </div>
-            ${statCell(yellowCards, 'text-yellow-300', 'Žluté karty')}
-            ${statCell(redCards, 'text-red-400', 'Červené karty')}
-            ${statCell(penalties, 'text-[#aefb12]', 'Penalty')}
+            ${teamCell(match.homeTeamId, 'Domácí tým', homeWins, true)}
+            ${scoreCell(homeScore, homeWins)}
+            <div class="flex items-center justify-center gap-1">
+                ${statCell(yellowCards, 'text-yellow-300', 'Žluté karty')}
+                ${statCell(redCards, 'text-red-400', 'Červené karty')}
+                ${statCell(penalties, 'text-[#aefb12]', 'Penalty')}
+            </div>
+            ${scoreCell(awayScore, awayWins)}
+            ${teamCell(match.awayTeamId, 'Hostující tým', awayWins, false)}
         </article>`;
 }
 
@@ -305,9 +308,15 @@ function renderRefereePage(referee) {
                 <div class="overflow-hidden border-y border-[#1e307d]">
                     <div class="referee-match-grid px-3 py-3 text-sm font-bold uppercase text-gray-400">
                         <span></span>
-                        <span class="mx-auto h-4 w-3 rounded-sm bg-yellow-400" title="Žluté karty"></span>
-                        <span class="mx-auto h-4 w-3 rounded-sm bg-red-500" title="Červené karty"></span>
-                        <span class="text-center" title="Penalty"><i class="fa-solid fa-futbol text-base text-white"></i></span>
+                        <span></span>
+                        <span></span>
+                        <div class="flex items-center justify-center gap-1">
+                            <span class="flex w-5 justify-center" title="Žluté karty"><span class="h-4 w-3 rounded-sm bg-yellow-400"></span></span>
+                            <span class="flex w-5 justify-center" title="Červené karty"><span class="h-4 w-3 rounded-sm bg-red-500"></span></span>
+                            <span class="flex w-5 justify-center" title="Penalty"><i class="fa-solid fa-futbol text-base text-white"></i></span>
+                        </div>
+                        <span></span>
+                        <span></span>
                     </div>
                     ${history.slice(0, 10).map(renderRefereeMatchRow).join('')}
                 </div>
