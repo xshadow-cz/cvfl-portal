@@ -379,13 +379,13 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
 
     const homeWins = homeScore > awayScore;
     const awayWins = awayScore > homeScore;
-    // Tým s logem; domácí je zarovnaný doprava k vlastnímu skóre
-    const teamCell = (team, isWinner, alignEnd) => `
-            <div class="flex min-w-0 overflow-hidden text-base leading-6 ${alignEnd ? 'justify-end' : ''} ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
+    const teamRow = (team, score, isWinner) => `
+        <div class="flex min-w-0 items-center justify-between gap-2 text-base leading-6 ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
+            <div class="flex min-w-0 overflow-hidden">
                 ${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', useShortName: true }) : 'Soupeř'}
-            </div>`;
-    const scoreCell = (score, isWinner) =>
-        `<span class="text-center text-base tabular-nums ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">${score}</span>`;
+            </div>
+            <span class="shrink-0 tabular-nums">${score}</span>
+        </div>`;
 
     // Odkaz na stránku soutěže; skryté části soutěže zůstanou jen jako text
     const playoffGroup = PLAYOFF_GROUPS.find(group => match.cupStage?.startsWith(group));
@@ -401,7 +401,7 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
         : escapeTeamName(match.competition);
 
     const statCell = (value, activeClass, title) =>
-        `<span class="w-5 text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
+        `<span class="text-center text-base font-black tabular-nums ${value ? activeClass : 'text-gray-600'}" title="${title}">${value}</span>`;
 
     const outcome = ownScore > opponentScore
         ? { letter: 'V', label: 'Výhra', className: 'bg-emerald-600' }
@@ -415,16 +415,14 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
                 <div class="whitespace-nowrap tabular-nums">${formatMatchDateShort(match.matchDate)}</div>
                 <div class="truncate">${competitionMarkup} · ${escapeTeamName(stage)}${match.isForfeited ? ' · Kontumace' : ''}</div>
             </div>
-            ${teamCell(homeTeam, homeWins, true)}
-            ${scoreCell(homeScore, homeWins)}
-            <div class="flex items-center justify-center gap-1">
-                ${statCell(goals, 'text-[#aefb12]', 'Góly')}
-                ${statCell(assists, 'text-[#05fda3]', 'Asistence')}
-                ${statCell(yellowCards, 'text-yellow-300', 'Žluté karty')}
-                ${statCell(redCards, 'text-red-400', 'Červené karty')}
+            <div class="min-w-0 space-y-1">
+                ${teamRow(homeTeam, homeScore, homeWins)}
+                ${teamRow(awayTeam, awayScore, awayWins)}
             </div>
-            ${scoreCell(awayScore, awayWins)}
-            ${teamCell(awayTeam, awayWins, false)}
+            ${statCell(goals, 'text-[#aefb12]', 'Góly')}
+            ${statCell(assists, 'text-[#05fda3]', 'Asistence')}
+            ${statCell(yellowCards, 'text-yellow-300', 'Žluté karty')}
+            ${statCell(redCards, 'text-red-400', 'Červené karty')}
             <div class="flex justify-center">
                 <span class="flex h-7 w-7 items-center justify-center rounded text-sm font-black text-white ${outcome.className}" title="${outcome.label}">${outcome.letter}</span>
             </div>
@@ -520,15 +518,10 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                         <div class="player-match-grid px-3 py-3 text-sm font-bold uppercase text-gray-400">
                             <span></span>
                             <span></span>
-                            <span></span>
-                            <div class="flex items-center justify-center gap-1">
-                                <span class="flex w-5 justify-center" title="Góly"><i class="fa-solid fa-futbol text-base text-white"></i></span>
-                                <span class="flex w-5 justify-center" title="Asistence"><i class="fa-solid fa-handshake text-base text-white"></i></span>
-                                <span class="flex w-5 justify-center" title="Žluté karty"><span class="h-4 w-3 rounded-sm bg-yellow-400"></span></span>
-                                <span class="flex w-5 justify-center" title="Červené karty"><span class="h-4 w-3 rounded-sm bg-red-500"></span></span>
-                            </div>
-                            <span></span>
-                            <span></span>
+                            <span class="text-center" title="Góly"><i class="fa-solid fa-futbol text-base text-white"></i></span>
+                            <span class="text-center" title="Asistence"><i class="fa-solid fa-handshake text-base text-white"></i></span>
+                            <span class="mx-auto h-4 w-3 rounded-sm bg-yellow-400" title="Žluté karty"></span>
+                            <span class="mx-auto h-4 w-3 rounded-sm bg-red-500" title="Červené karty"></span>
                             <span></span>
                         </div>
                         ${recentMatchHistory.map(renderPlayerMatchRow).join('')}
