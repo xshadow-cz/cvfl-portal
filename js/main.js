@@ -656,6 +656,7 @@ function setupResponsiveNavigation() {
 
     let updateScheduled = false;
     let compactLayout = false;
+    const tightClasses = ['nav-tight', 'nav-tighter', 'nav-tightest', 'nav-mini'];
     const updateLayout = () => {
         updateScheduled = false;
         const wasOpen = nav.classList.contains('mobile-nav-open');
@@ -667,14 +668,20 @@ function setupResponsiveNavigation() {
             header.classList.remove('nav-compact');
             compactLayout = false;
         }
-        const availableWidth = headerContent.clientWidth;
-        const navWidth = Array.from(nav.children).reduce((total, link) => {
-            if (!(link instanceof HTMLElement) || link.getClientRects().length === 0) return total;
-            return total + link.getBoundingClientRect().width;
-        }, 0) + Math.max(0, nav.children.length - 1) * 8;
-        const requiredWidth = brand.getBoundingClientRect().width +
-            navWidth + tools.getBoundingClientRect().width + toggle.getBoundingClientRect().width + 40;
-        const shouldUseMenu = window.innerWidth < 768 || requiredWidth > availableWidth;
+        header.classList.remove(...tightClasses);
+        const headerFits = () => brand.getBoundingClientRect().width + nav.getBoundingClientRect().width +
+            tools.getBoundingClientRect().width + 40 <= headerRow.clientWidth;
+        let shouldUseMenu = window.innerWidth < 640;
+        if (!shouldUseMenu) {
+            // Na počítači a tabletu se horní menu postupně zmenšuje, dokud se nevejde
+            for (const tightClass of tightClasses) {
+                if (headerFits()) break;
+                header.classList.add(tightClass);
+            }
+            // Spodní menu je jen pro mobily, od 768 px se nezobrazí nikdy
+            shouldUseMenu = window.innerWidth < 768 && !headerFits();
+            if (shouldUseMenu) header.classList.remove(...tightClasses);
+        }
         header.classList.toggle('nav-compact', shouldUseMenu);
         document.body.classList.toggle('bottom-nav-active', shouldUseMenu);
         if (shouldUseMenu) {

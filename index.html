@@ -129,7 +129,7 @@
     </header>
     <button id="mobile-nav-backdrop" type="button" aria-label="Zavřít navigaci" class="hidden fixed inset-0 z-40 bg-black/60 opacity-0 transition-opacity"></button>
 
-    <!-- Spodní navigace: zobrazí se místo horního menu, když se nevejde (viz setupResponsiveNavigation) -->
+    <!-- Spodní navigace: zobrazí se místo horního menu na mobilech (viz setupResponsiveNavigation) -->
     <nav id="bottom-nav" aria-label="Spodní navigace">
         <a id="bottom-nav-dashboard" href="/" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('dashboard'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-house"></i><span>Domů</span></a>
         <a id="bottom-nav-competitions" href="/souteze" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('competitions'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-list"></i><span>Soutěže</span></a>
