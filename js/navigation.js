@@ -53,11 +53,20 @@ export function isPortalSite() {
     return window.location.hostname.toLowerCase() === 'portal.cvfl.cz';
 }
 
+// Role, které smějí otevřít záložku Zápasy (na webu rozhodčích).
+const MATCHES_ROLES = ['Admin', 'Referee_Manager', 'DK', 'Delegate', 'Referee'];
+// Role, které vidí záložku Vedení (správa rozhodčích) na webu rozhodčích.
+const REFEREE_MANAGEMENT_ROLES = ['Admin', 'Referee_Manager', 'DK'];
+
 export function getTabFromPath(pathname) {
     if (isAdminSite()) return 'admin';
     if (isKomiseSite()) return 'disciplinary';
-    if (isRozhodciSite()) return 'referees';
     const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+    if (isRozhodciSite()) {
+        if (normalizedPath.startsWith('/zapasy')) return 'matches';
+        // Bez přístupu k Vedení (např. rozhodčí nebo delegát) se web otevře na Zápasech.
+        return canAccessTab('referees') ? 'referees' : 'matches';
+    }
     if (normalizedPath.startsWith('/souteze/')) return 'competitions';
     return pathTabs[normalizedPath] || 'dashboard';
 }
@@ -71,8 +80,13 @@ function getTabPath(tabId) {
 
 function canAccessTab(tabId) {
     const roles = state.availableRoles;
-    if (['dashboard', 'competitions', 'matches', 'teams'].includes(tabId)) return roles.length > 0;
-    if (tabId === 'referees') return roles.length > 0;
+    if (tabId === 'matches') return roles.some(role => MATCHES_ROLES.includes(role));
+    if (['dashboard', 'competitions', 'teams'].includes(tabId)) return roles.length > 0;
+    if (tabId === 'referees') {
+        return isRozhodciSite()
+            ? roles.some(role => REFEREE_MANAGEMENT_ROLES.includes(role))
+            : roles.length > 0;
+    }
     if (tabId === 'disciplinary') return roles.includes('Admin') || roles.includes('DK');
     if (tabId === 'admin') return roles.includes('Admin');
     return false;
@@ -87,13 +101,18 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         window.location.assign('https://komise.cvfl.cz/');
         return false;
     }
+    if (isPortalSite() && tabId === 'matches') {
+        window.location.assign('https://rozhodci.cvfl.cz/zapasy');
+        return false;
+    }
     // Na webu rozhodčích se odkazy na týmy otevírají na hlavním portálu.
     if (isRozhodciSite() && tabId === 'teams') {
         window.location.assign('https://portal.cvfl.cz/tymy');
         return false;
     }
-    if (isRozhodciSite()) {
-        tabId = 'referees';
+    // Web rozhodčích má jen záložky Zápasy a Vedení.
+    if (isRozhodciSite() && !['matches', 'referees'].includes(tabId)) {
+        tabId = 'matches';
     }
     if (isAdminSite() && tabId !== 'admin') {
         tabId = 'admin';
@@ -196,6 +215,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     return true;
 }
 
+// Na webu rozhodčích se role vedoucích mužstev v přepínači nezobrazují.
 export function renderTeamManagersDropdown() {
     const container = document.getElementById('team-managers-dropdown-list');
     if (!container) return;
@@ -203,13 +223,31 @@ export function renderTeamManagersDropdown() {
     const section = document.getElementById('team-managers-role-section');
     const hasTeamManagerRoles = state.availableRoles.some(role => role.startsWith('Team_Manager_'));
     const canManageTeams = state.availableRoles.includes('Admin');
-    if (section) section.classList.toggle('hidden', !hasTeamManagerRoles && !canManageTeams);
-    container.innerHTML = teamsData.filter(t => state.availableRoles.includes(`Team_Manager_${t.id}`)).map(t => `
+    const showTeamRoles = !isRozhodciSite();
+    if (section) section.classList.toggle('hidden', !showTeamRoles || (!hasTeamManagerRoles && !canManageTeams));
+    const teamManagerTeams = showTeamRoles
+        ? teamsData.filter(t => state.availableRoles.includes(`Team_Manager_${t.id}`))
+        : [];
+    container.innerHTML = teamManagerTeams.map(t => `
         <button onclick="setUserRole('Team_Manager', ${t.id})" class="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-xs text-gray-200 transition hover:bg-[#11806a]/20 hover:text-[#11806a]">
             <span class="min-w-0 truncate">${escapeTeamName(t.name)}</span>
             <span class="text-[10px] text-gray-400 font-mono ml-1">${t.league === '1_Liga' ? '1.L' : '2.L'}</span>
         </button>
     `).join('');
+}
+
+// Na webu rozhodčích skryje záložky, ke kterým účet nemá přístup, a přejmenuje Delegace na Vedení.
+export function setupSectionNavigation() {
+    if (!isRozhodciSite()) return;
+    ['nav-competitions', 'bottom-nav-competitions', 'nav-teams', 'bottom-nav-teams'].forEach(id => {
+        document.getElementById(id)?.remove();
+    });
+    const referees = document.getElementById('nav-referees');
+    if (referees) {
+        referees.innerHTML = '<i class="fa-solid fa-user-ninja mr-2"></i>Vedení';
+        referees.classList.toggle('hidden', !canAccessTab('referees'));
+    }
+    document.getElementById('nav-matches')?.classList.toggle('hidden', !canAccessTab('matches'));
 }
 
 export function setUserRole(role, teamId = null, { silent = false, skipTabSwitch = false } = {}) {

@@ -40,7 +40,8 @@ import {
     isSectionSite,
     isPortalSite,
     setUserRole,
-    renderTeamManagersDropdown
+    renderTeamManagersDropdown,
+    setupSectionNavigation
 } from './navigation.js';
 
 import {
@@ -798,6 +799,11 @@ async function initApp() {
 }
 
 async function initializeApp() {
+    // Zápasy se přesunuly na web rozhodčích; stará adresa na portálu přesměruje na stejnou cestu tam.
+    if (isPortalSite() && /^\/zapasy(\/|$)/.test(window.location.pathname)) {
+        window.location.replace(`https://rozhodci.cvfl.cz${window.location.pathname}${window.location.search}${window.location.hash}`);
+        return;
+    }
     const authGate = document.getElementById('auth-gate-overlay');
     const authError = document.getElementById('auth-gate-error');
     const loginLink = document.getElementById('discord-login-link');
@@ -809,12 +815,15 @@ async function initializeApp() {
     document.body.classList.add('auth-gated');
     if (isSectionSite()) {
         document.body.classList.add(isAdminSite() ? 'admin-site' : isKomiseSite() ? 'komise-site' : 'rozhodci-site');
-        document.getElementById('mobile-nav-toggle')?.classList.add('hidden');
-        document.getElementById('mobile-nav-backdrop')?.classList.add('hidden');
+        // Web rozhodčích má horní menu (Zápasy, Vedení) a přepínač účtu, ostatní admin/komise weby ne.
+        if (!isRozhodciSite()) {
+            document.getElementById('mobile-nav-toggle')?.classList.add('hidden');
+            document.getElementById('mobile-nav-backdrop')?.classList.add('hidden');
+            document.querySelector('#header-tools button[onclick="toggleRoleSelector()"]')?.classList.add('hidden');
+            document.getElementById('role-dropdown')?.classList.add('hidden');
+            document.getElementById('nav-links')?.classList.add('hidden');
+        }
         document.getElementById('header-search')?.classList.add('hidden');
-        document.querySelector('#header-tools button[onclick="toggleRoleSelector()"]')?.classList.add('hidden');
-        document.getElementById('role-dropdown')?.classList.add('hidden');
-        document.getElementById('nav-links')?.classList.add('hidden');
         const brand = document.getElementById('header-brand');
         if (brand) {
             // Na admin/komise hostu logo vede zpět na hlavní portál (switchTab by na těchto hostech nic neudělal).
@@ -838,6 +847,8 @@ async function initializeApp() {
         document.body.classList.add('portal-site');
         document.getElementById('tab-admin')?.remove();
         document.getElementById('tab-disciplinary')?.remove();
+        document.getElementById('nav-matches')?.remove();
+        document.getElementById('bottom-nav-matches')?.remove();
     }
     authGate.classList.remove('hidden');
     authError.classList.add('hidden');
@@ -932,9 +943,9 @@ async function initializeApp() {
         return;
     }
 
-    if (isRozhodciSite() && !state.availableRoles.some(role => ['Admin', 'Referee_Manager', 'DK'].includes(role))) {
+    if (isRozhodciSite() && !state.availableRoles.some(role => ['Admin', 'Referee_Manager', 'DK', 'Delegate', 'Referee'].includes(role))) {
         authTitle.textContent = 'Přístup odepřen';
-        authMessage.textContent = 'Web rozhodčích je dostupný pouze vedení rozhodčích, disciplinární komisi a vedení ligy.';
+        authMessage.textContent = 'Web rozhodčích je dostupný pouze vedení ligy, vedení rozhodčích, disciplinární komisi, delegátům a rozhodčím.';
         return;
     }
 
@@ -951,7 +962,7 @@ async function initializeApp() {
     authGate.classList.add('hidden');
     document.body.classList.remove('auth-gated');
     const fallbackRole = isKomiseSite() ? 'DK'
-        : isRozhodciSite() ? ['Referee_Manager', 'DK'].find(role => state.availableRoles.includes(role))
+        : isRozhodciSite() ? ['Referee_Manager', 'DK', 'Delegate', 'Referee'].find(role => state.availableRoles.includes(role))
         : state.availableRoles[0];
     const preferredRole = state.availableRoles.includes('Admin') ? 'Admin' : fallbackRole;
     if (preferredRole.startsWith('Team_Manager_')) {
@@ -960,6 +971,7 @@ async function initializeApp() {
         setUserRole(preferredRole, null, { silent: true, skipTabSwitch: true });
     }
     renderTeamManagersDropdown();
+    setupSectionNavigation();
     applyRBACPermissions();
     applyMaintenanceVisibility();
     const delegateReview = /\/hodnoceni-delegata\/?$/.test(window.location.pathname);
@@ -967,7 +979,7 @@ async function initializeApp() {
     const directRefereeId = getRefereeIdFromPath(window.location.pathname);
     const directSummaryId = getMatchSummaryIdFromPath(window.location.pathname);
     const playerStatsPage = window.location.pathname === '/statistiky-hracu';
-    const matchId = isSectionSite() ? null : getMatchIdFromPath(window.location.pathname);
+    const matchId = isAdminSite() || isKomiseSite() ? null : getMatchIdFromPath(window.location.pathname);
     if (matchId !== null) {
         const matchPath = window.location.pathname;
         switchTab('matches', { updateHistory: false });
