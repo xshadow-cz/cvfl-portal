@@ -18,13 +18,18 @@ export function getTeamNameMarkup(team, {
     logoClassName = 'h-6 w-6',
     className = '',
     textClassName = '',
-    useShortName = false
+    useShortName = false,
+    fitShortName = false
 } = {}) {
     if (!team) return '';
     const displayName = useShortName ? getTeamShortName(team) : (team.name || '');
+    // fitShortName: názvy se podle šířky přepínají na zkratku a pak na samotné logo (viz fitStandingsTeamNames)
+    const fitAttributes = fitShortName
+        ? ` data-team-full="${escapeTeamName(team.name)}" data-team-short="${escapeTeamName(getTeamShortName(team))}"`
+        : '';
     return `<span class="inline-flex min-w-0 max-w-full flex-nowrap items-center gap-2 whitespace-nowrap ${className}">
         ${getTeamLogoMarkup(team, logoClassName)}
-        <span class="min-w-0 truncate ${textClassName}" title="${escapeTeamName(team.name)}">${escapeTeamName(displayName)}</span>
+        <span class="min-w-0 truncate ${textClassName}" title="${escapeTeamName(team.name)}"${fitAttributes}>${escapeTeamName(displayName)}</span>
     </span>`;
 }
 

@@ -351,6 +351,13 @@ html.dark main h1 {
     white-space: nowrap;
 }
 
+/* Body jsou vždy úplně vpravo; volné místo na široké obrazovce je mezi týmem a Z,
+   takže se na menší obrazovce mezera zmenšuje, dokud se nezapne mobilní verze. */
+.standings-table th:last-child,
+.standings-table td:last-child {
+    text-align: right;
+}
+
 html.dark #auth-gate-overlay,
 html.dark #database-unavailable-overlay,
 html.dark #maintenance-access-overlay {

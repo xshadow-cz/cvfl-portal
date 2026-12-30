@@ -524,9 +524,9 @@ main textarea,
     }
 }
 
-/* Na mobilu se v tabulkách soutěží skrývají V, R, P, GD a Forma, aby tabulka nescrollovala do stran.
-   Sloupce: 1 #, 2 Tým, 3 Z, 4 V, 5 R, 6 P, 7 Skóre, 8 GD, 9 Forma, 10 Body. */
-@media (max-width: 639px) {
+/* Pod 1024px (tablet, mobil, úzké okno) se v tabulkách soutěží skrývají V, R, P, GD a Forma, aby se tým
+   vešel na řádek a tabulka nescrollovala do stran. Sloupce: 1 #, 2 Tým, 3 Z, 4 V, 5 R, 6 P, 7 Skóre, 8 GD, 9 Forma, 10 Body. */
+@media (max-width: 1023px) {
     .standings-table {
         display: table;
         min-width: 0 !important;
@@ -549,6 +549,18 @@ main textarea,
 
     .league-standings-table.standings-table colgroup {
         display: none;
+    }
+
+    /* Tým zabere volné místo, statistiky jsou zhuštěné u pravého okraje jako na velké obrazovce */
+    .standings-table th:nth-child(2),
+    .standings-table td:nth-child(2) {
+        width: 100%;
+    }
+
+    .standings-table th:nth-child(n+3),
+    .standings-table td:nth-child(n+3) {
+        width: 1%;
+        white-space: nowrap;
     }
 
 }

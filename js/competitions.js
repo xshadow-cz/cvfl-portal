@@ -7,6 +7,48 @@ import { getTeamProfileLinkMarkup, getTeamShortName, getTeamLogoMarkup, escapeTe
 import { getMatchStatusLabel } from './match-status.js';
 
 const selectedLeagueFixtureRounds = new Map();
+
+// Názvy týmů v tabulce: celý název -> zkratka -> jen logo. Úroveň se volí pro celou tabulku:
+// pokud se jeden tým nevejde, všechny týmy v tabulce se zobrazí ve stejné (menší) úrovni.
+function fitStandingsTeamNames(root = document) {
+    const tables = [
+        ...(root.matches?.('table.standings-table') ? [root] : []),
+        ...root.querySelectorAll('table.standings-table')
+    ];
+    tables.forEach(fitStandingsTable);
+}
+
+function fitStandingsTable(table) {
+    const names = [...table.querySelectorAll('[data-team-full]')];
+    if (!names.length) return;
+    const hasLogo = name => Boolean(name.parentElement?.querySelector('img'));
+    const fits = name => name.scrollWidth <= name.clientWidth + 1;
+
+    // 0 = celý název, 1 = zkratka, 2 = jen logo
+    let level = 0;
+    names.forEach(name => {
+        name.classList.remove('hidden');
+        name.textContent = name.dataset.teamFull;
+        if (fits(name)) return;
+        name.textContent = name.dataset.teamShort;
+        level = Math.max(level, fits(name) ? 1 : (hasLogo(name) ? 2 : 1));
+    });
+
+    names.forEach(name => {
+        name.textContent = level >= 1 ? name.dataset.teamShort : name.dataset.teamFull;
+        name.classList.toggle('hidden', level === 2 && hasLogo(name));
+    });
+}
+
+// Přepočet při změně šířky tabulky (změna okna, přepnutí na záložku, která byla skrytá)
+const standingsResizeObserver = new ResizeObserver(entries => {
+    entries.forEach(entry => fitStandingsTeamNames(entry.target));
+});
+
+function observeStandingsTables(root) {
+    standingsResizeObserver.disconnect();
+    root.querySelectorAll('table.standings-table').forEach(table => standingsResizeObserver.observe(table));
+}
 const selectedPlayoffFixtureRounds = new Map();
 // Pevné šířky sloupců; null = sloupec týmu, který zabere zbývající místo a ostatní sloupce tlačí doprava.
 const standingsColumnWidths = ['3rem', null, '3rem', '3rem', '3rem', '3rem', '4.5rem', '3.5rem', '11rem', '4rem'];
@@ -794,7 +836,7 @@ export function renderCompetitions() {
                 matches: getRegularLeagueMatches(targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga')
             })}
             <div class="overflow-x-auto">
-            <table class="league-standings-table standings-table min-w-[64rem] text-xs text-left">
+            <table class="league-standings-table standings-table text-xs text-left">
                 ${renderStandingsColgroup()}
                 <thead class="bg-[#13236b] text-gray-300 uppercase">
                     <tr>
@@ -830,7 +872,7 @@ export function renderCompetitions() {
                                 </span>
                             </td>
                             <td class="max-w-0 p-2.5 font-bold text-white">
-                                ${t ? `<div class="max-w-full overflow-hidden">${getTeamProfileLinkMarkup(t)}</div>` : '<span class="text-gray-700">—</span>'}
+                                ${t ? `<div class="max-w-full overflow-hidden">${getTeamProfileLinkMarkup(t, { fitShortName: true })}</div>` : '<span class="text-gray-700">—</span>'}
                             </td>
                             <td class="p-2.5 text-right text-gray-400">${t?.played ?? ''}</td>
                             <td class="p-2.5 text-right text-gray-400">${t?.won ?? ''}</td>
@@ -877,6 +919,8 @@ export function renderCompetitions() {
 
             ${renderLeagueFixtures(targetLeague === '1_Liga' ? 'CVFL 1. Liga' : 'CVFL 2. Liga')}
         `;
+        fitStandingsTeamNames(container);
+        observeStandingsTables(container);
         container.querySelectorAll('[data-fixture-round-step]').forEach(button => {
             button.addEventListener('click', () => {
                 const competition = button.dataset.fixtureCompetition;
@@ -902,7 +946,7 @@ export function renderCompetitions() {
                     matches: getPlayoffGroupMatches(title)
                 })}
                 <div class="overflow-x-auto">
-                    <table class="league-standings-table standings-table min-w-[64rem] text-xs text-left">
+                    <table class="league-standings-table standings-table text-xs text-left">
                         ${renderStandingsColgroup()}
                         <thead class="bg-[#13236b] text-gray-300 uppercase"><tr>
                             <th class="p-2.5 text-center">#</th><th class="p-2.5 text-left">Tým</th>
@@ -930,7 +974,7 @@ export function renderCompetitions() {
                                             </span>
                                         </td>
                                         <td class="max-w-0 p-2.5 font-bold text-white">
-                                            ${team ? `<div class="flex max-w-full items-center overflow-hidden">${getTeamProfileLinkMarkup(team)}</div>` : '—'}
+                                            ${team ? `<div class="flex max-w-full items-center overflow-hidden">${getTeamProfileLinkMarkup(team, { fitShortName: true })}</div>` : '—'}
                                         </td>
                                         <td class="p-2.5 text-right text-gray-400">${team?.played ?? ''}</td>
                                         <td class="p-2.5 text-right text-gray-400">${team?.won ?? ''}</td>
@@ -959,6 +1003,8 @@ export function renderCompetitions() {
         container.innerHTML = isTitleTab
             ? renderGroup('Skupina o titul', titleGroup, { titleGroup: true, deductionTeams: leagueTeams.slice(0, 4) })
             : renderGroup('Skupina o udržení', relegationGroup, { relegation: true, deductionTeams: relegationTeams });
+        fitStandingsTeamNames(container);
+        observeStandingsTables(container);
         container.querySelectorAll('[data-playoff-round-step]').forEach(button => {
             button.addEventListener('click', () => {
                 const groupName = button.dataset.playoffGroup;
