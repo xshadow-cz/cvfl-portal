@@ -250,7 +250,9 @@ html.dark main h1 {
 #tab-teams,
 #tab-referees,
 #tab-disciplinary,
-#tab-competitions {
+#tab-competitions,
+#tab-club,
+#tab-career {
     position: relative;
     isolation: isolate;
 }
@@ -262,6 +264,14 @@ html.dark main h1 {
 
 #tab-teams {
     --tab-page-background: url('/assets/tymy-bg.webp');
+}
+
+#tab-club {
+    --tab-page-background: url('/assets/muj-klub-bg.webp');
+}
+
+#tab-career {
+    --tab-page-background: url('/assets/kariera-bg.webp');
 }
 
 #tab-referees {
@@ -281,7 +291,9 @@ html.dark main h1 {
 #tab-teams::before,
 #tab-referees::before,
 #tab-disciplinary::before,
-#tab-competitions::before {
+#tab-competitions::before,
+#tab-club::before,
+#tab-career::before {
     position: absolute;
     z-index: -1;
     top: -11rem;
