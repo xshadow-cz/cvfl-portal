@@ -799,6 +799,7 @@ async function initApp() {
     if (appInitializationPromise) return appInitializationPromise;
     appInitializationPromise = initializeApp().finally(() => {
         appInitializationPromise = null;
+        window.hideSplash?.();
     });
     return appInitializationPromise;
 }
