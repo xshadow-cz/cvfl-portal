@@ -14,7 +14,8 @@ const listFiles = directory => fs.readdirSync(path.join(root, directory), { with
     .flatMap(entry => entry.isDirectory() ? listFiles(`${directory}/${entry.name}`) : [`${directory}/${entry.name}`])
     .sort();
 
-const hash = crypto.createHash('sha256');
+// Skript sestavení je součástí otisku: jeho úpravou dostanou všechny soubory novou adresu.
+const hash = crypto.createHash('sha256').update(fs.readFileSync(__filename));
 for (const file of versioned.flatMap(listFiles)) hash.update(file).update(fs.readFileSync(path.join(root, file)));
 const base = `/v/${hash.digest('hex').slice(0, 10)}`;
 
@@ -35,5 +36,8 @@ for (const page of pages) {
     if (page === 'index.html') html = html.replace('</head>', () => `${preloads}\n</head>`);
     fs.writeFileSync(path.join(output, page), html);
 }
+// Chybějící soubor pod /v/ (např. během nasazování) musí skončit chybou 404. Jinak by Cloudflare místo něj poslal
+// index.html a ten by si pod adresou skriptu uložil na rok do cache.
+fs.writeFileSync(path.join(output, 'v', '404.html'), '<!DOCTYPE html><title>404</title>Soubor nenalezen.\n');
 fs.writeFileSync(path.join(output, '_headers'), '/v/*\n  Cache-Control: public, max-age=31536000, immutable\n');
 console.log(`Web sestaven do ${output} (verze ${base})`);
