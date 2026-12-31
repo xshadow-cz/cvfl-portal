@@ -25,7 +25,19 @@ const statsModalState = {
     sortKey: 'goals',
     sortAscending: false
 };
-let dashboardStatsCompetition = 'all';
+// Každý žebříček má vlastní filtr soutěže
+const dashboardStatsCompetition = { goals: 'all', assists: 'all' };
+
+// Při shodě rozhoduje druhá statistika, pak méně zápasů a nakonec přezdívka podle abecedy
+const LEADER_TIEBREAKERS = { goals: 'assists', assists: 'goals' };
+
+function compareLeaders(key) {
+    const second = LEADER_TIEBREAKERS[key];
+    return (a, b) => b[key] - a[key] ||
+        b[second] - a[second] ||
+        a.matchesPlayed - b.matchesPlayed ||
+        a.player.robloxNick.localeCompare(b.player.robloxNick, 'cs');
+}
 let nextMatchCountdownInterval = null;
 
 function matchMinute(timeStr) {
@@ -128,11 +140,11 @@ function getLeaderAvatarImage(url) {
     return `<img src="${escapeTeamName(url)}" alt="">`;
 }
 
-function getLeaderRowMarkup(item, rank, key, isSoleLeader) {
+function getLeaderRowMarkup(item, rank, key) {
     const playerId = Number(item.player.id);
     const team = teamsData.find(candidate => Number(candidate.id) === Number(item.player.teamId));
     const avatarUrl = leaderAvatarUrls.get(playerId);
-    return `<li class="leader-row${isSoleLeader ? ' is-first' : ''}">
+    return `<li class="leader-row${rank === 1 ? ' is-first' : ''}">
         <span class="leader-rank">${rank}</span>
         <span class="leader-avatar" ${avatarUrl ? '' : `data-leader-avatar="${playerId}"`}>${avatarUrl ? getLeaderAvatarImage(avatarUrl) : '<i class="fa-solid fa-user"></i>'}</span>
         <button type="button" onclick="openPlayerCard(${playerId})" class="leader-name">${escapeTeamName(item.player.robloxNick)}</button>
@@ -146,8 +158,8 @@ function renderDashboardLeaderboards() {
     if (!container) return;
 
     const categories = [
-        { key: 'goals', label: 'Góly', icon: 'fa-futbol' },
-        { key: 'assists', label: 'Asistence', icon: 'fa-handshake' }
+        { key: 'goals', label: 'Nejlepší střelci', icon: 'fa-futbol' },
+        { key: 'assists', label: 'Nejlepší nahrávači', icon: 'fa-handshake' }
     ];
     const competitions = [
         ['all', 'Všechny soutěže'],
@@ -158,39 +170,34 @@ function renderDashboardLeaderboards() {
         ['Baráž o 1. Ligu', 'Baráž o 1. Ligu']
     ];
 
-    const controls = document.getElementById('dashboard-stat-controls');
-    if (controls) {
-        controls.innerHTML = `
-                <select id="dashboard-stats-competition" aria-label="Soutěž" class="rounded-lg border border-[#1e307d] bg-[#0e1a4f] px-3 py-2 text-xs text-white">
-                    ${competitions.map(([value, label]) => `<option value="${escapeTeamName(value)}" ${dashboardStatsCompetition === value ? 'selected' : ''}>${escapeTeamName(label)}</option>`).join('')}
-                </select>`;
-        controls.querySelector('#dashboard-stats-competition')?.addEventListener('change', event => {
-            dashboardStatsCompetition = event.currentTarget.value;
-            renderDashboardLeaderboards();
-        });
-    }
-
-    const stats = collectFilteredPlayerStats(dashboardStatsCompetition);
     container.innerHTML = categories.map(({ key, label, icon }) => {
-        const leaders = stats
+        const selected = dashboardStatsCompetition[key];
+        const rows = collectFilteredPlayerStats(selected)
             .filter(item => item[key] > 0)
-            .sort((a, b) => b[key] - a[key] ||
-                a.player.robloxNick.localeCompare(b.player.robloxNick, 'cs'))
-            .slice(0, 5);
-        // Hráči se stejným počtem sdílejí pořadí; zvětšený je jen samostatný vedoucí hráč
-        const hasSoleLeader = leaders.length === 1 || leaders[0]?.[key] > leaders[1]?.[key];
-        const rows = leaders.map((item, index) =>
-            getLeaderRowMarkup(item, leaders.findIndex(other => other[key] === item[key]) + 1, key, index === 0 && hasSoleLeader)
-        ).join('');
+            .sort(compareLeaders(key))
+            .slice(0, 5)
+            .map((item, index) => getLeaderRowMarkup(item, index + 1, key))
+            .join('');
         return `
             <section class="leader-board">
-                <button type="button" onclick="openStatsModal('${key}')" class="leader-board-header" aria-label="${label}: celá statistika" title="Celá statistika">
-                    <h3><i class="fa-solid ${icon}" aria-hidden="true"></i>${label}</h3>
-                </button>
+                <div class="leader-board-header">
+                    <h3 class="min-w-0 text-lg font-bold">
+                        <button type="button" onclick="openStatsModal('${key}')" class="leader-board-title" aria-label="${label}: celá statistika" title="Celá statistika"><i class="fa-solid ${icon}" aria-hidden="true"></i><span>${label}</span></button>
+                    </h3>
+                    <select data-stat-competition="${key}" aria-label="${label}: soutěž" class="leader-filter rounded-lg border border-[#1e307d] bg-[#0e1a4f] text-lg font-bold text-white">
+                        ${competitions.map(([value, name]) => `<option value="${escapeTeamName(value)}" ${selected === value ? 'selected' : ''}>${escapeTeamName(name)}</option>`).join('')}
+                    </select>
+                </div>
                 ${rows ? `<ol>${rows}</ol>` : '<p class="leader-empty">Zatím bez statistik v této soutěži.</p>'}
             </section>`;
     }).join('');
 
+    container.querySelectorAll('[data-stat-competition]').forEach(select => {
+        select.addEventListener('change', event => {
+            dashboardStatsCompetition[select.dataset.statCompetition] = event.currentTarget.value;
+            renderDashboardLeaderboards();
+        });
+    });
     loadLeaderAvatars(container);
 }
 
@@ -341,6 +348,9 @@ function renderStatsModal() {
     // Řazení
     const { sortKey, sortAscending } = statsModalState;
     filtered.sort((a, b) => {
+        if (LEADER_TIEBREAKERS[sortKey]) {
+            return (sortAscending ? -1 : 1) * compareLeaders(sortKey)(a, b);
+        }
         const valA = a[sortKey] || 0;
         const valB = b[sortKey] || 0;
         if (valA !== valB) {

@@ -565,23 +565,36 @@ html.dark table tbody > tr + tr {
 }
 
 .leader-board-header {
-    display: block;
-    width: 100%;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.9rem;
-    text-align: left;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid #25282e;
+    padding-bottom: 0.5rem;
 }
 
-.leader-board-header h3 {
+.leader-board-title {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    color: #fff;
-    font-weight: 700;
+    text-align: left;
 }
 
-.leader-board-header:hover h3 {
+/* Podtrhne se jen text, ne ikona */
+button.leader-board-title:hover {
+    text-decoration: none;
+}
+
+.leader-board-title:hover span {
     text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.leader-filter {
+    max-width: 100%;
+    padding: 0.25rem 0.5rem;
 }
 
 .leader-row {
@@ -649,7 +662,7 @@ html.dark table tbody > tr + tr {
     height: 1.25rem;
 }
 
-/* Samostatný vedoucí hráč je dvakrát větší; při sdíleném prvním místě jsou všichni stejní */
+/* Vedoucí hráč je vždy dvakrát větší */
 .leader-row.is-first {
     grid-template-columns: 1.5rem 3rem minmax(0, 1fr) 2.5rem 2rem;
     padding-block: 0.7rem;
@@ -732,8 +745,14 @@ html.dark table tbody > tr + tr {
     font-weight: 400;
 }
 
+/* Na najetí myší se podtrhne jen jméno, ne role */
+button.referee-chip:hover {
+    text-decoration: none;
+}
+
 button.referee-chip:hover .referee-chip-name {
     text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .involvement-section {
@@ -852,7 +871,7 @@ button.referee-chip:hover .referee-chip-name {
 }
 
 .dashboard-next-match-team-link:hover {
-    text-decoration-color: #aefb12;
+    text-decoration-color: currentColor;
 }
 
 .dashboard-next-match-meta {
