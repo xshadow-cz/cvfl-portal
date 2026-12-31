@@ -5,7 +5,7 @@
 import { state, refereesData, matchesData, refereeAssignmentsData, teamsData } from './state.js';
 import { openModal, closeSpecificModal, showToast } from './ui.js';
 import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
-import { apiSetRefereeDelegate, apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRefereeProfile } from './api.js';
+import { apiSetRefereeDelegate, apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRobloxRefereeAvatarByName, apiGetRefereeProfile } from './api.js';
 import { isRozhodciSite } from './navigation.js';
 import { showPlayerPage } from './teams.js';
 import { normalizeCardEvents } from './card-stats.js';
@@ -353,19 +353,53 @@ function isReadyForNomination(match) {
         Boolean(match.stadium) && match.stadium !== 'TBD';
 }
 
-// Obsazené místo v nominaci bez možnosti úprav; klik otevře profil rozhodčího.
-function getNominatedRefereeMarkup(match, role) {
-    if (!match[role]) return '<div class="text-gray-400">Nenominován</div>';
-    return `<button type="button" onclick="openNominatedRefereeCard(${match.id}, '${role}')" class="block max-w-full truncate text-left text-white font-bold hover:underline">${escapeTeamName(match[role])}</button>`;
+// Adresy avatarů nominovaných, aby se při překreslení neptaly serveru znovu ani neproblikávaly
+const nominatedAvatarUrls = new Map();
+const nominatedAvatarRequests = new Map();
+
+function loadNominatedAvatars(container) {
+    container.querySelectorAll('[data-referee-avatar]').forEach(slot => {
+        const name = slot.dataset.refereeAvatar;
+        if (!nominatedAvatarRequests.has(name)) {
+            nominatedAvatarRequests.set(name, apiGetRobloxRefereeAvatarByName(name).then(url => {
+                if (url) nominatedAvatarUrls.set(name, url);
+                return url;
+            }).catch(error => {
+                nominatedAvatarRequests.delete(name);
+                console.warn(`Roblox avatar rozhodčího ${name} není dostupný:`, error.message);
+                return null;
+            }));
+        }
+        nominatedAvatarRequests.get(name).then(url => {
+            if (url && slot.isConnected) slot.innerHTML = `<img src="${escapeTeamName(url)}" alt="">`;
+        });
+    });
+}
+
+// Obsazené místo v nominaci bez možnosti úprav: avatar, role a jméno; klik otevře profil rozhodčího.
+function getNominatedRefereeMarkup(match, role, label) {
+    const name = match[role];
+    const url = name ? nominatedAvatarUrls.get(name) : null;
+    const avatar = url
+        ? `<img src="${escapeTeamName(url)}" alt="">`
+        : '<i class="fa-solid fa-user-ninja"></i>';
+    const content = `
+        <span class="referee-chip-avatar" ${name && !url ? `data-referee-avatar="${escapeTeamName(name)}"` : ''}>${avatar}</span>
+        <span class="min-w-0">
+            <span class="referee-chip-role">${label}</span>
+            <span class="referee-chip-name ${name ? '' : 'is-empty'}">${escapeTeamName(name || 'Nenominován')}</span>
+        </span>`;
+    return name
+        ? `<button type="button" onclick="openNominatedRefereeCard(${match.id}, '${role}')" class="referee-chip">${content}</button>`
+        : `<div class="referee-chip">${content}</div>`;
 }
 
 export function renderRefereeAssignments() {
     const container = document.getElementById('referee-assignments-list');
     if (!container) return;
     const canManage = canManageReferees();
-    // Na portálu (Delegace) jsou jména větší a sloupec rozhodčích končí na stejné lince jako datum.
+    // Na portálu (Delegace) sloupec rozhodčích končí na stejné lince jako datum.
     const isPortal = !isRozhodciSite();
-    const slotLabelSize = isPortal ? 'text-xs' : 'text-[10px]';
 
     const assignmentSource = canManage ? matchesData : refereeAssignmentsData;
     const unfinishedMatches = assignmentSource.filter(m =>
@@ -416,37 +450,37 @@ export function renderRefereeAssignments() {
                 </div>
                 
                 </div>
-                <div class="grid grid-cols-2 gap-2 ${isPortal ? 'content-between text-lg leading-5' : 'text-xs'}">
-                    <div>
-                        <span class="${slotLabelSize} text-gray-400 block mb-1">Hlavní Rozhodčí (HR):</span>
-                        ${canManage ? `<button onclick="openSlotPicker(${m.id}, 'referee')" class="w-full text-left p-2 rounded border transition flex justify-between items-center ${m.referee ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-[#aefb12]'}">
+                <div class="grid grid-cols-2 gap-2 ${isPortal ? 'content-between' : ''} text-xs">
+                    <div class="min-w-0">
+                        ${canManage ? `<span class="text-[10px] text-gray-400 block mb-1">Hlavní Rozhodčí (HR):</span>
+                        <button onclick="openSlotPicker(${m.id}, 'referee')" class="w-full text-left p-2 rounded border transition flex justify-between items-center ${m.referee ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-[#aefb12]'}">
                             <span class="truncate">${escapeTeamName(m.referee || '+ Vybrat HR')}</span>
                             <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
-                        </button>` : getNominatedRefereeMarkup(m, 'referee')}
+                        </button>` : getNominatedRefereeMarkup(m, 'referee', 'Hlavní rozhodčí')}
                     </div>
 
-                    <div>
-                        <span class="${slotLabelSize} text-gray-400 block mb-1">Delegát Utkání:</span>
-                        ${canManage ? `<button onclick="openSlotPicker(${m.id}, 'delegate')" class="w-full text-left p-2 rounded border transition flex justify-between items-center ${m.delegate ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-amber-400'}">
+                    <div class="min-w-0">
+                        ${canManage ? `<span class="text-[10px] text-gray-400 block mb-1">Delegát Utkání:</span>
+                        <button onclick="openSlotPicker(${m.id}, 'delegate')" class="w-full text-left p-2 rounded border transition flex justify-between items-center ${m.delegate ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-amber-400'}">
                             <span class="truncate">${escapeTeamName(m.delegate || '+ Vybrat Delegáta')}</span>
                             <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                        </button>` : `<div class="${m.delegate ? 'text-white font-bold' : 'text-gray-400'}">${escapeTeamName(m.delegate || 'Nenominován')}</div>`}
+                        </button>` : getNominatedRefereeMarkup(m, 'delegate', 'Delegát utkání')}
                     </div>
 
-                    <div>
-                        <span class="${slotLabelSize} text-gray-400 block mb-1">Čtvrtý Rozhodčí (4R):</span>
-                        ${canManage ? `<button ${!m.referee && !m.fourthRef ? 'disabled title="Nejprve přiřaďte hlavního rozhodčího."' : ''} onclick="openSlotPicker(${m.id}, 'fourthRef')" class="w-full text-left p-2 rounded border transition flex justify-between items-center disabled:cursor-not-allowed disabled:opacity-40 ${m.fourthRef ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-[#05fda3]'}">
+                    <div class="min-w-0">
+                        ${canManage ? `<span class="text-[10px] text-gray-400 block mb-1">Čtvrtý Rozhodčí (4R):</span>
+                        <button ${!m.referee && !m.fourthRef ? 'disabled title="Nejprve přiřaďte hlavního rozhodčího."' : ''} onclick="openSlotPicker(${m.id}, 'fourthRef')" class="w-full text-left p-2 rounded border transition flex justify-between items-center disabled:cursor-not-allowed disabled:opacity-40 ${m.fourthRef ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-[#05fda3]'}">
                             <span class="truncate">${escapeTeamName(m.fourthRef || '+ Vybrat 4R')}</span>
                             <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                        </button>` : getNominatedRefereeMarkup(m, 'fourthRef')}
+                        </button>` : getNominatedRefereeMarkup(m, 'fourthRef', 'Čtvrtý rozhodčí')}
                     </div>
 
-                    <div>
-                        <span class="${slotLabelSize} text-gray-400 block mb-1">Videorozhodčí (VAR):</span>
-                        ${canManage ? `<button ${!m.referee && !m.var ? 'disabled title="Nejprve přiřaďte hlavního rozhodčího."' : ''} onclick="openSlotPicker(${m.id}, 'var')" class="w-full text-left p-2 rounded border transition flex justify-between items-center disabled:cursor-not-allowed disabled:opacity-40 ${m.var ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-purple-400'}">
+                    <div class="min-w-0">
+                        ${canManage ? `<span class="text-[10px] text-gray-400 block mb-1">Videorozhodčí (VAR):</span>
+                        <button ${!m.referee && !m.var ? 'disabled title="Nejprve přiřaďte hlavního rozhodčího."' : ''} onclick="openSlotPicker(${m.id}, 'var')" class="w-full text-left p-2 rounded border transition flex justify-between items-center disabled:cursor-not-allowed disabled:opacity-40 ${m.var ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-purple-400'}">
                             <span class="truncate">${escapeTeamName(m.var || '+ Vybrat VAR')}</span>
                             <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
-                        </button>` : getNominatedRefereeMarkup(m, 'var')}
+                        </button>` : getNominatedRefereeMarkup(m, 'var', 'Videorozhodčí (VAR)')}
                     </div>
                 </div>
 
@@ -460,6 +494,8 @@ export function renderRefereeAssignments() {
             </div>
         `;
     }).join('');
+
+    loadNominatedAvatars(container);
 }
 
 export async function saveRefereeAssignmentsForMatch(matchId) {

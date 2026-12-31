@@ -146,8 +146,8 @@ function renderDashboardLeaderboards() {
     if (!container) return;
 
     const categories = [
-        { key: 'goals', label: 'Góly' },
-        { key: 'assists', label: 'Asistence' }
+        { key: 'goals', label: 'Góly', icon: 'fa-futbol' },
+        { key: 'assists', label: 'Asistence', icon: 'fa-handshake' }
     ];
     const competitions = [
         ['all', 'Všechny soutěže'],
@@ -171,7 +171,7 @@ function renderDashboardLeaderboards() {
     }
 
     const stats = collectFilteredPlayerStats(dashboardStatsCompetition);
-    container.innerHTML = categories.map(({ key, label }) => {
+    container.innerHTML = categories.map(({ key, label, icon }) => {
         const leaders = stats
             .filter(item => item[key] > 0)
             .sort((a, b) => b[key] - a[key] ||
@@ -185,7 +185,7 @@ function renderDashboardLeaderboards() {
         return `
             <section class="leader-board">
                 <button type="button" onclick="openStatsModal('${key}')" class="leader-board-header" aria-label="${label}: celá statistika" title="Celá statistika">
-                    <h3>${label}</h3>
+                    <h3><i class="fa-solid ${icon}" aria-hidden="true"></i>${label}</h3>
                 </button>
                 ${rows ? `<ol>${rows}</ol>` : '<p class="leader-empty">Zatím bez statistik v této soutěži.</p>'}
             </section>`;

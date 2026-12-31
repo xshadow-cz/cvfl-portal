@@ -258,6 +258,11 @@ export async function apiGetRobloxRefereeAvatar(refereeId) {
     return result.avatarUrl;
 }
 
+export async function apiGetRobloxRefereeAvatarByName(name) {
+    const result = await requestJSON(`/referees/avatar?name=${encodeURIComponent(name)}`);
+    return result.avatarUrl;
+}
+
 let lastStateVersion = '';
 
 function applyStateData(data) {
