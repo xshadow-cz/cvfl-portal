@@ -575,12 +575,12 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                     </div>
                 ` :'<p class="rounded-xl border border-[#1e307d] bg-[#13236b]/50 p-4 text-center text-gray-400">Hráč zatím nezasáhl do žádného evidovaného utkání.</p>'}
         </section>
-        <div class="player-profile-body space-y-4 p-4 text-xs sm:p-6">
+        <section class="player-matches space-y-2 pb-6">
             <!-- Sezónní statistiky v jednom řádku, stejné sloupce jako na stránce statistik hráčů -->
-            <div class="border-b border-[#1e307d]">
+            <div>
                 <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Sezónní statistiky</h3>
             </div>
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto border-y border-[#1e307d]">
                 <table class="w-full table-fixed border-collapse text-center">
                     <thead class="border-b border-[#1e307d] text-[10px] font-bold uppercase sm:text-[11px]">
                         <tr>
@@ -604,7 +604,7 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
     `;
 
     showPlayerPage();
