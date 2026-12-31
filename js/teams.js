@@ -434,7 +434,7 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
             <div class="flex min-w-0 overflow-hidden">
                 ${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', useShortName: true }) : 'Soupeř'}
             </div>
-            <span class="relative left-1 shrink-0 tabular-nums">${score}</span>
+            <span class="mr-4 shrink-0 font-black tabular-nums text-white">${score}</span>
         </div>`;
 
     const competitionMarkup = getCompetitionLinkMarkup(match);
@@ -562,7 +562,7 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                 </div>
                 ${recentMatchHistory.length ? `
                     <div class="overflow-hidden border-y border-[#1e307d]">
-                        <div class="player-match-grid border-b border-[#1e307d] py-3 text-sm font-bold uppercase text-gray-400">
+                        <div class="player-match-grid border-b border-[#1e307d] py-1.5 text-sm font-bold uppercase text-gray-400">
                             <span></span>
                             <span></span>
                             <span class="text-center" title="Góly"><i class="fa-solid fa-futbol text-base text-white"></i></span>

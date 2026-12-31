@@ -236,7 +236,7 @@ function renderRefereeMatchRow({ match, yellowCards, redCards, penalties, timest
             <div class="flex min-w-0 overflow-hidden">
                 ${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', useShortName: true }) : fallback}
             </div>
-            <span class="shrink-0 tabular-nums">${score}</span>
+            <span class="mr-4 shrink-0 font-black tabular-nums text-white">${score}</span>
         </div>`;
     };
     const statCell = (value, activeClass, title) =>
@@ -301,7 +301,7 @@ function renderRefereePage(referee) {
             </div>
             ${history.length ? `
                 <div class="overflow-hidden border-y border-[#1e307d]">
-                    <div class="referee-match-grid border-b border-[#1e307d] py-3 text-sm font-bold uppercase text-gray-400">
+                    <div class="referee-match-grid border-b border-[#1e307d] py-1.5 text-sm font-bold uppercase text-gray-400">
                         <span></span>
                         <span></span>
                         <span class="text-center" title="Žluté karty"><span class="mx-auto block h-4 w-3 rounded-sm bg-yellow-400"></span></span>
