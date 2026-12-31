@@ -40,6 +40,12 @@ function getPageName(pathname) {
 
     if (/^\/referee\/\d+$/.test(path)) return window.history.state?.cvflRefereeName || 'Rozhodčí';
 
+    const teamId = path.match(/^\/tym\/(\d+)$/)?.[1];
+    if (teamId) {
+        const team = teamsData.find(t => String(t.id) === teamId);
+        return team ? getTeamShortName(team) : 'Tým';
+    }
+
     const [, section, matchId, subPage] = path.match(/^\/(zapasy|utkani)\/(\d+)(?:\/([^/]+))?$/) || [];
     if (matchId) {
         if (subPage === 'hodnoceni-delegata') return 'Hodnocení delegáta';

@@ -164,6 +164,11 @@ app.get('/player/:playerId', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+app.get('/tym/:teamId', (req, res) => {
+    if (!/^\d+$/.test(req.params.teamId)) return res.sendStatus(404);
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 app.get('/referee/:refereeId', (req, res) => {
     if (!/^\d+$/.test(req.params.refereeId)) return res.sendStatus(404);
     res.sendFile(path.join(__dirname, 'index.html'));

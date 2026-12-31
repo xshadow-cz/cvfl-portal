@@ -397,6 +397,8 @@ export function renderRefereeAssignments() {
                 <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
                     <span class="font-bold text-[#aefb12]">${escapeTeamName(m.competition)} - ${escapeTeamName(roundLabel)}</span>
                 </div>
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-start">
+                <div class="min-w-0 space-y-3">
                 <div class="min-w-0 space-y-1 font-bold text-white text-sm">
                     <div class="min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { truncate: true }) : ''}</div>
                     <div class="min-w-0 overflow-hidden">${away ? getTeamProfileLinkMarkup(away, { truncate: true }) : ''}</div>
@@ -410,7 +412,8 @@ export function renderRefereeAssignments() {
                     <span>${escapeTeamName(matchDateFormatted)}</span>
                 </div>
                 
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-xs">
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
                     <div>
                         <span class="text-[10px] text-gray-400 block mb-1">Hlavní Rozhodčí (HR):</span>
                         ${canManage ? `<button onclick="openSlotPicker(${m.id}, 'referee')" class="w-full text-left p-2 rounded border transition flex justify-between items-center ${m.referee ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-[#aefb12]'}">
@@ -442,6 +445,8 @@ export function renderRefereeAssignments() {
                             <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
                         </button>` : getNominatedRefereeMarkup(m, 'var')}
                     </div>
+                </div>
+
                 </div>
 
                 ${canManage ? `<div class="flex justify-end pt-2 border-t border-[#1e307d]">

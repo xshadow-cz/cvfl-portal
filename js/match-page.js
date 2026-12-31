@@ -9,6 +9,7 @@ import { getCompetitionLogoMarkup } from './competitions.js';
 import { getTeamLogoMarkup, escapeTeamName } from './team-logo.js';
 import { isRozhodciSite } from './navigation.js';
 import { getCompetitionLinkMarkup, leaveMatchProtocol, showPlayerPage } from './teams.js';
+import { openRefereePage } from './referees.js';
 
 const esc = value => escapeTeamName(String(value ?? ''));
 
@@ -41,7 +42,13 @@ function teamSideName(match, side) {
 function teamLink(match, side, content = teamSideName(match, side), className = '') {
     const team = side === 'home' ? match.home : match.away;
     if (!team) return content;
-    return `<a href="/tymy" onclick="event.preventDefault(); if (switchTab('teams')) selectTeam(${Number(team.id)});" title="${esc(team.name)}" class="${className}">${content}</a>`;
+    return `<a href="/tym/${Number(team.id)}" onclick="event.preventDefault(); openTeamPage(${Number(team.id)});" title="${esc(team.name)}" class="${className}">${content}</a>`;
+}
+
+// Rozhodčí v informacích o utkání otevřou profil; souhrn zná jen jméno, profil se hledá podle něj (viz openMatchPage).
+function refereeLink(name, fallback) {
+    if (!name) return esc(fallback);
+    return `<button type="button" data-referee-name="${esc(name)}" class="text-left font-bold text-white hover:underline">${esc(name)}</button>`;
 }
 
 // Jméno hráče jako odkaz na jeho profil; souhrn zná jen přezdívku, která je v portálu jedinečná
@@ -166,10 +173,10 @@ function renderMatch(match) {
         ['Konec', formatTime(match.endTime)],
         ['Stadion', esc(match.stadium && match.stadium !== 'TBD' ? match.stadium : '—')],
         ['Diváci', match.spectators ?? '—'],
-        ['Hlavní rozhodčí', esc(match.referee || 'Nenominován')],
-        ['4. rozhodčí', esc(match.fourthRef || '—')],
-        ['VAR', esc(match.var || '—')],
-        ['Delegát', esc(match.delegate || '—')]
+        ['Hlavní rozhodčí', refereeLink(match.referee, 'Nenominován')],
+        ['4. rozhodčí', refereeLink(match.fourthRef, '—')],
+        ['VAR', refereeLink(match.var, '—')],
+        ['Delegát', refereeLink(match.delegate, '—')]
     ];
 
     const events = match.events || [];
@@ -185,7 +192,7 @@ function renderMatch(match) {
             : event.goalType === 'Penalty' ? 'Penalta' : event.goalType === 'Own' ? 'Vlastní' : 'Běžný';
         return `<tr>
             <td class="p-2 font-bold text-white">${teamLink(match, event.teamSide)}</td>
-            <td class="p-2 font-mono text-gray-300">${eventTime(event)}</td>
+            <td class="p-2 text-gray-300">${eventTime(event)}</td>
             <td class="p-2 ${isDisallowed || isMissed ? 'font-bold text-red-300' : 'text-gray-300'}">${typeLabel}</td>
             <td class="p-2 font-bold text-white"><span class="${isDisallowed ? 'text-gray-400 line-through' : ''}">${playerLink(event.scorer, 'Hráč')}</span>${event.goalType === 'Own' ? ' <span class="text-xs font-normal text-purple-400">(vlastní gól)</span>' : ''}
                 ${isDisallowed && event.reason ? `<span class="block text-xs font-normal text-gray-400">Důvod: ${esc(event.reason)}</span>` : ''}</td>
@@ -195,7 +202,7 @@ function renderMatch(match) {
 
     const subRows = subs.map(event => `<tr>
         <td class="p-2 font-bold text-white">${teamLink(match, event.teamSide)}</td>
-        <td class="p-2 font-mono text-gray-300">${eventTime(event)}</td>
+        <td class="p-2 text-gray-300">${eventTime(event)}</td>
         <td class="p-2 text-white">${playerLink(event.playerOut, '—')}</td>
         <td class="p-2 text-white">${playerLink(event.playerIn, '—')}</td>
     </tr>`);
@@ -207,7 +214,7 @@ function renderMatch(match) {
         const kindClass = kind === 'Žlutá' ? 'text-yellow-300' : kind === '2. žlutá' ? 'text-amber-400' : 'text-[#f33332]';
         return `<tr>
             <td class="p-2 font-bold text-white">${teamLink(match, event.teamSide)}</td>
-            <td class="p-2 font-mono text-gray-300">${eventTime(event)}</td>
+            <td class="p-2 text-gray-300">${eventTime(event)}</td>
             <td class="p-2 text-white">${event.isStaff ? esc(event.person) : playerLink(event.person)}${event.isStaff ? ' <span class="text-xs text-amber-300">(RT)</span>' : ''}</td>
             <td class="p-2 font-bold ${kindClass}">${kind}</td>
             <td class="p-2 text-gray-300">${esc(event.reason || '—')}</td>
@@ -304,5 +311,10 @@ export async function openMatchPage(matchId, { updateHistory = true } = {}) {
     // Uživatel mezitím mohl odejít jinam.
     if (window.location.pathname !== matchPath) return;
     if (summary) setMatchBackground(summary.stadium);
+    // Jeden posluchač na celý obsah; klik na jméno rozhodčího otevře jeho profil.
+    content.onclick = event => {
+        const button = event.target.closest('[data-referee-name]');
+        if (button) void openRefereePage(null, { name: button.dataset.refereeName });
+    };
     content.innerHTML = html;
 }

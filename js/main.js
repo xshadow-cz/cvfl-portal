@@ -166,6 +166,7 @@ import {
 import {
     renderTeams,
     selectTeam,
+    openTeamPage,
     renderSelectedTeamView,
     openPlayerCard,
     closePlayerProfile,
@@ -456,6 +457,7 @@ Object.assign(window, {
     // Teams & Players
     renderTeams,
     selectTeam,
+    openTeamPage,
     renderSelectedTeamView,
     openPlayerCard,
 
@@ -816,12 +818,15 @@ async function initializeApp() {
     if (isSectionSite()) {
         document.body.classList.add(isAdminSite() ? 'admin-site' : isKomiseSite() ? 'komise-site' : 'rozhodci-site');
         // Web rozhodčích má horní menu (Zápasy, Vedení) a přepínač účtu, ostatní admin/komise weby ne.
-        if (!isRozhodciSite()) {
+        // Web administrace má horní menu (Admin, Týmy), web rozhodčích má horní menu také.
+        if (!isRozhodciSite() && !isAdminSite()) {
             document.getElementById('mobile-nav-toggle')?.classList.add('hidden');
             document.getElementById('mobile-nav-backdrop')?.classList.add('hidden');
+            document.getElementById('nav-links')?.classList.add('hidden');
+        }
+        if (!isRozhodciSite()) {
             document.querySelector('#header-tools button[onclick="toggleRoleSelector()"]')?.classList.add('hidden');
             document.getElementById('role-dropdown')?.classList.add('hidden');
-            document.getElementById('nav-links')?.classList.add('hidden');
         }
         document.getElementById('header-search')?.classList.add('hidden');
         const brand = document.getElementById('header-brand');
@@ -849,6 +854,16 @@ async function initializeApp() {
         document.getElementById('tab-disciplinary')?.remove();
         document.getElementById('nav-matches')?.remove();
         document.getElementById('bottom-nav-matches')?.remove();
+        // Týmy jsou na webu administrace; portál zobrazuje jen profil týmu na /tym/<id>, bez seznamu a nadpisu.
+        document.getElementById('nav-teams')?.remove();
+        document.getElementById('bottom-nav-teams')?.remove();
+        document.getElementById('teams-selector')?.remove();
+        document.getElementById('teams-page-heading')?.remove();
+    }
+    // Záložka Admin v horním menu patří jen na web administrace.
+    if (!isAdminSite()) {
+        document.getElementById('nav-admin')?.remove();
+        document.getElementById('bottom-nav-admin')?.remove();
     }
     authGate.classList.remove('hidden');
     authError.classList.add('hidden');

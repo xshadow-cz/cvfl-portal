@@ -76,6 +76,7 @@
                 <nav id="nav-links" aria-label="Hlavní navigace" class="mr-auto ml-6 flex shrink-0 items-center space-x-1 lg:space-x-2 text-xl font-bold">
                     <a href="/souteze" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('competitions'); }" id="nav-competitions" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-list mr-2"></i>Soutěže</a>
                     <a href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" id="nav-matches" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-calendar-days mr-2"></i>Zápasy</a>
+                    <a href="/" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('admin'); }" id="nav-admin" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-gear mr-2"></i>Admin</a>
                     <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
                     <a href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Delegace</a>
                 </nav>
@@ -256,7 +257,7 @@
 
         <!-- TEAMS TAB -->
         <section id="tab-teams" class="hidden space-y-6">
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-[#0e1a4f] p-4 rounded-xl border border-[#1e307d]">
+            <div id="teams-page-heading" class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-[#0e1a4f] p-4 rounded-xl border border-[#1e307d]">
                 <div>
                     <h2 class="text-4xl font-bold text-white">Správa týmů</h2>
                 </div>

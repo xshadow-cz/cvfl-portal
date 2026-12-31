@@ -6,6 +6,7 @@ import { state, playersData, refereesData, teamsData, matchesData, stadiumsData 
 import { getMatchStatusLabel } from './match-status.js';
 import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { getDashboardStandings, getCompetitionLogoMarkup } from './competitions.js';
+import { getCompetitionLinkMarkup } from './teams.js';
 import { getStadiumImageUrl } from './api.js';
 import { normalizeCardEvents } from './card-stats.js';
 
@@ -150,8 +151,8 @@ function renderDashboardLeaderboards() {
                                 const team = teamsData.find(candidate => Number(candidate.id) === Number(item.player.teamId));
                                 return `<li class="flex items-center justify-between gap-3 text-sm">
                                     <span class="min-w-0 truncate text-gray-200">
-                                        <span class="mr-2 text-gray-500">${index + 1}.</span>${escapeTeamName(item.player.robloxNick)}
-                                        ${team ? `<span class="text-gray-400">· ${escapeTeamName(getTeamShortName(team))}</span>` : ''}
+                                        <span class="mr-2 text-gray-500">${index + 1}.</span><button type="button" onclick="openPlayerCard(${Number(item.player.id)})" class="font-bold text-gray-200 hover:underline">${escapeTeamName(item.player.robloxNick)}</button>
+                                        ${team ? `<span class="text-gray-400">· <button type="button" onclick="openTeamPage(${Number(team.id)})" class="text-gray-400 hover:underline hover:text-white">${escapeTeamName(getTeamShortName(team))}</button></span>` : ''}
                                     </span>
                                     <strong class="shrink-0 ${category.color}">${item[category.key]}</strong>
                                 </li>`;
@@ -386,7 +387,7 @@ function renderStatsModal() {
                             return `
                                 <tr class="hover:bg-[#13236b]/40 transition">
                                     <td class="py-2.5 px-2 font-bold text-white flex items-center gap-2">
-                                        <span class="text-gray-500 font-mono w-5 text-right text-[10px]">${idx + 1}.</span>${escapeTeamName(item.player.robloxNick)}
+                                        <span class="text-gray-500 font-mono w-5 text-right text-[10px]">${idx + 1}.</span><button type="button" onclick="openPlayerCard(${Number(item.player.id)})" class="text-left hover:underline">${escapeTeamName(item.player.robloxNick)}</button>
                                     </td>
                                     <td class="max-w-0 py-2.5 px-2 text-gray-300">
                                         ${team ? `<div class="max-w-full overflow-hidden">${getTeamProfileLinkMarkup(team, { className: 'gap-1.5' })}</div>` : '<span class="text-gray-500">Bez týmu</span>'}
@@ -420,9 +421,10 @@ function renderDashboardLeagueTables() {
         const teams = league.teams;
         container.innerHTML = `
             <section class="h-full rounded-xl border border-[#1e307d] bg-[#0e1a4f] p-4 shadow-md">
-                <div class="mb-3 flex items-center justify-between gap-3 border-b border-[#1e307d] pb-2">
-                    <h2 class="flex items-center gap-2 font-bold text-lg" style="color:${league.accent}">${league.logo}<span>${league.title}${league.subtitle}</span></h2>
-                    <button type="button" aria-label="Otevřít hlavní tabulku" title="Otevřít hlavní tabulku" onclick="switchTab('competitions'); switchCompTab('${league.tab}'); window.scrollTo({ top: 0, behavior: 'instant' })" class="shrink-0 rounded-lg p-2 transition hover:bg-white/10" style="color:${league.accent}" ><i class="fa-solid fa-up-right-from-square"></i></button>
+                <div class="mb-3 border-b border-[#1e307d] pb-2">
+                    <h2 class="font-bold text-lg">
+                        <button type="button" aria-label="Otevřít hlavní tabulku" title="Otevřít hlavní tabulku" onclick="switchTab('competitions'); switchCompTab('${league.tab}'); window.scrollTo({ top: 0, behavior: 'instant' })" class="flex max-w-full items-center gap-2 text-left transition hover:underline" style="color:${league.accent}">${league.logo}<span>${league.title}${league.subtitle}</span></button>
+                    </h2>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="league-standings-table text-left text-xs">
@@ -462,6 +464,17 @@ function setStadiumBackground(container, url) {
         observer.disconnect();
     }, { rootMargin: '200px' });
     stadiumBackgroundObserver.observe(container);
+}
+
+// Pořadí důležitosti soutěží pro příští utkání (nižší číslo = důležitější).
+function getNextMatchPriority(match) {
+    const stage = String(match.cupStage || '');
+    if (match.competition === 'Skupina o titul' || stage.startsWith('Skupina o titul')) return 0;
+    if (match.competition === 'Skupina o udržení' || stage.startsWith('Skupina o udržení')) return 1;
+    if (match.competition === 'CVFL 1. Liga') return 2;
+    if (match.competition === 'CVFL 2. Liga') return 3;
+    if (match.competition === 'MOL Cup') return 4;
+    return 5;
 }
 
 function renderDashboardNextMatch(match) {
@@ -507,7 +520,7 @@ function renderDashboardNextMatch(match) {
         <article class="dashboard-next-match-hero">
             <div class="dashboard-next-match-content">
                 <div>
-                    <p class="dashboard-next-match-kicker">${getCompetitionLogoMarkup(match.competition, 'h-6 w-6')}<span>${escapeTeamName(match.competition)}</span><span aria-hidden="true">·</span><span>${escapeTeamName(match.cupStage || `${match.round || 1}. kolo`)}</span></p>
+                    <p class="dashboard-next-match-kicker">${getCompetitionLogoMarkup(match.competition, 'h-6 w-6')}<span>${getCompetitionLinkMarkup(match)}</span><span aria-hidden="true">·</span><span>${escapeTeamName(match.cupStage || `${match.round || 1}. kolo`)}</span></p>
                     <div class="dashboard-next-match-teams">
                         <div>${home ? getTeamProfileLinkMarkup(home, { logoClassName: 'h-12 w-12 sm:h-16 sm:w-16', className: 'gap-5 sm:gap-6', useShortName: true, linkClassName: 'dashboard-next-match-team-link' }) : '<span class="dashboard-next-match-team-link">Domácí tým</span>'}</div>
                         <div>${away ? getTeamProfileLinkMarkup(away, { logoClassName: 'h-12 w-12 sm:h-16 sm:w-16', className: 'gap-5 sm:gap-6', useShortName: true, linkClassName: 'dashboard-next-match-team-link' }) : '<span class="dashboard-next-match-team-link">Hostující tým</span>'}</div>
@@ -579,7 +592,8 @@ export function renderDashboard() {
         .sort((a, b) => {
             const dateA = Date.parse(a.matchDate);
             const dateB = Date.parse(b.matchDate);
-            return dateA - dateB || Number(a.id) - Number(b.id);
+            // Při souběhu více utkání rozhoduje důležitost soutěže.
+            return dateA - dateB || getNextMatchPriority(a) - getNextMatchPriority(b) || Number(a.id) - Number(b.id);
         })
         .slice(0, 1);
     renderDashboardNextMatch(upcomingMatches[0] || null);

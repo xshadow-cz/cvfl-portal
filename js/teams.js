@@ -9,6 +9,7 @@ import {
 } from './team-logo.js';
 import { apiGetRobloxPlayerAvatar } from './api.js';
 import { normalizeCardEvents } from './card-stats.js';
+import { isRozhodciSite, switchTab } from './navigation.js';
 
 /**
  * Spočítá statistiky karet hráče ze všech odehraných zápasů
@@ -144,35 +145,67 @@ function getPlayerMatchHistory(playerId) {
         .sort((a, b) => b.timestamp - a.timestamp || b.match.id - a.match.id);
 }
 
+// Adresa profilu týmu je /tym/<id>.
+export function getTeamIdFromPath(pathname) {
+    const match = /^\/tym\/(\d+)\/?$/.exec(pathname);
+    return match ? Number(match[1]) : null;
+}
+
+// Otevře profil týmu na adrese /tym/<id>. Na webu rozhodčích se profil otevře na hlavním portálu.
+export function openTeamPage(teamId, { updateHistory = true } = {}) {
+    const id = Number(teamId);
+    if (!teamsData.some(team => Number(team.id) === id)) return false;
+    if (isRozhodciSite()) {
+        window.location.assign(`https://portal.cvfl.cz/tym/${id}`);
+        return false;
+    }
+    if (!leaveMatchProtocol()) return false;
+    window.closeStatsPageFromHistory?.();
+    state.activeTeamId = id;
+    const teamPath = `/tym/${id}`;
+    if (window.location.pathname !== teamPath) {
+        if (updateHistory) window.history.pushState(null, '', teamPath);
+        else window.history.replaceState(null, '', teamPath);
+    }
+    return switchTab('teams', { updateHistory: false }) !== false;
+}
+
+// Výběr týmu v seznamu (admin web) otevře jeho profil na /tym/<id>.
+export function selectTeam(teamId) {
+    openTeamPage(teamId);
+}
+
 export function renderTeams() {
+    // Adresa /tym/<id> určuje, který tým se zobrazí (po obnovení stránky i při zpětném kroku).
+    const pathTeamId = getTeamIdFromPath(window.location.pathname);
+    if (pathTeamId !== null && teamsData.some(team => Number(team.id) === pathTeamId)) {
+        state.activeTeamId = pathTeamId;
+    }
     const selector = document.getElementById('teams-selector');
-    if (!selector) return;
     const sortedTeams = [...teamsData].sort((a, b) =>
         getTeamShortName(a).localeCompare(getTeamShortName(b), 'cs', { sensitivity: 'base' }) ||
         a.name.localeCompare(b.name, 'cs', { sensitivity: 'base' })
     );
 
-    if (!teamsData.some(team => team.id === state.activeTeamId)) {
+    if (!teamsData.some(team => Number(team.id) === Number(state.activeTeamId))) {
         state.activeTeamId = sortedTeams[0]?.id ?? null;
     }
 
-    selector.innerHTML = sortedTeams.map(t => `
-        <button onclick="selectTeam(${t.id})" class="inline-flex max-w-[16rem] shrink-0 items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${t.id === state.activeTeamId ? 'bg-[#aefb12] text-[#13236b] font-black shadow' : 'bg-[#13236b] text-gray-300 hover:bg-[#1e307d]'}">
-            ${getTeamNameMarkup(t, { className: 'gap-2', useShortName: true })}
-        </button>
-    `).join('');
+    // Portál seznam týmů nemá (je jen na webu administrace), profil se zobrazí i bez něj.
+    if (selector) {
+        selector.innerHTML = sortedTeams.map(t => `
+            <button onclick="selectTeam(${t.id})" class="inline-flex max-w-[16rem] shrink-0 items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${Number(t.id) === Number(state.activeTeamId) ? 'bg-[#aefb12] text-[#13236b] font-black shadow' : 'bg-[#13236b] text-gray-300 hover:bg-[#1e307d]'}">
+                ${getTeamNameMarkup(t, { className: 'gap-2', useShortName: true })}
+            </button>
+        `).join('');
+    }
 
     renderSelectedTeamView();
 }
 
-export function selectTeam(teamId) {
-    state.activeTeamId = teamId;
-    renderTeams();
-}
-
 export function renderSelectedTeamView() {
     const container = document.getElementById('team-detail-view');
-    const team = teamsData.find(t => t.id === state.activeTeamId);
+    const team = teamsData.find(t => Number(t.id) === Number(state.activeTeamId));
     if (!container) return;
     if (!team) {
         container.innerHTML = '<p class="text-center text-sm text-gray-400">V databázi zatím nejsou žádné týmy.</p>';
@@ -455,6 +488,8 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
     if (!player) return false;
 
     if (!leaveMatchProtocol()) return false;
+    // Hráč se otevře místo přehledu statistik (modální okno nad stránkou).
+    window.closeStatsPageFromHistory?.();
 
     const playerPath = `/player/${encodeURIComponent(player.id)}`;
     if (window.location.pathname !== playerPath) {
