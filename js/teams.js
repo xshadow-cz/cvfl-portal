@@ -489,6 +489,22 @@ export function leaveMatchProtocol() {
     return true;
 }
 
+// Když se řádek sezónních statistik nevejde, zůstane z klubu jen logo
+const seasonTableObserver = new ResizeObserver(entries => {
+    entries.forEach(({ target }) => {
+        const name = target.querySelector('.season-team-name');
+        if (!name) return;
+        name.classList.remove('hidden');
+        name.classList.toggle('hidden', target.scrollWidth > target.clientWidth + 1);
+    });
+});
+
+function fitSeasonTable(root) {
+    seasonTableObserver.disconnect();
+    const wrapper = root.querySelector('.season-team')?.closest('.overflow-x-auto');
+    if (wrapper) seasonTableObserver.observe(wrapper);
+}
+
 export function openPlayerCard(playerId, { updateHistory = true } = {}) {
     const player = playersData.find(p => String(p.id) === String(playerId));
     if (!player) return false;
@@ -575,7 +591,7 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                             <span></span>
                             <span></span>
                             <span class="text-center" title="Góly"><i class="fa-solid fa-futbol text-base text-white"></i></span>
-                            <span class="text-center" title="Asistence"><i class="fa-solid fa-handshake text-base text-white"></i></span>
+                            <span class="text-center" title="Asistence"><b class="text-base font-black text-white">A</b></span>
                             <span class="mx-auto h-4 w-3 rounded-sm bg-yellow-400" title="Žluté karty"></span>
                             <span class="mx-auto h-4 w-3 rounded-sm bg-red-500" title="Červené karty"></span>
                             <span></span>
@@ -590,25 +606,25 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                 <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Sezónní statistiky</h3>
             </div>
             <div class="overflow-x-auto border-y border-[#1e307d]">
-                <table class="w-full min-w-[40rem] border-collapse whitespace-nowrap text-sm">
+                <table class="w-full border-collapse whitespace-nowrap text-sm">
                     <thead class="border-b border-[#1e307d] text-xs font-bold uppercase text-gray-400">
                         <tr>
-                            <th scope="col" class="py-2 pr-3 text-left">Sezóna</th>
-                            <th scope="col" class="px-3 py-2 text-left">Tým</th>
-                            <th scope="col" class="px-3 py-2 text-left">Soutěž</th>
-                            <th scope="col" class="w-12 py-2" title="Zápasy"><i class="fa-solid fa-shirt text-base text-white"></i></th>
-                            <th scope="col" class="w-12 py-2" title="Góly"><i class="fa-solid fa-futbol text-base text-white"></i></th>
-                            <th scope="col" class="w-12 py-2 text-base text-white" title="Asistence">A</th>
-                            <th scope="col" class="w-12 py-2" title="Čistá konta"><i class="fa-solid fa-shield-halved text-base text-white"></i></th>
-                            <th scope="col" class="w-12 py-2" title="Žluté karty"><span class="mx-auto block h-4 w-3 rounded-sm bg-yellow-400"></span></th>
-                            <th scope="col" class="w-12 py-2" title="Červené karty"><span class="mx-auto block h-4 w-3 rounded-sm bg-red-500"></span></th>
+                            <th scope="col" class="py-2 pr-2 text-left sm:pr-3">SSN</th>
+                            <th scope="col" class="px-2 py-2 text-left sm:px-3">Tým</th>
+                            <th scope="col" class="hidden px-3 py-2 text-left sm:table-cell">Soutěž</th>
+                            <th scope="col" class="w-7 py-2 sm:w-12" title="Zápasy"><i class="fa-solid fa-shirt text-base text-white"></i></th>
+                            <th scope="col" class="w-7 py-2 sm:w-12" title="Góly"><i class="fa-solid fa-futbol text-base text-white"></i></th>
+                            <th scope="col" class="w-7 py-2 sm:w-12 text-base text-white" title="Asistence">A</th>
+                            <th scope="col" class="w-7 py-2 sm:w-12" title="Čistá konta"><i class="fa-solid fa-shield-halved text-base text-white"></i></th>
+                            <th scope="col" class="w-7 py-2 sm:w-12" title="Žluté karty"><span class="mx-auto block h-4 w-3 rounded-sm bg-yellow-400"></span></th>
+                            <th scope="col" class="w-7 py-2 sm:w-12" title="Červené karty"><span class="mx-auto block h-4 w-3 rounded-sm bg-red-500"></span></th>
                         </tr>
                     </thead>
                     <tbody class="text-center font-semibold tabular-nums text-gray-200">
                         <tr>
-                            <td class="py-3 pr-3 text-left">${CURRENT_SEASON}</td>
-                            <td class="px-3 py-3 text-left font-black text-white">${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', useShortName: true }) : 'Bez klubu'}</td>
-                            <td class="px-3 py-3 text-left">${league ? `<span class="flex items-center gap-2"><img src="${league.logo}" alt="" class="h-5 w-5 object-contain">${league.name}</span>` : '—'}</td>
+                            <td class="py-3 pr-2 text-left sm:pr-3">${CURRENT_SEASON}</td>
+                            <td class="season-team px-2 py-3 text-left font-black text-white sm:px-3">${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', textClassName: 'season-team-name', useShortName: true }) : 'Bez klubu'}</td>
+                            <td class="hidden px-3 py-3 text-left sm:table-cell">${league ? `<span class="flex items-center gap-2"><img src="${league.logo}" alt="" class="h-5 w-5 object-contain">${league.name}</span>` : '—'}</td>
                             <td>${leagueHistory.filter(({ match }) => match.status === 'Completed').length}</td>
                             <td>${profileStats.goals}</td>
                             <td>${profileStats.assists}</td>
@@ -623,6 +639,7 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
     `;
 
     showPlayerPage();
+    fitSeasonTable(content);
     const avatar = document.getElementById(`player-card-avatar-${player.id}`);
     apiGetRobloxPlayerAvatar(player.id).then(avatarUrl => {
         if (!avatar || !avatarUrl || !avatar.isConnected) return;

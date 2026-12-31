@@ -10,9 +10,14 @@ import { getCompetitionLinkMarkup } from './teams.js';
 import { getStadiumImageUrl, apiGetRobloxPlayerAvatar } from './api.js';
 import { normalizeCardEvents } from './card-stats.js';
 
+// Asistence se značí písmenem A, ostatní statistiky ikonou
+const statIconMarkup = (icon, classes = '') => icon === 'A'
+    ? `<b class="font-black ${classes}" aria-hidden="true">A</b>`
+    : `<i class="fa-solid ${icon} ${classes}" aria-hidden="true"></i>`;
+
 const STAT_CATEGORIES = [
     { key: 'goals', label: 'Góly', icon: 'fa-futbol', color: 'text-[#aefb12]' },
-    { key: 'assists', label: 'Asistence', icon: 'fa-handshake', color: 'text-[#05fda3]' },
+    { key: 'assists', label: 'Asistence', icon: 'A', color: 'text-[#05fda3]' },
     { key: 'cleanSheets', label: 'Čistá konta', icon: 'fa-shield-halved', color: 'text-amber-400' },
     { key: 'yellowCards', label: 'Žluté karty', icon: 'fa-square', color: 'text-yellow-300' },
     { key: 'redCards', label: 'Červené karty', icon: 'fa-square', color: 'text-red-400' }
@@ -159,7 +164,7 @@ function renderDashboardLeaderboards() {
 
     const categories = [
         { key: 'goals', label: 'Nejlepší střelci', icon: 'fa-futbol' },
-        { key: 'assists', label: 'Nejlepší nahrávači', icon: 'fa-handshake' }
+        { key: 'assists', label: 'Nejlepší nahrávači', icon: 'A' }
     ];
     const competitions = [
         ['all', 'Všechny soutěže'],
@@ -182,7 +187,7 @@ function renderDashboardLeaderboards() {
             <section class="leader-board">
                 <div class="leader-board-header">
                     <h3 class="min-w-0 text-lg font-bold text-[#aefb12]">
-                        <button type="button" onclick="openStatsModal('${key}')" class="leader-board-title" aria-label="${label}: celá statistika" title="Celá statistika"><i class="fa-solid ${icon}" aria-hidden="true"></i><span>${label}</span></button>
+                        <button type="button" onclick="openStatsModal('${key}')" class="leader-board-title" aria-label="${label}: celá statistika" title="Celá statistika">${statIconMarkup(icon)}<span>${label}</span></button>
                     </h3>
                     <select data-stat-competition="${key}" aria-label="${label}: soutěž" class="leader-filter text-[11px] text-white">
                         ${competitions.map(([value, name]) => `<option value="${escapeTeamName(value)}" ${selected === value ? 'selected' : ''}>${escapeTeamName(name)}</option>`).join('')}
@@ -415,7 +420,7 @@ function renderStatsModal() {
                                 const arrow = isActive ? (sortAscending ? ' <i class="fa-solid fa-arrow-up text-[#aefb12] ml-1"></i>' : ' <i class="fa-solid fa-arrow-down text-[#aefb12] ml-1"></i>') : '';
                                 return `
                                     <th scope="col" class="py-3 px-2 text-center cursor-pointer hover:text-white transition select-none ${cat.color} ${isActive ? 'bg-[#13236b]/70 rounded-t-lg' : 'bg-[#13236b]/35'}" onclick="toggleStatsModalSort('${cat.key}')">
-                                        <i class="fa-solid ${cat.icon} ${cat.color} mr-2"></i> ${cat.label}${arrow}
+                                        ${statIconMarkup(cat.icon, `${cat.color} mr-2`)} ${cat.label}${arrow}
                                     </th>
                                 `;
                             }).join('')}
