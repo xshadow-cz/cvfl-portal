@@ -7,7 +7,7 @@ import { openModal, closeSpecificModal, showToast } from './ui.js';
 import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
 import { apiSetRefereeDelegate, apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRobloxRefereeAvatarByName, apiGetRefereeProfile } from './api.js';
 import { isRozhodciSite } from './navigation.js';
-import { showPlayerPage } from './teams.js';
+import { showPlayerPage, getCompetitionLinkMarkup } from './teams.js';
 import { normalizeCardEvents } from './card-stats.js';
 
 function canManageReferees() {
@@ -432,7 +432,7 @@ export function renderRefereeAssignments() {
         return `
             <div class="border-b border-[#1e307d]/60 py-4 last:border-b-0 space-y-3">
                 <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
-                    <span class="font-bold text-[#aefb12]">${escapeTeamName(m.competition)} - ${escapeTeamName(roundLabel)}</span>
+                    <span class="font-bold text-[#aefb12]">${isPortal ? getCompetitionLinkMarkup(m) : escapeTeamName(m.competition)} - ${escapeTeamName(roundLabel)}</span>
                 </div>
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${isPortal ? 'md:items-stretch' : 'md:items-start'}">
                 <div class="min-w-0 space-y-3">

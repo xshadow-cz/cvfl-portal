@@ -594,7 +594,7 @@ button.leader-board-title:hover {
 
 .leader-filter {
     max-width: 100%;
-    padding: 0.25rem 0.5rem;
+    padding: 0.1rem 0.25rem;
 }
 
 .leader-row {
@@ -640,6 +640,11 @@ button.leader-board-title:hover {
     text-overflow: ellipsis;
     text-transform: uppercase;
     white-space: nowrap;
+}
+
+/* Jména mimo první místo jsou šedá */
+.leader-row:not(.is-first) .leader-name {
+    color: #9ca3af;
 }
 
 .leader-name:hover {
@@ -736,6 +741,9 @@ button.leader-board-title:hover {
 
 .referee-chip-name {
     color: #fff;
+    /* Místo pod textem, aby overflow: hidden neuřízl podtržení */
+    padding-bottom: 0.25rem;
+    line-height: 1.4;
     font-size: 0.9rem;
     font-weight: 800;
 }

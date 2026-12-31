@@ -181,10 +181,10 @@ function renderDashboardLeaderboards() {
         return `
             <section class="leader-board">
                 <div class="leader-board-header">
-                    <h3 class="min-w-0 text-lg font-bold">
-                        <button type="button" onclick="openStatsModal('${key}')" class="leader-board-title" aria-label="${label}: celá statistika" title="Celá statistika"><i class="fa-solid ${icon}" aria-hidden="true"></i><span>${label}</span></button>
+                    <h3 class="min-w-0 text-lg font-bold text-[#aefb12]">
+                        <button type="button" onclick="openStatsModal('${key}')" class="leader-board-title" aria-label="${label}: celá statistika" title="Celá statistika"><i class="fa-solid ${icon} text-white" aria-hidden="true"></i><span>${label}</span></button>
                     </h3>
-                    <select data-stat-competition="${key}" aria-label="${label}: soutěž" class="leader-filter rounded-lg border border-[#1e307d] bg-[#0e1a4f] text-lg font-bold text-white">
+                    <select data-stat-competition="${key}" aria-label="${label}: soutěž" class="leader-filter rounded border border-[#1e307d] bg-[#0e1a4f] text-[11px] text-white">
                         ${competitions.map(([value, name]) => `<option value="${escapeTeamName(value)}" ${selected === value ? 'selected' : ''}>${escapeTeamName(name)}</option>`).join('')}
                     </select>
                 </div>
