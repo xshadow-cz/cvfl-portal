@@ -116,6 +116,8 @@
                     <a href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" id="nav-matches" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-calendar-days mr-2"></i>Zápasy</a>
                     <a href="/" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('admin'); }" id="nav-admin" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-gear mr-2"></i>Admin</a>
                     <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
+                    <a href="/muj-klub" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('club'); }" id="nav-club" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shirt mr-2"></i>Můj klub</a>
+                    <a href="/kariera" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('career'); }" id="nav-career" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-briefcase mr-2"></i>Kariéra</a>
                     <a href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Delegace</a>
                 </nav>
 
@@ -174,6 +176,8 @@
         <a id="bottom-nav-competitions" href="/souteze" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('competitions'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-list"></i><span>Soutěže</span></a>
         <a id="bottom-nav-matches" href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-calendar-days"></i><span>Zápasy</span></a>
         <a id="bottom-nav-teams" href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-shield-halved"></i><span>Týmy</span></a>
+        <a id="bottom-nav-club" href="/muj-klub" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('club'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-shirt"></i><span>Můj klub</span></a>
+        <a id="bottom-nav-career" href="/kariera" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('career'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-briefcase"></i><span>Kariéra</span></a>
         <a id="bottom-nav-referees" href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-user-ninja"></i><span>Delegace</span></a>
     </nav>
 
@@ -191,7 +195,7 @@
                 <div id="dashboard-league-2-table"></div>
             </section>
 
-            <section aria-label="Žebříčky hráčů" class="pt-10">
+            <section aria-label="Žebříčky hráčů" class="pt-10 pb-10">
                 <div id="dashboard-stat-leaders" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
             </section>
 
@@ -309,6 +313,15 @@
         <!-- MATCH PAGE -->
         <section id="tab-match" class="hidden">
             <div id="match-page-content" class="space-y-10 pb-10"></div>
+        </section>
+
+        <!-- MŮJ KLUB A KARIÉRA (zatím jen nadpis) -->
+        <section id="tab-club" class="hidden space-y-6">
+            <h2 class="text-4xl font-bold text-white">Můj klub</h2>
+        </section>
+
+        <section id="tab-career" class="hidden space-y-6">
+            <h2 class="text-4xl font-bold text-white">Kariéra</h2>
         </section>
 
         <!-- REFEREES TAB -->

@@ -11,6 +11,8 @@ const pageNames = {
     '/souteze': 'Soutěže',
     '/zapasy': 'Zápasy',
     '/tymy': 'Týmy',
+    '/muj-klub': 'Můj klub',
+    '/kariera': 'Kariéra',
     '/delegace': 'Delegace',
     '/rozhodci': 'Delegace',
     '/komise': 'Disciplinárka',

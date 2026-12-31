@@ -133,6 +133,8 @@ app.get([
     '/souteze/:competition',
     '/zapasy',
     '/tymy',
+    '/muj-klub',
+    '/kariera',
     '/delegace',
     '/rozhodci'
 ], (req, res) => {

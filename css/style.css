@@ -592,9 +592,16 @@ button.leader-board-title:hover {
     text-underline-offset: 3px;
 }
 
-.leader-filter {
+/* Filtr soutěže je jen text se šipkou, bez rámečku */
+html.dark main select.leader-filter {
     max-width: 100%;
-    padding: 0.1rem 0.25rem;
+    border: 0;
+    background-color: transparent;
+    cursor: pointer;
+}
+
+.leader-filter option {
+    background: #0b0d10;
 }
 
 .leader-row {
@@ -873,7 +880,7 @@ button.referee-chip:hover .referee-chip-name {
 .dashboard-next-match-team-link {
     color: #fff;
     font-size: clamp(2.5rem, 6vw, 5.25rem);
-    font-weight: 900;
+    font-weight: 700;
     line-height: 1.1;
     text-decoration-color: transparent;
 }

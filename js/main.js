@@ -595,6 +595,9 @@ function renderActiveSectionAfterSync() {
         case 'teams':
             renderTeams();
             break;
+        case 'club':
+        case 'career':
+            break;
         case 'referees':
             renderRefereesTab();
             break;

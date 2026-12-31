@@ -18,6 +18,8 @@ const tabPaths = {
     competitions: '/souteze',
     matches: '/zapasy',
     teams: '/tymy',
+    club: '/muj-klub',
+    career: '/kariera',
     referees: '/delegace',
     disciplinary: '/komise',
     admin: '/admin'
@@ -84,7 +86,7 @@ function getTabPath(tabId) {
 function canAccessTab(tabId) {
     const roles = state.availableRoles;
     if (tabId === 'matches') return roles.some(role => MATCHES_ROLES.includes(role));
-    if (['dashboard', 'competitions', 'teams'].includes(tabId)) return roles.length > 0;
+    if (['dashboard', 'competitions', 'teams', 'club', 'career'].includes(tabId)) return roles.length > 0;
     if (tabId === 'referees') {
         return isRozhodciSite()
             ? roles.some(role => REFEREE_MANAGEMENT_ROLES.includes(role))
@@ -179,7 +181,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         }
     }
 
-    ['dashboard', 'competitions', 'matches', 'teams', 'referees', 'disciplinary', 'admin', 'player', 'match'].forEach(tab => {
+    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'referees', 'disciplinary', 'admin', 'player', 'match'].forEach(tab => {
         const el = document.getElementById(`tab-${tab}`);
         const navItems = [document.getElementById(`nav-${tab}`), document.getElementById(`bottom-nav-${tab}`)];
         if (el) el.classList.add('hidden');
@@ -247,14 +249,16 @@ export function renderTeamManagersDropdown() {
 export function setupSectionNavigation() {
     if (isAdminSite()) {
         ['nav-competitions', 'bottom-nav-competitions', 'nav-matches', 'bottom-nav-matches',
-            'nav-referees', 'bottom-nav-referees', 'bottom-nav-dashboard'].forEach(id => {
+            'nav-referees', 'bottom-nav-referees', 'bottom-nav-dashboard',
+            'nav-club', 'bottom-nav-club', 'nav-career', 'bottom-nav-career'].forEach(id => {
             document.getElementById(id)?.remove();
         });
         document.getElementById('nav-admin')?.classList.remove('hidden');
         return;
     }
     if (!isRozhodciSite()) return;
-    ['nav-competitions', 'bottom-nav-competitions', 'nav-teams', 'bottom-nav-teams'].forEach(id => {
+    ['nav-competitions', 'bottom-nav-competitions', 'nav-teams', 'bottom-nav-teams',
+        'nav-club', 'bottom-nav-club', 'nav-career', 'bottom-nav-career'].forEach(id => {
         document.getElementById(id)?.remove();
     });
     const referees = document.getElementById('nav-referees');

@@ -296,7 +296,9 @@ main .grid > * {
     position: fixed;
     inset: auto 0 0 0;
     z-index: 35;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    /* Sloupce podle počtu položek, který se mezi weby liší */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid #2a2e36;
     background: #000;
