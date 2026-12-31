@@ -128,11 +128,11 @@ function getLeaderAvatarImage(url) {
     return `<img src="${escapeTeamName(url)}" alt="">`;
 }
 
-function getLeaderRowMarkup(item, rank, key) {
+function getLeaderRowMarkup(item, rank, key, isSoleLeader) {
     const playerId = Number(item.player.id);
     const team = teamsData.find(candidate => Number(candidate.id) === Number(item.player.teamId));
     const avatarUrl = leaderAvatarUrls.get(playerId);
-    return `<li class="leader-row${rank === 1 ? ' is-first' : ''}">
+    return `<li class="leader-row${isSoleLeader ? ' is-first' : ''}">
         <span class="leader-rank">${rank}</span>
         <span class="leader-avatar" ${avatarUrl ? '' : `data-leader-avatar="${playerId}"`}>${avatarUrl ? getLeaderAvatarImage(avatarUrl) : '<i class="fa-solid fa-user"></i>'}</span>
         <button type="button" onclick="openPlayerCard(${playerId})" class="leader-name">${escapeTeamName(item.player.robloxNick)}</button>
@@ -177,15 +177,15 @@ function renderDashboardLeaderboards() {
             .sort((a, b) => b[key] - a[key] ||
                 a.player.robloxNick.localeCompare(b.player.robloxNick, 'cs'))
             .slice(0, 5);
-        // Hráči se stejným počtem sdílejí pořadí
-        const rows = leaders.map(item =>
-            getLeaderRowMarkup(item, leaders.findIndex(other => other[key] === item[key]) + 1, key)
+        // Hráči se stejným počtem sdílejí pořadí; zvětšený je jen samostatný vedoucí hráč
+        const hasSoleLeader = leaders.length === 1 || leaders[0]?.[key] > leaders[1]?.[key];
+        const rows = leaders.map((item, index) =>
+            getLeaderRowMarkup(item, leaders.findIndex(other => other[key] === item[key]) + 1, key, index === 0 && hasSoleLeader)
         ).join('');
         return `
             <section class="leader-board">
                 <button type="button" onclick="openStatsModal('${key}')" class="leader-board-header" aria-label="${label}: celá statistika" title="Celá statistika">
                     <h3>${label}</h3>
-                    <i class="fa-solid fa-arrow-right"></i>
                 </button>
                 ${rows ? `<ol>${rows}</ol>` : '<p class="leader-empty">Zatím bez statistik v této soutěži.</p>'}
             </section>`;
