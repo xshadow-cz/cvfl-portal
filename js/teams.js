@@ -576,34 +576,33 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                 ` :'<p class="rounded-xl border border-[#1e307d] bg-[#13236b]/50 p-4 text-center text-gray-400">Hráč zatím nezasáhl do žádného evidovaného utkání.</p>'}
         </section>
         <div class="player-profile-body space-y-4 p-4 text-xs sm:p-6">
-            <!-- Útočné statistiky -->
-            <div class="grid grid-cols-3 gap-2 p-3 bg-[#13236b] rounded-xl border border-[#1e307d] text-center">
-                <div>
-                    <span class="block text-gray-400">Góly</span>
-                    <span class="text-lg font-black text-[#aefb12]">${profileStats.goals}</span>
-                </div>
-                <div>
-                    <span class="block text-gray-400">Asistence</span>
-                    <span class="text-lg font-black text-[#05fda3]">${profileStats.assists}</span>
-                </div>
-                <div>
-                    <span class="block text-gray-400">Čistá konta</span>
-                    <span class="text-lg font-black text-amber-400">${profileStats.cleanSheets}</span>
-                </div>
+            <!-- Sezónní statistiky v jednom řádku, stejné sloupce jako na stránce statistik hráčů -->
+            <div class="border-b border-[#1e307d]">
+                <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Sezónní statistiky</h3>
             </div>
-
-            <!-- Karty (počítáno ze zápasových událostí) -->
-            <div class="grid grid-cols-2 gap-2 p-3 bg-[#13236b] rounded-xl border border-[#1e307d] text-center">
-                <div class="flex flex-col items-center gap-1">
-                    <span class="inline-flex items-center justify-center w-6 h-8 rounded bg-yellow-400 shadow font-black text-[#13236b] text-base">&nbsp;</span>
-                    <span class="block text-gray-400 text-[10px] uppercase mt-1">Žluté karty</span>
-                    <span class="text-xl font-black text-yellow-300">${cards.yellowCards}</span>
-                </div>
-                <div class="flex flex-col items-center gap-1">
-                    <span class="inline-flex items-center justify-center w-6 h-8 rounded bg-red-500 shadow font-black text-white text-base">&nbsp;</span>
-                    <span class="block text-gray-400 text-[10px] uppercase mt-1">Červené karty</span>
-                    <span class="text-xl font-black text-red-400">${cards.redCards}</span>
-                </div>
+            <div class="overflow-x-auto">
+                <table class="w-full table-fixed border-collapse text-center">
+                    <thead class="border-b border-[#1e307d] text-[10px] font-bold uppercase sm:text-[11px]">
+                        <tr>
+                            ${[
+                                ['Góly', 'fa-futbol', 'text-[#aefb12]'],
+                                ['Asistence', 'fa-handshake', 'text-[#05fda3]'],
+                                ['Čistá konta', 'fa-shield-halved', 'text-amber-400'],
+                                ['Žluté karty', 'fa-square', 'text-yellow-300'],
+                                ['Červené karty', 'fa-square', 'text-red-400']
+                            ].map(([label, icon, color]) => `<th scope="col" class="px-1 py-2 ${color}"><i class="fa-solid ${icon} mb-1 block text-base"></i>${label}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody class="text-lg font-black">
+                        <tr>
+                            <td class="py-2 text-[#aefb12]">${profileStats.goals}</td>
+                            <td class="py-2 text-[#05fda3]">${profileStats.assists}</td>
+                            <td class="py-2 text-amber-400">${profileStats.cleanSheets}</td>
+                            <td class="py-2 text-yellow-300">${cards.yellowCards}</td>
+                            <td class="py-2 text-red-400">${cards.redCards}</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     `;
