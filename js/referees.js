@@ -363,6 +363,9 @@ export function renderRefereeAssignments() {
     const container = document.getElementById('referee-assignments-list');
     if (!container) return;
     const canManage = canManageReferees();
+    // Na portálu (Delegace) jsou jména větší a sloupec rozhodčích končí na stejné lince jako datum.
+    const isPortal = !isRozhodciSite();
+    const slotLabelSize = isPortal ? 'text-xs' : 'text-[10px]';
 
     const assignmentSource = canManage ? matchesData : refereeAssignmentsData;
     const unfinishedMatches = assignmentSource.filter(m =>
@@ -397,7 +400,7 @@ export function renderRefereeAssignments() {
                 <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
                     <span class="font-bold text-[#aefb12]">${escapeTeamName(m.competition)} - ${escapeTeamName(roundLabel)}</span>
                 </div>
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-start">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${isPortal ? 'md:items-stretch' : 'md:items-start'}">
                 <div class="min-w-0 space-y-3">
                 <div class="min-w-0 space-y-1 font-bold text-white text-sm">
                     <div class="min-w-0 overflow-hidden">${home ? getTeamProfileLinkMarkup(home, { truncate: true }) : ''}</div>
@@ -413,9 +416,9 @@ export function renderRefereeAssignments() {
                 </div>
                 
                 </div>
-                <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="grid grid-cols-2 gap-2 ${isPortal ? 'content-between text-lg leading-5' : 'text-xs'}">
                     <div>
-                        <span class="text-[10px] text-gray-400 block mb-1">Hlavní Rozhodčí (HR):</span>
+                        <span class="${slotLabelSize} text-gray-400 block mb-1">Hlavní Rozhodčí (HR):</span>
                         ${canManage ? `<button onclick="openSlotPicker(${m.id}, 'referee')" class="w-full text-left p-2 rounded border transition flex justify-between items-center ${m.referee ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-[#aefb12]'}">
                             <span class="truncate">${escapeTeamName(m.referee || '+ Vybrat HR')}</span>
                             <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
@@ -423,7 +426,7 @@ export function renderRefereeAssignments() {
                     </div>
 
                     <div>
-                        <span class="text-[10px] text-gray-400 block mb-1">Delegát Utkání:</span>
+                        <span class="${slotLabelSize} text-gray-400 block mb-1">Delegát Utkání:</span>
                         ${canManage ? `<button onclick="openSlotPicker(${m.id}, 'delegate')" class="w-full text-left p-2 rounded border transition flex justify-between items-center ${m.delegate ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-amber-400'}">
                             <span class="truncate">${escapeTeamName(m.delegate || '+ Vybrat Delegáta')}</span>
                             <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -431,7 +434,7 @@ export function renderRefereeAssignments() {
                     </div>
 
                     <div>
-                        <span class="text-[10px] text-gray-400 block mb-1">Čtvrtý Rozhodčí (4R):</span>
+                        <span class="${slotLabelSize} text-gray-400 block mb-1">Čtvrtý Rozhodčí (4R):</span>
                         ${canManage ? `<button ${!m.referee && !m.fourthRef ? 'disabled title="Nejprve přiřaďte hlavního rozhodčího."' : ''} onclick="openSlotPicker(${m.id}, 'fourthRef')" class="w-full text-left p-2 rounded border transition flex justify-between items-center disabled:cursor-not-allowed disabled:opacity-40 ${m.fourthRef ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-[#05fda3]'}">
                             <span class="truncate">${escapeTeamName(m.fourthRef || '+ Vybrat 4R')}</span>
                             <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -439,7 +442,7 @@ export function renderRefereeAssignments() {
                     </div>
 
                     <div>
-                        <span class="text-[10px] text-gray-400 block mb-1">Videorozhodčí (VAR):</span>
+                        <span class="${slotLabelSize} text-gray-400 block mb-1">Videorozhodčí (VAR):</span>
                         ${canManage ? `<button ${!m.referee && !m.var ? 'disabled title="Nejprve přiřaďte hlavního rozhodčího."' : ''} onclick="openSlotPicker(${m.id}, 'var')" class="w-full text-left p-2 rounded border transition flex justify-between items-center disabled:cursor-not-allowed disabled:opacity-40 ${m.var ? 'bg-[#0e1a4f]/50 border-[#1e307d] text-white font-bold' : 'bg-[#0e1a4f]/50 border-[#1e307d] text-gray-400 hover:border-purple-400'}">
                             <span class="truncate">${escapeTeamName(m.var || '+ Vybrat VAR')}</span>
                             <i class="fa-solid fa-chevron-right text-[10px] text-gray-400"></i>
