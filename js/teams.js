@@ -11,6 +11,12 @@ import { apiGetRobloxPlayerAvatar } from './api.js';
 import { normalizeCardEvents } from './card-stats.js';
 import { isRozhodciSite, switchTab } from './navigation.js';
 
+const CURRENT_SEASON = 'S4';
+const LEAGUES = {
+    '1_Liga': { name: 'CVFL 1. Liga', logo: '/assets/cvfl-1-logo.png' },
+    '2_Liga': { name: 'CVFL 2. Liga', logo: '/assets/cvfl-2-logo.png' }
+};
+
 /**
  * Spočítá statistiky karet hráče ze všech odehraných zápasů
  */
@@ -502,8 +508,11 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
     const matchHistory = getPlayerMatchHistory(player.id);
     // Posledních 5 ukončených utkání ze všech soutěží (rozehraná se nezobrazují)
     const recentMatchHistory = matchHistory.filter(({ match }) => match.status === 'Completed').slice(0, 5);
-    const profileStats = getPlayerProfileStats(player.id, matchHistory);
-    const cards = getPlayerCardStats(player.id);
+    // Řádek sezónních statistik počítá jen ligu, ve které hraje aktuální klub
+    const league = team ? LEAGUES[team.league] : null;
+    const leagueHistory = matchHistory.filter(({ match }) => match.competition === league?.name);
+    const profileStats = getPlayerProfileStats(player.id, leagueHistory);
+    const total = key => leagueHistory.reduce((sum, item) => sum + item[key], 0);
     const activeSuspensions = suspensionsData.filter(suspension =>
         Number(suspension.playerId) === Number(player.id) && suspension.isActive
     );
@@ -576,30 +585,36 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                 ` :'<p class="rounded-xl border border-[#1e307d] bg-[#13236b]/50 p-4 text-center text-gray-400">Hráč zatím nezasáhl do žádného evidovaného utkání.</p>'}
         </section>
         <section class="player-matches space-y-2 pb-6">
-            <!-- Sezónní statistiky v jednom řádku, stejné sloupce jako na stránce statistik hráčů -->
+            <!-- Sezónní statistiky: sezóna, klub, liga a čísla v jednom řádku -->
             <div>
                 <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Sezónní statistiky</h3>
             </div>
             <div class="overflow-x-auto border-y border-[#1e307d]">
-                <table class="w-full table-fixed border-collapse text-center">
-                    <thead class="border-b border-[#1e307d] text-[10px] font-bold uppercase sm:text-[11px]">
+                <table class="w-full min-w-[40rem] border-collapse whitespace-nowrap text-sm">
+                    <thead class="border-b border-[#1e307d] text-xs font-bold uppercase text-gray-400">
                         <tr>
-                            ${[
-                                ['Góly', 'fa-futbol', 'text-[#aefb12]'],
-                                ['Asistence', 'fa-handshake', 'text-[#05fda3]'],
-                                ['Čistá konta', 'fa-shield-halved', 'text-amber-400'],
-                                ['Žluté karty', 'fa-square', 'text-yellow-300'],
-                                ['Červené karty', 'fa-square', 'text-red-400']
-                            ].map(([label, icon, color]) => `<th scope="col" class="px-1 py-2 ${color}"><i class="fa-solid ${icon} mb-1 block text-base"></i>${label}</th>`).join('')}
+                            <th scope="col" class="py-2 pr-3 text-left">Sezóna</th>
+                            <th scope="col" class="px-3 py-2 text-left">Tým</th>
+                            <th scope="col" class="px-3 py-2 text-left">Soutěž</th>
+                            <th scope="col" class="w-12 py-2" title="Zápasy"><i class="fa-solid fa-shirt text-base text-white"></i></th>
+                            <th scope="col" class="w-12 py-2" title="Góly"><i class="fa-solid fa-futbol text-base text-white"></i></th>
+                            <th scope="col" class="w-12 py-2 text-base text-white" title="Asistence">A</th>
+                            <th scope="col" class="w-12 py-2" title="Čistá konta"><i class="fa-solid fa-shield-halved text-base text-white"></i></th>
+                            <th scope="col" class="w-12 py-2" title="Žluté karty"><span class="mx-auto block h-4 w-3 rounded-sm bg-yellow-400"></span></th>
+                            <th scope="col" class="w-12 py-2" title="Červené karty"><span class="mx-auto block h-4 w-3 rounded-sm bg-red-500"></span></th>
                         </tr>
                     </thead>
-                    <tbody class="text-lg font-black">
+                    <tbody class="text-center font-semibold tabular-nums text-gray-200">
                         <tr>
-                            <td class="py-2 text-[#aefb12]">${profileStats.goals}</td>
-                            <td class="py-2 text-[#05fda3]">${profileStats.assists}</td>
-                            <td class="py-2 text-amber-400">${profileStats.cleanSheets}</td>
-                            <td class="py-2 text-yellow-300">${cards.yellowCards}</td>
-                            <td class="py-2 text-red-400">${cards.redCards}</td>
+                            <td class="py-3 pr-3 text-left">${CURRENT_SEASON}</td>
+                            <td class="px-3 py-3 text-left font-black text-white">${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', useShortName: true }) : 'Bez klubu'}</td>
+                            <td class="px-3 py-3 text-left">${league ? `<span class="flex items-center gap-2"><img src="${league.logo}" alt="" class="h-5 w-5 object-contain">${league.name}</span>` : '—'}</td>
+                            <td>${leagueHistory.filter(({ match }) => match.status === 'Completed').length}</td>
+                            <td>${profileStats.goals}</td>
+                            <td>${profileStats.assists}</td>
+                            <td>${profileStats.cleanSheets}</td>
+                            <td>${total('yellowCards')}</td>
+                            <td>${total('redCards')}</td>
                         </tr>
                     </tbody>
                 </table>
