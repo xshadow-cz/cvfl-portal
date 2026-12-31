@@ -561,8 +561,6 @@ html.dark table tbody > tr + tr {
 /* Žebříčky na přehledu: tmavá hlavička se šipkou a řádky s pořadím, avatarem, jménem, logem klubu a počtem */
 .leader-board {
     min-width: 0;
-    background: #010d14;
-    padding: 0 0.375rem 0.375rem;
     color: #fff;
 }
 
@@ -571,7 +569,7 @@ html.dark table tbody > tr + tr {
     width: 100%;
     align-items: center;
     justify-content: space-between;
-    padding: 0.9rem 0.625rem;
+    padding: 0.5rem 0.75rem;
     font-size: 1.25rem;
     text-align: left;
 }
@@ -594,13 +592,12 @@ html.dark table tbody > tr + tr {
     grid-template-columns: 1.75rem 2.75rem minmax(0, 1fr) 2.5rem 2rem;
     column-gap: 0.75rem;
     align-items: center;
-    min-height: 3.75rem;
-    padding: 0.5rem 0.75rem;
-    background: #1a2026;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.8rem;
 }
 
 .leader-row + .leader-row {
-    margin-top: 1px;
+    border-top: 1px solid #2a2e36;
 }
 
 .leader-rank {
@@ -609,8 +606,9 @@ html.dark table tbody > tr + tr {
 
 .leader-avatar {
     display: flex;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: 2rem;
+    height: 2rem;
+    justify-self: center;
     align-items: center;
     justify-content: center;
     overflow: hidden;
@@ -648,12 +646,34 @@ html.dark table tbody > tr + tr {
     text-align: right;
 }
 
-.leader-row:first-child :is(.leader-rank, .leader-name, .leader-value) {
+.leader-team img {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+/* Vedoucí hráč (i sdílené první místo) je výrazně větší */
+.leader-row.is-first {
+    padding-block: 0.875rem;
+    font-size: 1.25rem;
     font-weight: 800;
 }
 
+.leader-row.is-first .leader-avatar {
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 1.1rem;
+}
+
+.leader-row.is-first .leader-team img {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+.leader-row.is-first .leader-value {
+    font-size: 1.5rem;
+}
+
 .leader-empty {
-    background: #1a2026;
     padding: 1rem 0.75rem;
     font-size: 0.75rem;
     color: #9ca3af;

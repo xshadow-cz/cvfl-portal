@@ -132,11 +132,11 @@ function getLeaderRowMarkup(item, rank, key) {
     const playerId = Number(item.player.id);
     const team = teamsData.find(candidate => Number(candidate.id) === Number(item.player.teamId));
     const avatarUrl = leaderAvatarUrls.get(playerId);
-    return `<li class="leader-row">
+    return `<li class="leader-row${rank === 1 ? ' is-first' : ''}">
         <span class="leader-rank">${rank}</span>
         <span class="leader-avatar" ${avatarUrl ? '' : `data-leader-avatar="${playerId}"`}>${avatarUrl ? getLeaderAvatarImage(avatarUrl) : '<i class="fa-solid fa-user"></i>'}</span>
         <button type="button" onclick="openPlayerCard(${playerId})" class="leader-name">${escapeTeamName(item.player.robloxNick)}</button>
-        ${team ? `<button type="button" onclick="openTeamPage(${Number(team.id)})" class="leader-team" title="${escapeTeamName(team.name)}" aria-label="Otevřít profil týmu ${escapeTeamName(team.name)}">${getTeamLogoMarkup(team, 'h-9 w-9') || escapeTeamName(getTeamShortName(team))}</button>` : '<span></span>'}
+        ${team ? `<button type="button" onclick="openTeamPage(${Number(team.id)})" class="leader-team" title="${escapeTeamName(team.name)}" aria-label="Otevřít profil týmu ${escapeTeamName(team.name)}">${getTeamLogoMarkup(team, '') || escapeTeamName(getTeamShortName(team))}</button>` : '<span></span>'}
         <span class="leader-value">${item[key]}</span>
     </li>`;
 }
