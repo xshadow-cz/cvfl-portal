@@ -436,11 +436,11 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
     const homeWins = homeScore > awayScore;
     const awayWins = awayScore > homeScore;
     const teamRow = (team, score, isWinner) => `
-        <div class="flex min-w-0 items-center justify-between gap-2 text-base leading-6 ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
+        <div class="flex min-w-0 items-center justify-between gap-1 text-sm leading-6 sm:gap-2 sm:text-base ${isWinner ? 'font-black text-white' : 'font-semibold text-gray-300'}">
             <div class="flex min-w-0 overflow-hidden">
-                ${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-5 w-5', className: 'gap-2', useShortName: true }) : 'Soupeř'}
+                ${team ? getTeamProfileLinkMarkup(team, { logoClassName: 'h-4 w-4 sm:h-5 sm:w-5', className: 'gap-1.5 sm:gap-2', useShortName: true }) : 'Soupeř'}
             </div>
-            <span class="mr-4 shrink-0 font-black tabular-nums text-white">${score}</span>
+            <span class="mr-1 shrink-0 sm:mr-4 font-black tabular-nums text-white">${score}</span>
         </div>`;
 
     const competitionMarkup = getCompetitionLinkMarkup(match);
@@ -469,7 +469,7 @@ function renderPlayerMatchRow({ match, isHome, goals, assists, yellowCards, redC
             ${statCell(yellowCards, 'text-yellow-300', 'Žluté karty')}
             ${statCell(redCards, 'text-red-400', 'Červené karty')}
             <div class="flex justify-center">
-                <span class="flex h-7 w-7 items-center justify-center rounded text-sm font-black text-white ${outcome.className}" title="${outcome.label}">${outcome.letter}</span>
+                <span class="flex h-6 w-6 items-center sm:h-7 sm:w-7 justify-center rounded text-sm font-black text-white ${outcome.className}" title="${outcome.label}">${outcome.letter}</span>
             </div>
         </article>`;
 }
@@ -606,7 +606,7 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
                 <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Sezónní statistiky</h3>
             </div>
             <div class="overflow-x-auto border-y border-[#1e307d]">
-                <table class="w-full border-collapse whitespace-nowrap text-sm">
+                <table class="season-table w-full border-collapse whitespace-nowrap text-sm">
                     <thead class="border-b border-[#1e307d] text-xs font-bold uppercase text-gray-400">
                         <tr>
                             <th scope="col" class="py-2 pr-2 text-left sm:pr-3">SSN</th>
