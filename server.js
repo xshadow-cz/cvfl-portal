@@ -85,6 +85,18 @@ app.use(cors({
     credentials: true
 }));
 
+// Cookie relace se posílá i z ostatních subdomén cvfl.cz, proto změny smí přijít jen z vlastních webů.
+app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || !origin || allowedOrigins.includes(origin)) return next();
+    try {
+        if (new URL(origin).host === req.headers.host) return next();
+    } catch {
+        // Neplatná hlavička Origin se odmítne níže.
+    }
+    res.status(403).json({ success: false, error: 'Požadavek z nepovoleného webu.' });
+});
+
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
@@ -1417,6 +1429,16 @@ function decryptInviteToken(encryptedToken) {
     ]).toString('utf8');
 }
 
+// Po změně SESSION_SECRET staré pozvánky rozšifrovat nejdou; seznam se kvůli nim nesmí rozbít.
+function readInviteUrl(encryptedToken) {
+    if (!encryptedToken) return null;
+    try {
+        return new URL(`/api/auth/discord?invite=${decryptInviteToken(encryptedToken)}`, getDiscordApiOrigin()).toString();
+    } catch {
+        return null;
+    }
+}
+
 function createSignedState(stateValue) {
     const signature = crypto.createHmac('sha256', getSessionSecret()).update(stateValue).digest('hex');
     return `${stateValue}.${signature}`;
@@ -1637,7 +1659,13 @@ async function requireMatchEditor(req, res, next) {
     const privilegedRoles = ['Admin', 'DK', 'Referee_Manager', 'Referee'];
     if (req.auth.roles.some(role => privilegedRoles.includes(role))) return next();
 
-    const match = await dbGet('SELECT * FROM matches WHERE id = ?', [req.params.id]);
+    let match;
+    try {
+        match = await dbGet('SELECT * FROM matches WHERE id = ?', [req.params.id]);
+    } catch (err) {
+        console.error('Chyba při ověřování oprávnění k zápasu:', err);
+        return res.status(500).json({ success: false, error: 'Oprávnění k zápasu se nepodařilo ověřit.' });
+    }
     if (!match) return res.status(404).json({ success: false, error: 'Zápas nebyl nalezen.' });
     if (req.auth.roles.some(role => ['Referee', 'Delegate'].includes(role))) {
         try {
@@ -1702,11 +1730,16 @@ app.get('/api/auth/discord', async (req, res) => {
         return res.redirect(authErrorUrl('invite_invalid', returnTo));
     }
     if (inviteToken) {
-        const invite = await dbGet(
-            "SELECT token_hash FROM discord_invites WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP",
-            [crypto.createHash('sha256').update(inviteToken).digest('hex')]
-        );
-        if (!invite) return res.redirect(authErrorUrl('invite_expired', returnTo));
+        try {
+            const invite = await dbGet(
+                "SELECT token_hash FROM discord_invites WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP",
+                [crypto.createHash('sha256').update(inviteToken).digest('hex')]
+            );
+            if (!invite) return res.redirect(authErrorUrl('invite_expired', returnTo));
+        } catch (err) {
+            console.error('Pozvánku se nepodařilo ověřit:', err);
+            return res.redirect(authErrorUrl('discord_login', returnTo));
+        }
     }
     const oauthState = `${crypto.randomBytes(32).toString('hex')}~${inviteToken}~${returnTo || ''}`;
     res.setHeader('Set-Cookie', `cvfl_oauth_state_v2=${createSignedState(oauthState)}; ${oauthStateCookieOptions(600, req)}`);
@@ -1740,6 +1773,7 @@ app.get('/api/auth/discord/callback', async (req, res) => {
     try {
         const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
             method: 'POST',
+            signal: AbortSignal.timeout(10000),
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
                 client_id: process.env.DISCORD_CLIENT_ID,
@@ -1754,7 +1788,8 @@ app.get('/api/auth/discord/callback', async (req, res) => {
             throw new Error(tokenData.error_description || 'Discord OAuth token exchange failed.');
         }
         const profileResponse = await fetch('https://discord.com/api/users/@me', {
-            headers: { Authorization: `Bearer ${tokenData.access_token}` }
+            headers: { Authorization: `Bearer ${tokenData.access_token}` },
+            signal: AbortSignal.timeout(10000)
         });
         const profile = await profileResponse.json();
         if (!profileResponse.ok || !/^\d{17,20}$/.test(profile.id || '')) {
@@ -2576,9 +2611,7 @@ app.get('/api/admin/discord-invites', requireRoles('Admin'), async (req, res) =>
                 expiresAt: invite.expiresAt,
                 createdAt: invite.createdAt,
                 roles: JSON.parse(invite.rolesJson),
-                inviteUrl: invite.tokenEncrypted
-                    ? new URL(`/api/auth/discord?invite=${decryptInviteToken(invite.tokenEncrypted)}`, getDiscordApiOrigin()).toString()
-                    : null,
+                inviteUrl: readInviteUrl(invite.tokenEncrypted),
                 expired: (invite.expiresAt instanceof Date
                     ? invite.expiresAt
                     : new Date(`${String(invite.expiresAt).replace(' ', 'T')}Z`)) <= new Date()
@@ -4354,6 +4387,9 @@ const inviteCleanupTimer = setInterval(() => {
 inviteCleanupTimer.unref();
 
 app.listen(PORT, () => {
+    if (hasDiscordOAuthConfig() && !process.env.SESSION_SECRET) {
+        console.warn('⚠️ SESSION_SECRET není nastaven, používá se veřejně známá náhradní hodnota. Nastavte ho v prostředí serveru.');
+    }
     const publicUrl = process.env.APP_ORIGIN || 'https://portal.cvfl.cz';
     console.log(`====================================================`);
     console.log(`🚀 CVFL Web Backend úspěšně běží na portu: ${PORT}`);

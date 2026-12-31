@@ -331,13 +331,33 @@ function applyStateData(data) {
 
 // Stav se ukládá i v prohlížeči, takže při další návštěvě stačí stáhnout jen změny.
 const STATE_CACHE_KEY = 'cvfl_state_v1';
+// Naposledy ověřený uživatel a role: po obnovení stránky se portál zobrazí hned.
+const SESSION_CACHE_KEY = 'cvfl_session_info';
 let lastStateJson = '';
+
+export function storeCachedSession(user, roles) {
+    try {
+        localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ user, roles }));
+    } catch {
+        // Bez úložiště se jen ověřuje před zobrazením jako dřív
+    }
+}
+
+export function readCachedSession() {
+    try {
+        const session = JSON.parse(localStorage.getItem(SESSION_CACHE_KEY));
+        return session?.user?.discordId && Array.isArray(session.roles) && session.roles.length ? session : null;
+    } catch {
+        return null;
+    }
+}
 
 export function clearStateCache() {
     lastStateVersion = '';
     lastStateJson = '';
     try {
         localStorage.removeItem(STATE_CACHE_KEY);
+        localStorage.removeItem(SESSION_CACHE_KEY);
     } catch {
         // Úložiště prohlížeče není dostupné
     }
@@ -418,6 +438,19 @@ function applyStoredState() {
     isBackendConnected = true;
 }
 
+// Naplní data z úložiště prohlížeče bez dotazu na server. Zápisy zůstávají zablokované, dokud se data neověří.
+export function loadCachedState() {
+    try {
+        restoreStateCache();
+        if (!lastStateJson) return false;
+        applyStateData(JSON.parse(lastStateJson));
+        return true;
+    } catch {
+        clearStateCache();
+        return false;
+    }
+}
+
 /**
  * Načte stav z backendu při startu aplikace
  */
@@ -439,6 +472,7 @@ export async function syncStateFromAPIIfChanged() {
     try {
         const changed = await fetchState();
         if (changed) applyStoredState();
+        isBackendConnected = true;
         return { ok: true, changed };
     } catch {
         return { ok: false, changed: false };
@@ -528,7 +562,8 @@ export async function apiCancelMatchForfeit(matchId) {
  * Vytvoří nový zápas v databázi
  */
 export async function apiCreateMatch(match) {
-    if (!isBackendConnected || !match) return;
+    if (!match) return;
+    if (!isBackendConnected) throw new Error('Databáze není dostupná; zápas nebyl vytvořen.');
     try {
         const json = await requestJSON('/matches', {
             method: 'POST',
@@ -547,7 +582,7 @@ export async function apiCreateMatch(match) {
  * Smaže zápas v databázi
  */
 export async function apiDeleteMatch(matchId) {
-    if (!isBackendConnected) return;
+    if (!isBackendConnected) throw new Error('Databáze není dostupná; zápas nebyl smazán.');
     try {
         await requestJSON(`/matches/${matchId}`, {
             method: 'DELETE'
@@ -574,7 +609,7 @@ export async function apiCreatePlayer(player) {
  * Smaže hráče v databázi
  */
 export async function apiDeletePlayer(playerId) {
-    if (!isBackendConnected) return;
+    if (!isBackendConnected) throw new Error('Databáze není dostupná; hráč nebyl smazán.');
     try {
         await requestJSON(`/players/${playerId}`, {
             method: 'DELETE'

@@ -17,7 +17,7 @@ There is no build step, linter or test suite.
 
 ## Deploy
 
-The backend runs on Render. The frontend is a Cloudflare Pages project built with `node scripts/build-web.js` (output `dist/`). Only paths listed in that script are published, so add new public files there.
+The backend runs on Render. The frontend is a Cloudflare Pages project built with `node scripts/build-web.js` (output `dist/`). Only paths listed in that script are published, so add new public files there. It moves `js/` and `css/` under `/v/<content hash>/` (cached for a year) and rewrites the `/js/`, `/css/` links in the HTML pages, so reference them only from HTML in that absolute form and use relative paths between modules.
 
 ## Architecture
 
@@ -48,6 +48,8 @@ The server keeps the data in memory and assumes a single instance:
 ### Frontend data flow
 
 `/api/state` returns almost the whole dataset. `js/api.js` copies it into the shared mutable arrays in `js/state.js`, and each tab module renders from those. `js/main.js` polls with `?since=<version>&delta=1` (every 30 s during a match, otherwise every 2 min) and re-renders on change. The server answers with only the changed items (`buildStateDelta`; arrays are diffed by item `id`), and the client keeps the last state in `localStorage` across visits. Render bandwidth is limited, so keep polled responses small. Inline `onclick` handlers only work for functions exposed on `window` in `main.js`.
+
+After a reload the portal renders from the cached session and state in `localStorage` and verifies the session in the background (`verifyCachedSession`); writes are blocked until the server answers, and `clearStateCache()` removes both.
 
 `js/api.js` uses the page's own origin on `localhost` and the production API (`https://api.portal.cvfl.cz`) elsewhere.
 

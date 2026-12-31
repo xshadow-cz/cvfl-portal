@@ -213,7 +213,10 @@ import {
     isApiOnline,
     loadDiscordSession,
     apiLogoutDiscord,
-    getApiOrigin
+    getApiOrigin,
+    readCachedSession,
+    storeCachedSession,
+    loadCachedState
 } from './api.js';
 
 // Globální vystavení dat a stavu
@@ -801,6 +804,7 @@ async function initApp() {
 }
 
 async function initializeApp() {
+    window.__cvflStarted = true;
     // Zápasy se přesunuly na web rozhodčích; stará adresa na portálu přesměruje na stejnou cestu tam.
     if (isPortalSite() && /^\/zapasy(\/|$)/.test(window.location.pathname)) {
         window.location.replace(`https://rozhodci.cvfl.cz${window.location.pathname}${window.location.search}${window.location.hash}`);
@@ -894,8 +898,8 @@ async function initializeApp() {
     }
 
     // --- OPRAVA PRO POZVÁNKY ---
-    // Zjištění, zda je v URL kód pozvánky (např. ?invite=... nebo ?state=...) a uložení do sessionStorage
-    let inviteCode = urlParams.get('invite') || urlParams.get('state');
+    // Zjištění, zda je v URL kód pozvánky (?invite=...) a uložení do sessionStorage
+    let inviteCode = urlParams.get('invite');
     if (inviteCode) {
         sessionStorage.setItem('cvfl_invite_code', inviteCode);
     } else {
@@ -906,6 +910,27 @@ async function initializeApp() {
     loginLink.href = getLoginUrl(inviteCode);
     // ---------------------------
 
+    // Uložené přihlášení: portál se ukáže hned a ověří se až na pozadí.
+    const cached = authErrorCode || inviteCode ? null : readCachedSession();
+    if (cached && !getAccessDeniedMessage(cached.roles)) {
+        state.currentUser = cached.user;
+        state.availableRoles = cached.roles;
+        if (loadCachedState() && isPathInLoadedData()) {
+            logoutButton.classList.remove('hidden');
+            headerLogoutButton.classList.remove('hidden');
+            startPortal();
+            void verifyCachedSession(cached);
+            return;
+        }
+        state.currentUser = null;
+        state.availableRoles = [];
+    }
+
+    // Když se server probouzí, nabídnout přihlášení dřív, než ověření doběhne.
+    const slowTimer = setTimeout(() => {
+        authMessage.textContent = 'Server se probouzí, může to chvíli trvat.';
+        loginLink.classList.remove('hidden');
+    }, 4000);
     let session;
     try {
         session = await loadDiscordSession();
@@ -917,6 +942,8 @@ async function initializeApp() {
         loginLink.classList.remove('hidden');
         retryButton.classList.remove('hidden');
         return;
+    } finally {
+        clearTimeout(slowTimer);
     }
     if (!session.authenticated) {
         clearStateCache();
@@ -926,12 +953,12 @@ async function initializeApp() {
         return;
     }
 
+    loginLink.classList.add('hidden');
     state.currentUser = session.user;
     state.availableRoles = session.roles;
     sessionStorage.removeItem('cvfl_invite_code');
     urlParams.delete('authError');
     urlParams.delete('invite');
-    urlParams.delete('state');
     const remainingQuery = urlParams.toString();
     window.history.replaceState(
         window.history.state,
@@ -941,29 +968,21 @@ async function initializeApp() {
     logoutButton.classList.remove('hidden');
     headerLogoutButton.classList.remove('hidden');
     if (state.availableRoles.length === 0) {
+        clearStateCache();
         authTitle.textContent = 'Přístup čeká na schválení';
         authMessage.textContent =
             `Účet ${session.user.username} (${session.user.discordId}) zatím nemá přidělenou žádnou roli. Požádejte vedení ligy o přístup.`;
         return;
     }
-    if (isAdminSite() && !state.availableRoles.includes('Admin')) {
+    const denied = getAccessDeniedMessage(state.availableRoles);
+    if (denied) {
+        clearStateCache();
         authTitle.textContent = 'Přístup odepřen';
-        authMessage.textContent = 'Portál administrace je dostupný pouze účtům s rolí Admin.';
+        authMessage.textContent = denied;
         return;
     }
 
-    if (isKomiseSite() && !state.availableRoles.some(role => ['Admin', 'DK'].includes(role))) {
-        authTitle.textContent = 'Přístup odepřen';
-        authMessage.textContent = 'Disciplinární komise je dostupná pouze členům komise a vedení ligy.';
-        return;
-    }
-
-    if (isRozhodciSite() && !state.availableRoles.some(role => ['Admin', 'Referee_Manager', 'DK', 'Delegate', 'Referee'].includes(role))) {
-        authTitle.textContent = 'Přístup odepřen';
-        authMessage.textContent = 'Web rozhodčích je dostupný pouze vedení ligy, vedení rozhodčích, disciplinární komisi, delegátům a rozhodčím.';
-        return;
-    }
-
+    authMessage.textContent = 'Načítám data portálu.';
     const connected = await loadInitialStateFromAPI();
     if (!connected) {
         authTitle.textContent = 'Portál je dočasně nedostupný';
@@ -974,6 +993,63 @@ async function initializeApp() {
         return;
     }
 
+    storeCachedSession(session.user, session.roles);
+    startPortal();
+}
+
+// Proč tento web uživateli s danými rolemi nepatří (null = smí dovnitř).
+function getAccessDeniedMessage(roles) {
+    if (isAdminSite() && !roles.includes('Admin')) {
+        return 'Portál administrace je dostupný pouze účtům s rolí Admin.';
+    }
+    if (isKomiseSite() && !roles.some(role => ['Admin', 'DK'].includes(role))) {
+        return 'Disciplinární komise je dostupná pouze členům komise a vedení ligy.';
+    }
+    if (isRozhodciSite() && !roles.some(role => ['Admin', 'Referee_Manager', 'DK', 'Delegate', 'Referee'].includes(role))) {
+        return 'Web rozhodčích je dostupný pouze vedení ligy, vedení rozhodčích, disciplinární komisi, delegátům a rozhodčím.';
+    }
+    return null;
+}
+
+// Odkaz na zápas, hráče nebo tým novější než uložená data musí počkat na server.
+function isPathInLoadedData() {
+    const path = window.location.pathname;
+    const matchId = getMatchIdFromPath(path);
+    const playerId = getPlayerIdFromPath(path);
+    const teamId = /^\/tym\/(\d+)/.exec(path)?.[1];
+    return (matchId === null || matchesData.some(match => match.id === matchId)) &&
+        (playerId === null || playersData.some(player => player.id === playerId)) &&
+        (!teamId || teamsData.some(team => team.id === Number(teamId)));
+}
+
+async function verifyCachedSession(cached) {
+    let session;
+    try {
+        session = await loadDiscordSession();
+    } catch {
+        lastSyncAt = 0;
+        showToast('Server neodpovídá, zobrazuji naposledy uložená data.', true);
+        return;
+    }
+    if (!session.authenticated) {
+        handleSessionRevoked();
+        return;
+    }
+    const rolesKey = roles => [...roles].sort().join();
+    if (session.user.discordId !== cached.user.discordId || rolesKey(session.roles) !== rolesKey(cached.roles)) {
+        // Jiný účet nebo jiná práva: začít znovu bez uložených dat.
+        clearStateCache();
+        window.location.reload();
+        return;
+    }
+    state.currentUser = session.user;
+    storeCachedSession(session.user, session.roles);
+    lastSyncAt = 0;
+    await syncPortalStateNow();
+}
+
+function startPortal() {
+    const authGate = document.getElementById('auth-gate-overlay');
     authGate.classList.add('hidden');
     document.body.classList.remove('auth-gated');
     const fallbackRole = isKomiseSite() ? 'DK'

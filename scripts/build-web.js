@@ -1,23 +1,39 @@
 // Sestaví složku dist/ pro Cloudflare Pages.
 // Publikuje se jen to, co je tady vyjmenované; zdrojový kód serveru a databáze zůstávají mimo web.
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
 const output = path.join(root, 'dist');
-const publicPaths = [
-    'index.html',
-    'zapas.html',
-    'privacy-policy.html',
-    'terms-of-service.html',
-    'assets',
-    'css',
-    'js'
-];
+const pages = ['index.html', 'zapas.html', 'privacy-policy.html', 'terms-of-service.html'];
+// JS a CSS jdou do složky podle obsahu: po nasazení si prohlížeč nemůže smíchat nové HTML se starými soubory z cache.
+const versioned = ['css', 'js'];
+
+const listFiles = directory => fs.readdirSync(path.join(root, directory), { withFileTypes: true })
+    .flatMap(entry => entry.isDirectory() ? listFiles(`${directory}/${entry.name}`) : [`${directory}/${entry.name}`])
+    .sort();
+
+const hash = crypto.createHash('sha256');
+for (const file of versioned.flatMap(listFiles)) hash.update(file).update(fs.readFileSync(path.join(root, file)));
+const base = `/v/${hash.digest('hex').slice(0, 10)}`;
+
+// Všechny moduly se stáhnou najednou, ne postupně podle importů.
+const preloads = listFiles('js')
+    .map(file => `    <link rel="modulepreload" href="${base}/${file}">`)
+    .join('\n');
 
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output);
-for (const entry of publicPaths) {
-    fs.cpSync(path.join(root, entry), path.join(output, entry), { recursive: true });
+fs.cpSync(path.join(root, 'assets'), path.join(output, 'assets'), { recursive: true });
+for (const directory of versioned) {
+    fs.cpSync(path.join(root, directory), path.join(output, base, directory), { recursive: true });
 }
-console.log(`Web sestaven do ${output}`);
+for (const page of pages) {
+    let html = fs.readFileSync(path.join(root, page), 'utf8')
+        .replace(/(href|src)="\/(css|js)\//g, `$1="${base}/$2/`);
+    if (page === 'index.html') html = html.replace('</head>', () => `${preloads}\n</head>`);
+    fs.writeFileSync(path.join(output, page), html);
+}
+fs.writeFileSync(path.join(output, '_headers'), '/v/*\n  Cache-Control: public, max-age=31536000, immutable\n');
+console.log(`Web sestaven do ${output} (verze ${base})`);

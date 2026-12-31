@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>CVFL Portal</title>
+    <link rel="preconnect" href="https://api.portal.cvfl.cz" crossorigin="use-credentials">
     <link rel="icon" type="image/svg+xml" href="/assets/cvfl-favicon.svg">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -59,6 +60,17 @@
             <button id="discord-logout-button" onclick="logoutDiscord()" class="hidden min-h-11 items-center justify-center rounded-lg bg-[#1e307d] px-5 py-2 font-bold text-white">Odhlásit</button>
         </div>
     </div>
+
+    <!-- Pojistka: když se aplikace nenačte (starý soubor v cache, výpadek sítě), přihlášení nesmí zůstat bez tlačítka. -->
+    <script>
+        setTimeout(function () {
+            if (window.__cvflStarted) return;
+            document.getElementById('discord-login-link').classList.remove('hidden');
+            var error = document.getElementById('auth-gate-error');
+            error.textContent = 'Stránka se nenačetla celá. Zkuste ji obnovit.';
+            error.classList.remove('hidden');
+        }, 8000);
+    </script>
 
     <!-- Main Navigation Bar -->
     <header id="app-header" class="sticky top-0 z-30">
