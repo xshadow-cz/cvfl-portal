@@ -4,10 +4,10 @@
 
 import { state, playersData, refereesData, teamsData, matchesData, stadiumsData } from './state.js';
 import { getMatchStatusLabel } from './match-status.js';
-import { getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
+import { getTeamProfileLinkMarkup, getTeamLogoMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { getDashboardStandings, getCompetitionLogoMarkup } from './competitions.js';
 import { getCompetitionLinkMarkup } from './teams.js';
-import { getStadiumImageUrl } from './api.js';
+import { getStadiumImageUrl, apiGetRobloxPlayerAvatar } from './api.js';
 import { normalizeCardEvents } from './card-stats.js';
 
 const STAT_CATEGORIES = [
@@ -101,13 +101,53 @@ function getMatchCleanSheetPlayerIds(match) {
     return playerIds;
 }
 
+// Adresy avatarů hráčů v žebříčcích, aby se při překreslení neptaly serveru znovu ani neproblikávaly
+const leaderAvatarUrls = new Map();
+const leaderAvatarRequests = new Map();
+
+function loadLeaderAvatars(container) {
+    container.querySelectorAll('[data-leader-avatar]').forEach(slot => {
+        const playerId = Number(slot.dataset.leaderAvatar);
+        if (!leaderAvatarRequests.has(playerId)) {
+            leaderAvatarRequests.set(playerId, apiGetRobloxPlayerAvatar(playerId).then(url => {
+                if (url) leaderAvatarUrls.set(playerId, url);
+                return url;
+            }).catch(error => {
+                leaderAvatarRequests.delete(playerId);
+                console.warn(`Roblox avatar pro hráče ${playerId} není dostupný:`, error.message);
+                return null;
+            }));
+        }
+        leaderAvatarRequests.get(playerId).then(url => {
+            if (url && slot.isConnected) slot.innerHTML = getLeaderAvatarImage(url);
+        });
+    });
+}
+
+function getLeaderAvatarImage(url) {
+    return `<img src="${escapeTeamName(url)}" alt="">`;
+}
+
+function getLeaderRowMarkup(item, rank, key) {
+    const playerId = Number(item.player.id);
+    const team = teamsData.find(candidate => Number(candidate.id) === Number(item.player.teamId));
+    const avatarUrl = leaderAvatarUrls.get(playerId);
+    return `<li class="leader-row">
+        <span class="leader-rank">${rank}</span>
+        <span class="leader-avatar" ${avatarUrl ? '' : `data-leader-avatar="${playerId}"`}>${avatarUrl ? getLeaderAvatarImage(avatarUrl) : '<i class="fa-solid fa-user"></i>'}</span>
+        <button type="button" onclick="openPlayerCard(${playerId})" class="leader-name">${escapeTeamName(item.player.robloxNick)}</button>
+        ${team ? `<button type="button" onclick="openTeamPage(${Number(team.id)})" class="leader-team" title="${escapeTeamName(team.name)}" aria-label="Otevřít profil týmu ${escapeTeamName(team.name)}">${getTeamLogoMarkup(team, 'h-9 w-9') || escapeTeamName(getTeamShortName(team))}</button>` : '<span></span>'}
+        <span class="leader-value">${item[key]}</span>
+    </li>`;
+}
+
 function renderDashboardLeaderboards() {
     const container = document.getElementById('dashboard-stat-leaders');
     if (!container) return;
 
     const categories = [
-        { key: 'goals', label: 'Góly', icon: 'fa-futbol', color: 'text-[#aefb12]' },
-        { key: 'assists', label: 'Asistence', icon: 'fa-handshake', color: 'text-[#05fda3]' }
+        { key: 'goals', label: 'Góly' },
+        { key: 'assists', label: 'Asistence' }
     ];
     const competitions = [
         ['all', 'Všechny soutěže'],
@@ -121,9 +161,6 @@ function renderDashboardLeaderboards() {
     const controls = document.getElementById('dashboard-stat-controls');
     if (controls) {
         controls.innerHTML = `
-                <button type="button" onclick="openStatsModal('goals')" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-gray-300 transition hover:bg-white/10 hover:text-white">
-                    Celá statistika <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
-                </button>
                 <select id="dashboard-stats-competition" aria-label="Soutěž" class="rounded-lg border border-[#1e307d] bg-[#0e1a4f] px-3 py-2 text-xs text-white">
                     ${competitions.map(([value, label]) => `<option value="${escapeTeamName(value)}" ${dashboardStatsCompetition === value ? 'selected' : ''}>${escapeTeamName(label)}</option>`).join('')}
                 </select>`;
@@ -133,35 +170,28 @@ function renderDashboardLeaderboards() {
         });
     }
 
-    container.innerHTML = `
-        <div class="grid grid-cols-1 gap-4 xl:col-span-2 xl:grid-cols-2">
-            ${categories.map(category => {
-                const leaders = collectFilteredPlayerStats(dashboardStatsCompetition)
-                    .filter(item => item[category.key] > 0)
-                    .sort((a, b) => b[category.key] - a[category.key] ||
-                        a.player.robloxNick.localeCompare(b.player.robloxNick, 'cs'))
-                    .slice(0, 5);
-                return `
-                    <section class="rounded-xl border border-[#1e307d] bg-[#13236b]/40 p-4">
-                        <h3 class="mb-3 flex items-center gap-2 border-b border-[#1e307d] pb-2 font-black text-sm ${category.color}">
-                            <i class="fa-solid ${category.icon}"></i>${category.label}
-                        </h3>
-                        ${leaders.length ? `<ol class="space-y-2">
-                            ${leaders.map((item, index) => {
-                                const team = teamsData.find(candidate => Number(candidate.id) === Number(item.player.teamId));
-                                return `<li class="flex items-center justify-between gap-3 text-sm">
-                                    <span class="min-w-0 truncate text-gray-200">
-                                        <span class="mr-2 text-gray-500">${index + 1}.</span><button type="button" onclick="openPlayerCard(${Number(item.player.id)})" class="font-bold text-gray-200 hover:underline">${escapeTeamName(item.player.robloxNick)}</button>
-                                        ${team ? `<span class="text-gray-400">· <button type="button" onclick="openTeamPage(${Number(team.id)})" class="text-gray-400 hover:underline hover:text-white">${escapeTeamName(getTeamShortName(team))}</button></span>` : ''}
-                                    </span>
-                                    <strong class="shrink-0 ${category.color}">${item[category.key]}</strong>
-                                </li>`;
-                            }).join('')}
-                        </ol>` : '<p class="text-xs text-gray-500">Zatím bez statistik v této soutěži.</p>'}
-                    </section>`;
-            }).join('')}
-        </div>`;
+    const stats = collectFilteredPlayerStats(dashboardStatsCompetition);
+    container.innerHTML = categories.map(({ key, label }) => {
+        const leaders = stats
+            .filter(item => item[key] > 0)
+            .sort((a, b) => b[key] - a[key] ||
+                a.player.robloxNick.localeCompare(b.player.robloxNick, 'cs'))
+            .slice(0, 5);
+        // Hráči se stejným počtem sdílejí pořadí
+        const rows = leaders.map(item =>
+            getLeaderRowMarkup(item, leaders.findIndex(other => other[key] === item[key]) + 1, key)
+        ).join('');
+        return `
+            <section class="leader-board">
+                <button type="button" onclick="openStatsModal('${key}')" class="leader-board-header" aria-label="${label}: celá statistika" title="Celá statistika">
+                    <h3>${label}</h3>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+                ${rows ? `<ol>${rows}</ol>` : '<p class="leader-empty">Zatím bez statistik v této soutěži.</p>'}
+            </section>`;
+    }).join('');
 
+    loadLeaderAvatars(container);
 }
 
 /* ==========================================================================
