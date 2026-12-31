@@ -556,13 +556,13 @@ export function openPlayerCard(playerId, { updateHistory = true } = {}) {
             </section>` : ''}
 
         <!-- Poslední utkání jdou přes celou šířku obsahu, stejně jako na domovské stránce -->
-        <section class="player-matches space-y-4 pb-6">
-                <div class="flex items-center justify-between gap-2 border-b border-[#1e307d]">
+        <section class="player-matches space-y-2 pb-6">
+                <div class="flex items-center justify-between gap-2">
                     <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Poslední utkání</h3>
                 </div>
                 ${recentMatchHistory.length ? `
                     <div class="overflow-hidden border-y border-[#1e307d]">
-                        <div class="player-match-grid px-3 py-3 text-sm font-bold uppercase text-gray-400">
+                        <div class="player-match-grid border-b border-[#1e307d] py-3 text-sm font-bold uppercase text-gray-400">
                             <span></span>
                             <span></span>
                             <span class="text-center" title="Góly"><i class="fa-solid fa-futbol text-base text-white"></i></span>

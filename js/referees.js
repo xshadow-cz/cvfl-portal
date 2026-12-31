@@ -295,13 +295,13 @@ function renderRefereePage(referee) {
             </article>
         </section>` : ''}
 
-        <section class="player-matches space-y-4 pb-6">
-            <div class="flex items-center justify-between gap-2 border-b border-[#1e307d]">
+        <section class="player-matches space-y-2 pb-6">
+            <div class="flex items-center justify-between gap-2">
                 <h3 class="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">Poslední utkání</h3>
             </div>
             ${history.length ? `
                 <div class="overflow-hidden border-y border-[#1e307d]">
-                    <div class="referee-match-grid px-3 py-3 text-sm font-bold uppercase text-gray-400">
+                    <div class="referee-match-grid border-b border-[#1e307d] py-3 text-sm font-bold uppercase text-gray-400">
                         <span></span>
                         <span></span>
                         <span class="text-center" title="Žluté karty"><span class="mx-auto block h-4 w-3 rounded-sm bg-yellow-400"></span></span>
