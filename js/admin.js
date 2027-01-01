@@ -16,7 +16,7 @@ import {
     getTeamLogoMarkup, getTeamProfileLinkMarkup, getTeamShortName, getTeamColor, escapeTeamName
 } from './team-logo.js';
 import {
-    apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTrainer, apiCreateTeam,
+    apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTeam,
     apiUpdateTeam, apiDeleteTeam, apiCreateStadium, apiDeleteStadium, getStadiumImageUrl, apiGetStadiumImages, apiGetDiscordUsers, apiSetDiscordUserRoles,
     apiRevokeDiscordUserAccess, apiUnlinkDiscordUserRoblox,
     apiGetDiscordUser,
@@ -320,11 +320,6 @@ export function renderAdmin() {
         if (checkbox) checkbox.checked = isShown;
     });
 
-    const selectTrainerTeam = document.getElementById('admin-add-trainer-team');
-    if (selectTrainerTeam) {
-        selectTrainerTeam.innerHTML = teamsData.map(t => `<option value="${t.id}">${escapeTeamName(t.name)}</option>`).join('');
-        selectTrainerTeam.disabled = teamsData.length === 0;
-    }
     const maintenanceToggle = document.getElementById('admin-maintenance-toggle');
     if (maintenanceToggle) maintenanceToggle.checked = state.isMaintenanceMode;
     renderAdminTeamsList();
@@ -565,30 +560,6 @@ export function unlinkDiscordUserRoblox(discordId) {
             showToast(`Roblox účet se nepodařilo odpojit: ${error.message}`, true);
         }
     }, false);
-}
-
-export async function submitAdminAddTrainer() {
-    const robloxInput = document.getElementById('admin-add-trainer-roblox');
-    const discordInput = document.getElementById('admin-add-trainer-discord');
-    const teamId = Number(document.getElementById('admin-add-trainer-team').value);
-    const role = 'Coach';
-    const robloxNick = robloxInput.value.trim();
-    const discordNick = discordInput.value.trim();
-    if (!robloxNick || !discordNick || !teamsData.some(team => team.id === teamId)) {
-        showToast('Vyplňte Roblox username, Discord username a tým.', true);
-        return;
-    }
-
-    try {
-        const id = await apiCreateTrainer({ teamId, robloxNick, discordNick, role });
-        trainersData.push({ id, teamId, robloxNick, discordNick, role });
-        robloxInput.value = '';
-        discordInput.value = '';
-        renderTeams();
-        showToast(`Trenér ${robloxNick} byl přidán do realizačního týmu.`);
-    } catch (error) {
-        showToast(`Trenéra se nepodařilo zaregistrovat: ${error.message}`, true);
-    }
 }
 
 function escapeHtml(value) {

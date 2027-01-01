@@ -517,14 +517,6 @@ export async function apiDeleteStadium(stadiumId) {
     return await requestJSON(`/stadiums/${stadiumId}`, { method: 'DELETE' });
 }
 
-export async function apiCreateTrainer(trainer) {
-    const result = await requestJSON('/trainers', {
-        method: 'POST',
-        body: JSON.stringify(trainer)
-    });
-    return result.id;
-}
-
 export async function apiSaveTeamManagement(teamId, management) {
     await requestJSON(`/teams/${teamId}/management`, {
         method: 'PUT',

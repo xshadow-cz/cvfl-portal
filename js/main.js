@@ -173,7 +173,6 @@ import {
 import {
     updateCreateMatchTeams,
     submitCreateMatch,
-    submitAdminAddTrainer,
     toggleExtraSection,
     renderAdmin,
     renderAdminMatchesDeleteList,
@@ -462,7 +461,6 @@ Object.assign(window, {
     // Admin
     updateCreateMatchTeams,
     submitCreateMatch,
-    submitAdminAddTrainer,
     toggleExtraSection,
     renderAdmin,
     renderAdminMatchesDeleteList,
