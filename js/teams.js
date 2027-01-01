@@ -380,7 +380,7 @@ export function showPlayerPage(sectionId = 'tab-player') {
         if (section.id !== sectionId) section.classList.add('hidden');
     });
     // Profil hráče není záložka v navigaci, proto zrušíme zvýraznění předchozí záložky
-    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'referees', 'disciplinary', 'admin'].forEach(tab => {
+    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'honours', 'store', 'referees', 'disciplinary', 'admin'].forEach(tab => {
         [document.getElementById(`nav-${tab}`), document.getElementById(`bottom-nav-${tab}`)].forEach(nav => {
             nav?.classList.remove('text-[#aefb12]');
             nav?.classList.add('text-gray-300');

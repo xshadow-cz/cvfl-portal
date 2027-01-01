@@ -2,7 +2,7 @@
  * CVFL Portál - Disciplinární Komise (DK), Tresty, Odpočty Bodů a Audit Logy
  */
 
-import { state, suspensionsData, teamsData, playersData, matchesData } from './state.js';
+import { state, suspensionsData, teamsData, playersData, matchesData, hasRole } from './state.js';
 import { openModal, closeSpecificModal, showToast, openConfirmModal, applyRBACPermissions } from './ui.js';
 import { renderCompetitions } from './competitions.js';
 import {
@@ -16,7 +16,7 @@ import { getMatchStatusLabel } from './match-status.js';
 
 // Disciplinární záznamy se neukládají ani nezobrazují v portálu; server je odešle do Discord webhooku.
 export function logDKAction(type, target, details) {
-    if (!['Admin', 'DK'].includes(state.currentUserRole)) return;
+    if (!hasRole('Admin', 'DK')) return;
     apiLogDKAction(type, target, details).catch(error => {
         showToast(`Auditní záznam se nepodařilo odeslat: ${error.message}`, true);
     });
@@ -37,7 +37,7 @@ async function saveDeductionAudit(type, target, details) {
 export function renderDisciplinary() {
     renderFanIssueReports();
     const body = document.getElementById('suspensions-table-body');
-    const canManageDK = ['Admin', 'DK'].includes(state.currentUserRole);
+    const canManageDK = hasRole('Admin', 'DK');
 
     if (body) {
         const activeSuspensions = suspensionsData.filter(s => {
@@ -123,7 +123,7 @@ export function renderFanIssueReports() {
 }
 
 export async function resolveFanIssueReport(matchId) {
-    if (!['Admin', 'DK'].includes(state.currentUserRole)) {
+    if (!hasRole('Admin', 'DK')) {
         showToast('Tento záznam může uzavřít pouze DK.', true);
         return;
     }

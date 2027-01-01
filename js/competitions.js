@@ -2,7 +2,7 @@
  * CVFL Portál - Soutěže, Tabulky a Pravidla Pořadí
  */
 
-import { state, teamsData, matchesData } from './state.js';
+import { state, teamsData, matchesData, hasRole } from './state.js';
 import { getTeamProfileLinkMarkup, getTeamShortName, getTeamLogoMarkup, escapeTeamName } from './team-logo.js';
 import { getMatchStatusLabel } from './match-status.js';
 
@@ -600,7 +600,7 @@ function renderDeductionItems(teams) {
                         <i class="fa-regular fa-circle-question text-gray-400"></i>
                         <span class="font-bold text-white">${escapeTeamName(dt.name)}: <span class="text-[#f33332]">-${dt.deducted} bodů</span> <span class="text-gray-400 font-normal">(${escapeTeamName(dt.deductionReason || 'Rozhodnutí svazu')})</span></span>
                     </div>
-                    ${['Admin', 'DK'].includes(state.currentUserRole) ? `
+                    ${hasRole('Admin', 'DK') ? `
                     <button onclick="cancelPointsDeductionWithConfirm(${dt.id})" class="px-2 py-0.5 bg-[#f33332]/20 hover:bg-[#f33332] text-[#f33332] hover:text-white rounded text-[10px] font-bold border border-[#f33332]/30 transition">Zrušit odečet</button>` : ''}
                 </div>
             `).join('')}

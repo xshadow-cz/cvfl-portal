@@ -35,6 +35,8 @@
     </script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="manifest" href="/assets/manifest.webmanifest">
+    <meta name="theme-color" content="#050608">
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body class="auth-gated bg-[#050608] text-gray-100 min-h-screen flex flex-col transition-colors duration-200">
@@ -129,40 +131,9 @@
                         <div id="search-results" class="hidden absolute left-0 right-0 top-16 bg-[#0e1a4f] border border-[#1e307d] rounded-lg shadow-2xl z-50 max-h-60 overflow-y-auto text-sm p-3"></div>
                     </div>
 
-                    <div class="relative flex shrink-0 items-center gap-3">
-                        <button onclick="toggleRoleSelector()" class="flex items-center space-x-3 bg-[#13236b] hover:bg-[#1e307d] p-3 pl-5 rounded-lg text-base font-bold border border-[#1e307d]">
-                            <span id="active-role-badge" class="text-xs uppercase font-black" style="color: #e91e63">Vedení Ligy</span>
-                            <i class="fa-solid fa-chevron-down text-sm text-gray-400"></i>
-                        </button>
-                        <div id="role-dropdown" class="hidden absolute right-0 top-20 w-72 bg-[#0e1a4f] border border-[#1e307d] rounded-xl shadow-2xl z-50 p-3 text-sm">
-                            <div class="px-3 py-2 font-black text-gray-400 uppercase text-xs border-b border-[#1e307d] mb-2">Přepnout Uživatelskou Roli</div>
-                            <button data-role-option="Admin" onclick="setUserRole('Admin')" class="w-full text-left px-3 py-2 rounded hover:bg-[#e91e63]/20 hover:text-[#e91e63] flex justify-between items-center text-white">
-                                <span>Vedení Ligy</span> <i class="fa-solid fa-crown text-[#e91e63]"></i>
-                            </button>
-                            <button data-role-option="Referee_Manager" onclick="setUserRole('Referee_Manager')" class="w-full text-left px-2 py-1.5 rounded hover:bg-[#7f7f7f]/20 hover:text-gray-300 flex justify-between items-center text-white">
-                                <span>Vedení Rozhodčích</span> <i class="fa-solid fa-user-ninja text-[#7f7f7f]"></i>
-                            </button>
-                            <button data-role-option="DK" onclick="setUserRole('DK')" class="w-full text-left px-2 py-1.5 rounded hover:bg-white/20 hover:text-white flex justify-between items-center text-white">
-                                <span>Disciplinární komise</span> <i class="fa-solid fa-gavel text-white"></i>
-                            </button>
-                            <button data-role-option="Delegate" onclick="setUserRole('Delegate')" class="w-full text-left px-2 py-1.5 rounded hover:bg-[#71368a]/20 hover:text-[#71368a] flex justify-between items-center text-white">
-                                <span>Delegát Utkání</span> <i class="fa-solid fa-user-check text-[#71368a]"></i>
-                            </button>
-                            <button data-role-option="Referee" onclick="setUserRole('Referee')" class="w-full text-left px-2 py-1.5 rounded hover:bg-[#607d8b]/20 hover:text-[#607d8b] flex justify-between items-center text-white">
-                                <span>Rozhodčí</span> <i class="fa-solid fa-stopwatch text-[#607d8b]"></i>
-                            </button>
-                            
-                            <!-- VEDOUCÍ MUŽSTVA S VÝBĚREM KLUBU -->
-                            <div id="team-managers-role-section" class="hidden border-t border-[#1e307d] my-1 pt-1">
-                                <div class="px-2 py-1 font-black text-gray-400 uppercase text-[9px] flex justify-between items-center">
-                                    <span>Vedoucí Mužstva (Kluby)</span>
-                                    <i class="fa-solid fa-shirt text-[#11806a]"></i>
-                                </div>
-                                <div id="team-managers-dropdown-list" class="max-h-48 overflow-y-auto space-y-0.5 custom-scrollbar pr-1"></div>
-                            </div>
-                        </div>
+                    <div id="header-account" class="flex shrink-0 items-center gap-3">
                         <a id="header-portal-link" href="https://portal.cvfl.cz/" title="Přejít na CVFL Portál" aria-label="Přejít na CVFL Portál" class="hidden h-9 items-center justify-center gap-2 rounded-lg border border-white bg-[#13236b] px-3 text-sm font-black leading-none tracking-wide text-white hover:bg-[#1e307d] transition-colors"><i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>PORTAL</a>
-                        <button id="header-discord-logout-button" onclick="logoutDiscord()" title="Odhlásit" aria-label="Odhlásit" class="hidden h-9 w-9 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/15 hover:text-red-300 transition-colors"><i class="fa-solid fa-door-open"></i></button>
+                        <button id="account-button" type="button" aria-label="Váš účet" aria-haspopup="dialog" aria-controls="account-menu" aria-expanded="false" class="account-avatar"></button>
                     </div>
                 </div>
             </div>
@@ -180,6 +151,40 @@
         <a id="bottom-nav-career" href="/kariera" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('career'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-shirt"></i><span>Kariéra</span></a>
         <a id="bottom-nav-referees" href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-user-ninja"></i><span>Delegace</span></a>
     </nav>
+
+    <!-- Boční menu účtu (otevírá se kolečkem v hlavičce) -->
+    <div id="account-overlay" class="hidden">
+        <aside id="account-menu" role="dialog" aria-modal="true" aria-labelledby="account-menu-title">
+            <div class="account-head">
+                <h2 id="account-menu-title">Váš účet</h2>
+                <button id="account-close" type="button" aria-label="Zavřít"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="account-profile">
+                <span id="account-initials" class="account-avatar account-avatar-large" aria-hidden="true"></span>
+                <div class="min-w-0">
+                    <p id="account-name"></p>
+                    <p class="account-muted"><i class="fa-brands fa-discord mr-1"></i>Ověřený Discord účet</p>
+                </div>
+            </div>
+            <nav aria-label="Přejít na">
+                <h3>Přejít na</h3>
+                <a href="/oceneni" data-account-page="honours" class="account-row"><i class="fa-solid fa-trophy account-row-icon"></i><span class="account-row-label">Ocenění</span><i class="fa-solid fa-chevron-right account-row-arrow"></i></a>
+                <a href="/obchod" data-account-page="store" class="account-row"><i class="fa-solid fa-bag-shopping account-row-icon"></i><span class="account-row-label">Obchod</span><i class="fa-solid fa-chevron-right account-row-arrow"></i></a>
+                <a href="https://discord.gg/3zPUydUhmt" target="_blank" rel="noopener noreferrer" class="account-row"><i class="fa-brands fa-discord account-row-icon"></i><span class="account-row-label">Discord</span><i class="fa-solid fa-arrow-up-right-from-square account-row-arrow"></i></a>
+                <a href="https://www.roblox.com/communities/12047135/Czech-Virtual-Football-League" target="_blank" rel="noopener noreferrer" class="account-row"><svg class="account-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"></path></svg><span class="account-row-label">Roblox Group</span><i class="fa-solid fa-arrow-up-right-from-square account-row-arrow"></i></a>
+                <a href="https://www.tiktok.com/@cvfl.roblox" target="_blank" rel="noopener noreferrer" class="account-row"><i class="fa-brands fa-tiktok account-row-icon"></i><span class="account-row-label">TikTok</span><i class="fa-solid fa-arrow-up-right-from-square account-row-arrow"></i></a>
+            </nav>
+            <section>
+                <h3>Roblox účet</h3>
+                <button id="account-switch" type="button" class="account-row"><svg class="account-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"></path></svg><span class="account-row-label">Změnit účet</span><span id="account-roblox-name" class="account-muted truncate"></span><i class="fa-solid fa-chevron-right account-row-arrow"></i></button>
+            </section>
+            <section>
+                <h3>Tento web</h3>
+                <button id="account-install" type="button" class="account-row"><i class="fa-solid fa-download account-row-icon"></i><span class="account-row-label">Mějte CVFL Portal v telefonu</span><i class="fa-solid fa-chevron-right account-row-arrow"></i></button>
+                <p id="account-install-help" class="hidden account-muted"></p>
+            </section>
+        </aside>
+    </div>
 
     <!-- Main Content Container -->
     <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -327,6 +332,15 @@
                 <h2 class="text-4xl font-bold text-white">Kariéra</h2>
             </div>
         </section>
+
+        <!-- OCENĚNÍ A OBCHOD -->
+        <section id="tab-honours" class="hidden space-y-6">
+            <div class="bg-[#0e1a4f] border border-[#1e307d] p-4 rounded-xl">
+                <h2 class="text-4xl font-bold text-white">Ocenění</h2>
+            </div>
+        </section>
+
+        <section id="tab-store" class="hidden" aria-label="Obchod"></section>
 
         <!-- REFEREES TAB -->
         <section id="tab-referees" class="hidden space-y-6">

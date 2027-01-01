@@ -26,7 +26,6 @@ import {
     toggleMaintenance,
     saveMaintenanceNotice,
     applyMaintenanceVisibility,
-    toggleRoleSelector,
     applyRBACPermissions,
     handleGlobalSearch
 } from './ui.js';
@@ -39,8 +38,6 @@ import {
     isRozhodciSite,
     isSectionSite,
     isPortalSite,
-    setUserRole,
-    renderTeamManagersDropdown,
     setupSectionNavigation
 } from './navigation.js';
 
@@ -219,6 +216,8 @@ import {
     loadCachedState
 } from './api.js';
 
+import { setupAccountMenu, renderAccountButton, closeAccountMenu } from './account-menu.js';
+
 // Globální vystavení dat a stavu
 window.cvflState = state;
 window.teamsData = teamsData;
@@ -341,14 +340,11 @@ Object.assign(window, {
     toggleMaintenance,
     saveMaintenanceNotice,
     applyMaintenanceVisibility,
-    toggleRoleSelector,
     applyRBACPermissions,
     handleGlobalSearch,
 
     // Navigation & Roles
     switchTab,
-    setUserRole,
-    renderTeamManagersDropdown,
 
     // Dashboard
     renderDashboard,
@@ -522,7 +518,6 @@ function handleSessionRevoked() {
     if (!state.currentUser) return;
     state.currentUser = null;
     state.availableRoles = [];
-    state.currentUserRole = null;
     state.unsavedChangesGuard = false;
     sessionStorage.removeItem('cvfl_invite_code');
 
@@ -531,16 +526,15 @@ function handleSessionRevoked() {
     const loginLink = document.getElementById('discord-login-link');
     const retryButton = document.getElementById('auth-retry-button');
     const logoutButton = document.getElementById('discord-logout-button');
-    const headerLogoutButton = document.getElementById('header-discord-logout-button');
     const authTitle = document.getElementById('auth-gate-title');
     const authMessage = document.getElementById('auth-gate-message');
 
+    closeAccountMenu();
     document.body.classList.add('auth-gated');
     authGate?.classList.remove('hidden');
     authError?.classList.add('hidden');
     retryButton?.classList.add('hidden');
     logoutButton?.classList.add('hidden');
-    headerLogoutButton?.classList.add('hidden');
     if (loginLink) {
         loginLink.href = getLoginUrl();
         loginLink.classList.remove('hidden');
@@ -597,6 +591,8 @@ function renderActiveSectionAfterSync() {
             break;
         case 'club':
         case 'career':
+        case 'honours':
+        case 'store':
             break;
         case 'referees':
             renderRefereesTab();
@@ -671,7 +667,7 @@ function setupResponsiveNavigation() {
     const headerRow = nav?.parentElement;
     const tools = document.getElementById('header-tools');
     const search = document.getElementById('header-search');
-    const roleControl = document.getElementById('role-dropdown')?.parentElement;
+    const roleControl = document.getElementById('header-account');
     const toggle = document.getElementById('mobile-nav-toggle');
     const backdrop = document.getElementById('mobile-nav-backdrop');
     if (!header || !headerContent || !brand || !nav || !headerRow || !tools || !search || !roleControl || !toggle || !backdrop) return;
@@ -819,22 +815,17 @@ async function initializeApp() {
     const loginLink = document.getElementById('discord-login-link');
     const retryButton = document.getElementById('auth-retry-button');
     const logoutButton = document.getElementById('discord-logout-button');
-    const headerLogoutButton = document.getElementById('header-discord-logout-button');
     const authTitle = document.getElementById('auth-gate-title');
     const authMessage = document.getElementById('auth-gate-message');
     document.body.classList.add('auth-gated');
     if (isSectionSite()) {
         document.body.classList.add(isAdminSite() ? 'admin-site' : isKomiseSite() ? 'komise-site' : 'rozhodci-site');
-        // Web rozhodčích má horní menu (Zápasy, Vedení) a přepínač účtu, ostatní admin/komise weby ne.
+        // Web rozhodčích má horní menu (Zápasy, Vedení), web komise ne.
         // Web administrace má horní menu (Admin, Týmy), web rozhodčích má horní menu také.
         if (!isRozhodciSite() && !isAdminSite()) {
             document.getElementById('mobile-nav-toggle')?.classList.add('hidden');
             document.getElementById('mobile-nav-backdrop')?.classList.add('hidden');
             document.getElementById('nav-links')?.classList.add('hidden');
-        }
-        if (!isRozhodciSite()) {
-            document.querySelector('#header-tools button[onclick="toggleRoleSelector()"]')?.classList.add('hidden');
-            document.getElementById('role-dropdown')?.classList.add('hidden');
         }
         document.getElementById('header-search')?.classList.add('hidden');
         const brand = document.getElementById('header-brand');
@@ -852,7 +843,7 @@ async function initializeApp() {
         // Na portálu se záložka jmenuje Delegace, na webu rozhodčích Správa Rozhodčích.
         const refereesHeading = document.getElementById('referees-heading');
         if (isRozhodciSite() && refereesHeading) refereesHeading.textContent = 'Správa Rozhodčích';
-        // Tlačítko PORTAL vedle odhlášení – návrat na portal.cvfl.cz.
+        // Tlačítko PORTAL vedle účtu – návrat na portal.cvfl.cz.
         document.getElementById('header-portal-link')?.classList.replace('hidden', 'inline-flex');
         const footerBrand = document.getElementById('site-footer-brand');
         if (footerBrand) footerBrand.href = '/';
@@ -921,7 +912,6 @@ async function initializeApp() {
         state.availableRoles = cached.roles;
         if (loadCachedState() && isPathInLoadedData()) {
             logoutButton.classList.remove('hidden');
-            headerLogoutButton.classList.remove('hidden');
             startPortal();
             void verifyCachedSession(cached);
             return;
@@ -970,7 +960,6 @@ async function initializeApp() {
         `${window.location.pathname}${remainingQuery ? `?${remainingQuery}` : ''}${window.location.hash}`
     );
     logoutButton.classList.remove('hidden');
-    headerLogoutButton.classList.remove('hidden');
     if (state.availableRoles.length === 0) {
         clearStateCache();
         authTitle.textContent = 'Přístup čeká na schválení';
@@ -1056,16 +1045,7 @@ function startPortal() {
     const authGate = document.getElementById('auth-gate-overlay');
     authGate.classList.add('hidden');
     document.body.classList.remove('auth-gated');
-    const fallbackRole = isKomiseSite() ? 'DK'
-        : isRozhodciSite() ? ['Referee_Manager', 'DK', 'Delegate', 'Referee'].find(role => state.availableRoles.includes(role))
-        : state.availableRoles[0];
-    const preferredRole = state.availableRoles.includes('Admin') ? 'Admin' : fallbackRole;
-    if (preferredRole.startsWith('Team_Manager_')) {
-        setUserRole('Team_Manager', Number(preferredRole.slice('Team_Manager_'.length)), { silent: true, skipTabSwitch: true });
-    } else {
-        setUserRole(preferredRole, null, { silent: true, skipTabSwitch: true });
-    }
-    renderTeamManagersDropdown();
+    renderAccountButton();
     setupSectionNavigation();
     applyRBACPermissions();
     applyMaintenanceVisibility();
@@ -1118,9 +1098,11 @@ function startPortal() {
 if (document.readyState === 'loading') {
     window.addEventListener('DOMContentLoaded', () => {
         setupResponsiveNavigation();
+        setupAccountMenu();
         initApp();
     });
 } else {
     setupResponsiveNavigation();
+    setupAccountMenu();
     initApp();
 }

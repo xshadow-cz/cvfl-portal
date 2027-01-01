@@ -3,7 +3,7 @@
  */
 
 import { state, teamsData, matchesData } from './state.js';
-import { applyRBACPermissions, applyMaintenanceVisibility, closeSpecificModal, showToast } from './ui.js';
+import { closeSpecificModal, showToast } from './ui.js';
 import { renderDashboard } from './dashboard.js';
 import { renderCompetitions, getCompetitionTabFromPath, switchCompTab } from './competitions.js';
 import { renderMatches, onCompetitionFilterChange } from './matches.js';
@@ -11,7 +11,6 @@ import { renderTeams, getTeamIdFromPath } from './teams.js';
 import { renderRefereesTab } from './referees.js';
 import { renderDisciplinary } from './disciplinary.js';
 import { renderAdmin } from './admin.js';
-import { getTeamShortName, escapeTeamName } from './team-logo.js';
 
 const tabPaths = {
     dashboard: '/',
@@ -20,6 +19,8 @@ const tabPaths = {
     teams: '/tymy',
     club: '/muj-klub',
     career: '/kariera',
+    honours: '/oceneni',
+    store: '/obchod',
     referees: '/delegace',
     disciplinary: '/komise',
     admin: '/admin'
@@ -86,7 +87,7 @@ function getTabPath(tabId) {
 function canAccessTab(tabId) {
     const roles = state.availableRoles;
     if (tabId === 'matches') return roles.some(role => MATCHES_ROLES.includes(role));
-    if (['dashboard', 'competitions', 'teams', 'club', 'career'].includes(tabId)) return roles.length > 0;
+    if (['dashboard', 'competitions', 'teams', 'club', 'career', 'honours', 'store'].includes(tabId)) return roles.length > 0;
     if (tabId === 'referees') {
         return isRozhodciSite()
             ? roles.some(role => REFEREE_MANAGEMENT_ROLES.includes(role))
@@ -181,7 +182,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         }
     }
 
-    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'referees', 'disciplinary', 'admin', 'player', 'match'].forEach(tab => {
+    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'honours', 'store', 'referees', 'disciplinary', 'admin', 'player', 'match'].forEach(tab => {
         const el = document.getElementById(`tab-${tab}`);
         const navItems = [document.getElementById(`nav-${tab}`), document.getElementById(`bottom-nav-${tab}`)];
         if (el) el.classList.add('hidden');
@@ -223,27 +224,6 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     return true;
 }
 
-// Na webu rozhodčích se role vedoucích mužstev v přepínači nezobrazují.
-export function renderTeamManagersDropdown() {
-    const container = document.getElementById('team-managers-dropdown-list');
-    if (!container) return;
-
-    const section = document.getElementById('team-managers-role-section');
-    const hasTeamManagerRoles = state.availableRoles.some(role => role.startsWith('Team_Manager_'));
-    const canManageTeams = state.availableRoles.includes('Admin');
-    const showTeamRoles = !isRozhodciSite();
-    if (section) section.classList.toggle('hidden', !showTeamRoles || (!hasTeamManagerRoles && !canManageTeams));
-    const teamManagerTeams = showTeamRoles
-        ? teamsData.filter(t => state.availableRoles.includes(`Team_Manager_${t.id}`))
-        : [];
-    container.innerHTML = teamManagerTeams.map(t => `
-        <button onclick="setUserRole('Team_Manager', ${t.id})" class="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-xs text-gray-200 transition hover:bg-[#11806a]/20 hover:text-[#11806a]">
-            <span class="min-w-0 truncate">${escapeTeamName(t.name)}</span>
-            <span class="text-[10px] text-gray-400 font-mono ml-1">${t.league === '1_Liga' ? '1.L' : '2.L'}</span>
-        </button>
-    `).join('');
-}
-
 // Na webu administrace zůstávají jen záložky Admin a Týmy.
 // Na webu rozhodčích skryje záložky, ke kterým účet nemá přístup, a přejmenuje Delegace na Vedení.
 export function setupSectionNavigation() {
@@ -267,71 +247,4 @@ export function setupSectionNavigation() {
         referees.classList.toggle('hidden', !canAccessTab('referees'));
     }
     document.getElementById('nav-matches')?.classList.toggle('hidden', !canAccessTab('matches'));
-}
-
-export function setUserRole(role, teamId = null, { silent = false, skipTabSwitch = false } = {}) {
-    const badge = document.getElementById('active-role-badge');
-    const selectedRole = role === 'Team_Manager' ? `Team_Manager_${teamId}` : role;
-    if (!state.availableRoles.includes(selectedRole)) {
-        if (!silent) showToast('Tato role není vašemu Discord účtu přidělena.', true);
-        return;
-    }
-    
-    // Barvy dle zadání:
-    // Vedení Ligy = e91e63
-    // Vedení Rozhodčích = 7f7f7f
-    // Disciplinární Komise = ffffff
-    // Delegát Utkání = 71368a
-    // Rozhodčí = 607d8b
-    // Vedoucí Mužstva = 11806a
-
-    const baseConfig = {
-        'Admin': { label: 'Vedení Ligy', color: '#e91e63' },
-        'Referee_Manager': { label: 'Vedení Rozhodčích', color: '#9e9e9e' },
-        'DK': { label: 'Disciplinární komise', color: '#ffffff' },
-        'Delegate': { label: 'Delegát Utkání', color: '#b07cc6' },
-        'Referee': { label: 'Rozhodčí', color: '#90a4ae' },
-        'Team_Manager': { label: 'Vedoucí Mužstva', color: '#2ec4a6' }
-    };
-
-    let cfg;
-    if (role === 'Team_Manager') {
-        const targetTeamId = teamId || state.activeTeamManagerTeamId || 1;
-        state.activeTeamManagerTeamId = targetTeamId;
-        state.currentUserRole = `Team_Manager_${targetTeamId}`;
-        const team = teamsData.find(t => t.id === targetTeamId);
-        const teamName = getTeamShortName(team) || `Klub #${targetTeamId}`;
-        cfg = {
-            label: `Vedoucí: ${teamName}`,
-            color: '#2ec4a6'
-        };
-    } else {
-        state.currentUserRole = role;
-        cfg = baseConfig[role] || { label: role, color: '#e91e63' };
-    }
-
-    if (badge) {
-        badge.textContent = cfg.label;
-        badge.className = 'text-xs uppercase font-black';
-        badge.style.color = cfg.color;
-    }
-
-    document.querySelectorAll('[data-role-option]').forEach(option => {
-        option.classList.toggle('hidden', !state.availableRoles.includes(option.dataset.roleOption));
-    });
-    
-    applyRBACPermissions();
-    applyMaintenanceVisibility();
-    if (!silent) showToast(`Uživatelská role přepnuta na: ${cfg.label}`);
-    
-    const dropdown = document.getElementById('role-dropdown');
-    if (dropdown) dropdown.classList.add('hidden');
-
-    if (!skipTabSwitch) {
-        if (state.currentUserRole !== 'Admin' && state.activeTab === 'admin') {
-            switchTab('dashboard');
-        } else {
-            switchTab(state.activeTab);
-        }
-    }
 }

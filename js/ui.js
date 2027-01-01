@@ -2,7 +2,7 @@
  * CVFL Portál - UI Utility, Modální Okna, Oznámení a Vyhledávání
  */
 
-import { state, teamsData, playersData } from './state.js';
+import { state, teamsData, playersData, hasRole } from './state.js';
 import { apiSetMaintenance } from './api.js';
 import { getTeamNameMarkup, escapeTeamName } from './team-logo.js';
 
@@ -50,8 +50,8 @@ export function applyRBACPermissions() {
         'Delegate': ['role-perm-delegate']
     };
 
-    const roleKey = (state.currentUserRole || '').startsWith('Team_Manager') ? 'Team_Manager' : state.currentUserRole;
-    const allowedClasses = permissions[roleKey] || [];
+    const allowedClasses = state.availableRoles.flatMap(role =>
+        permissions[role.startsWith('Team_Manager_') ? 'Team_Manager' : role] || []);
 
     const allPermElements = document.querySelectorAll('[class*="role-perm-"]');
     allPermElements.forEach(el => {
@@ -83,7 +83,7 @@ export function applyMaintenanceVisibility() {
 }
 
 export async function toggleMaintenance(stateVal) {
-    if (state.currentUserRole !== 'Admin') {
+    if (!hasRole('Admin')) {
         showToast('Režim údržby může měnit pouze vedení ligy.', true);
         return;
     }
@@ -103,7 +103,7 @@ export async function toggleMaintenance(stateVal) {
 
 export async function saveMaintenanceNotice() {
     const input = document.getElementById('admin-maintenance-note');
-    if (state.currentUserRole !== 'Admin' || !input) {
+    if (!hasRole('Admin') || !input) {
         showToast('Poznámku k údržbě může měnit pouze vedení ligy.', true);
         return;
     }
@@ -116,10 +116,6 @@ export async function saveMaintenanceNotice() {
     } catch (error) {
         showToast(`Poznámku k údržbě se nepodařilo uložit: ${error.message}`, true);
     }
-}
-
-export function toggleRoleSelector() {
-    document.getElementById('role-dropdown').classList.toggle('hidden');
 }
 
 const nestedModalOrigins = new WeakMap();

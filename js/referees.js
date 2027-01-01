@@ -2,7 +2,7 @@
  * CVFL Portál - Rozhodčí, Licence a Nominace na Utkání
  */
 
-import { state, refereesData, matchesData, refereeAssignmentsData, teamsData } from './state.js';
+import { state, refereesData, matchesData, refereeAssignmentsData, teamsData, hasRole } from './state.js';
 import { openModal, closeSpecificModal, showToast } from './ui.js';
 import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
 import { apiSetRefereeDelegate, apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRobloxRefereeAvatarByName, apiGetRefereeProfile } from './api.js';
@@ -11,11 +11,11 @@ import { showPlayerPage, getCompetitionLinkMarkup } from './teams.js';
 import { normalizeCardEvents } from './card-stats.js';
 
 function canManageReferees() {
-    return isRozhodciSite() && ['Admin', 'Referee_Manager'].includes(state.currentUserRole);
+    return isRozhodciSite() && hasRole('Admin', 'Referee_Manager');
 }
 
 function canSeeRefereeDirectory() {
-    return isRozhodciSite() && ['Admin', 'Referee_Manager', 'DK'].includes(state.currentUserRole);
+    return isRozhodciSite() && hasRole('Admin', 'Referee_Manager', 'DK');
 }
 
 export function renderRefereesTab() {

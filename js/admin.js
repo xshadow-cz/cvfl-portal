@@ -2,13 +2,12 @@
  * CVFL Portál - Administrace, Tvorba Zápasů, Registrace Hráčů a Statistiky
  */
 
-import { state, teamsData, playersData, trainersData, refereesData, matchesData, stadiumsData, suspensionsData } from './state.js';
+import { state, teamsData, playersData, trainersData, refereesData, matchesData, stadiumsData, suspensionsData, hasRole } from './state.js';
 import { showToast, openConfirmModal } from './ui.js';
 import { logDKAction } from './disciplinary.js';
 import { renderMatches } from './matches.js';
 import { renderDashboard } from './dashboard.js';
 import { renderCompetitions, switchCompTab, getPlayoffGroupStartingTeams, COMPETITION_SECTION_TABS } from './competitions.js';
-import { renderTeamManagersDropdown } from './navigation.js';
 import { renderRefereeAssignments } from './referees.js';
 import { renderTeams } from './teams.js';
 import { getMatchStatusLabel } from './match-status.js';
@@ -156,7 +155,7 @@ let stadiumImagesLoading = false;
 // Seznam souborů se mění jen nasazením, stačí ho načíst jednou.
 async function loadStadiumImagePicker() {
     const picker = document.getElementById('admin-add-stadium-image');
-    if (!picker || stadiumImageFiles || stadiumImagesLoading || state.currentUserRole !== 'Admin') return;
+    if (!picker || stadiumImageFiles || stadiumImagesLoading || !hasRole('Admin')) return;
     stadiumImagesLoading = true;
     try {
         stadiumImageFiles = await apiGetStadiumImages();
@@ -286,7 +285,7 @@ export function renderAdminStadiumsList() {
 }
 
 export async function toggleExtraSection(secId, isShown) {
-    if (!['nadstavba', 'baraz', 'molcup'].includes(secId) || !['Admin'].includes(state.currentUserRole)) {
+    if (!['nadstavba', 'baraz', 'molcup'].includes(secId) || !hasRole('Admin')) {
         showToast('Viditelnost soutěže může měnit pouze administrátor.', true);
         renderAdmin();
         return;
@@ -788,7 +787,6 @@ export function renderAdminTeamsList() {
 
 function refreshTeamDataViews() {
     renderAdmin();
-    renderTeamManagersDropdown();
     renderTeams();
     renderDashboard();
     renderCompetitions();

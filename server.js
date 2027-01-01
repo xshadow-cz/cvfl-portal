@@ -135,6 +135,8 @@ app.get([
     '/tymy',
     '/muj-klub',
     '/kariera',
+    '/oceneni',
+    '/obchod',
     '/delegace',
     '/rozhodci'
 ], (req, res) => {
