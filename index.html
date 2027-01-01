@@ -170,19 +170,30 @@
                 <h3>Přejít na</h3>
                 <a href="/oceneni" data-account-page="honours" class="account-row"><i class="fa-solid fa-trophy account-row-icon"></i><span class="account-row-label">Ocenění</span><i class="fa-solid fa-chevron-right account-row-arrow"></i></a>
                 <a href="/obchod" data-account-page="store" class="account-row"><i class="fa-solid fa-bag-shopping account-row-icon"></i><span class="account-row-label">Obchod</span><i class="fa-solid fa-chevron-right account-row-arrow"></i></a>
+            </nav>
+            <nav aria-label="Sociální sítě" class="account-group">
+                <h3>Sociální sítě</h3>
                 <a href="https://discord.gg/3zPUydUhmt" target="_blank" rel="noopener noreferrer" class="account-row"><i class="fa-brands fa-discord account-row-icon"></i><span class="account-row-label">Discord</span><i class="fa-solid fa-arrow-up-right-from-square account-row-arrow"></i></a>
                 <a href="https://www.roblox.com/communities/12047135/Czech-Virtual-Football-League" target="_blank" rel="noopener noreferrer" class="account-row"><svg class="account-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"></path></svg><span class="account-row-label">Roblox Group</span><i class="fa-solid fa-arrow-up-right-from-square account-row-arrow"></i></a>
                 <a href="https://www.tiktok.com/@cvfl.roblox" target="_blank" rel="noopener noreferrer" class="account-row"><i class="fa-brands fa-tiktok account-row-icon"></i><span class="account-row-label">TikTok</span><i class="fa-solid fa-arrow-up-right-from-square account-row-arrow"></i></a>
             </nav>
             <section>
                 <h3>Roblox účet</h3>
-                <button id="account-switch" type="button" class="account-row"><svg class="account-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"></path></svg><span class="account-row-label">Změnit účet</span><span id="account-roblox-name" class="account-muted truncate"></span><i class="fa-solid fa-chevron-right account-row-arrow"></i></button>
-            </section>
+                <button id="account-roblox" type="button" aria-expanded="false" aria-controls="account-roblox-panel" class="account-row"><svg class="account-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"></path></svg><span id="account-roblox-label" class="account-row-label">Propojit účet</span><span id="account-roblox-name" class="account-muted truncate"></span><i class="fa-solid fa-chevron-right account-row-arrow"></i></button>
+                <div id="account-roblox-panel" class="hidden">
+                    <p class="account-muted">1. Ověřte nebo změňte svůj Roblox účet na Bloxlinku se stejným Discord účtem, jakým jste přihlášeni.<br>2. Vraťte se sem a načtěte ho.</p>
+                    <div class="account-roblox-actions">
+                        <a href="https://blox.link/verify" target="_blank" rel="noopener noreferrer">Otevřít Bloxlink</a>
+                        <button id="account-roblox-load" type="button">Načíst účet</button>
+                    </div>
+                </div>
+                            </section>
             <section>
                 <h3>Tento web</h3>
-                <button id="account-install" type="button" class="account-row"><i class="fa-solid fa-download account-row-icon"></i><span class="account-row-label">Mějte CVFL Portal v telefonu</span><i class="fa-solid fa-chevron-right account-row-arrow"></i></button>
+                <button id="account-install" type="button" class="account-row"><i class="fa-solid fa-download account-row-icon"></i><span class="account-row-label">CVFL Portal v telefonu</span><i class="fa-solid fa-chevron-right account-row-arrow"></i></button>
                 <p id="account-install-help" class="hidden account-muted"></p>
             </section>
+            <button id="account-logout" type="button">Odhlásit se</button>
         </aside>
     </div>
 

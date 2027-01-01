@@ -2,9 +2,10 @@
  * CVFL Portál - Boční menu účtu
  */
 
-import { state, playersData, trainersData, refereesData } from './state.js';
+import { state } from './state.js';
 import { switchTab, isSectionSite } from './navigation.js';
-import { openConfirmModal } from './ui.js';
+import { showToast } from './ui.js';
+import { apiLinkRoblox, storeCachedSession } from './api.js';
 
 // Prohlížeč nabídne instalaci jen jednou a brzy po načtení, proto se událost musí uložit.
 let installPrompt = null;
@@ -21,15 +22,38 @@ export function renderAccountButton() {
     byId('account-initials').textContent = initials;
 }
 
-function findRobloxNick() {
-    const username = String(state.currentUser?.username || '').toLowerCase();
-    return [...playersData, ...refereesData, ...trainersData]
-        .find(person => person.robloxNick && String(person.discordNick || '').toLowerCase() === username)?.robloxNick;
+function renderRobloxAccount() {
+    const username = state.currentUser?.robloxUsername;
+    byId('account-roblox-label').textContent = username ? 'Změnit účet' : 'Propojit účet';
+    byId('account-roblox-name').textContent = username || 'Nepropojen';
+}
+
+function toggleRobloxPanel(open) {
+    byId('account-roblox-panel').classList.toggle('hidden', !open);
+    byId('account-roblox').setAttribute('aria-expanded', String(open));
+}
+
+async function loadRobloxAccount() {
+    const button = byId('account-roblox-load');
+    button.disabled = true;
+    try {
+        const robloxUsername = await apiLinkRoblox();
+        state.currentUser = { ...state.currentUser, robloxUsername };
+        storeCachedSession(state.currentUser, state.availableRoles);
+        renderRobloxAccount();
+        toggleRobloxPanel(false);
+        showToast(`Roblox účet ${robloxUsername} je propojený.`);
+    } catch (error) {
+        showToast(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
 }
 
 function openAccountMenu() {
     byId('account-name').textContent = state.currentUser?.username || '';
-    byId('account-roblox-name').textContent = findRobloxNick() || 'Nepropojen';
+    renderRobloxAccount();
+    toggleRobloxPanel(false);
     byId('account-install-help').classList.add('hidden');
     byId('account-overlay').classList.remove('hidden');
     byId('account-button').setAttribute('aria-expanded', 'true');
@@ -66,12 +90,9 @@ export function setupAccountMenu() {
     byId('account-button').addEventListener('click', openAccountMenu);
     byId('account-close').addEventListener('click', closeAccountMenu);
     byId('account-install').addEventListener('click', installPortal);
-    // Jiný účet = odhlásit a přihlásit se přes Discord znovu.
-    byId('account-switch').addEventListener('click', () => {
-        closeAccountMenu();
-        openConfirmModal('Změnit účet', 'Budete odhlášeni a můžete se přihlásit jiným Discord účtem.',
-            () => window.logoutDiscord(), false);
-    });
+    byId('account-roblox').addEventListener('click', () => toggleRobloxPanel(byId('account-roblox-panel').classList.contains('hidden')));
+    byId('account-roblox-load').addEventListener('click', loadRobloxAccount);
+    byId('account-logout').addEventListener('click', () => window.logoutDiscord());
     byId('account-overlay').addEventListener('click', event => {
         if (event.target === event.currentTarget) closeAccountMenu();
         const link = event.target.closest('a');

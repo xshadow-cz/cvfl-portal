@@ -187,6 +187,11 @@ export async function loadDiscordSession() {
     return { authenticated: true, user: json.user, roles: json.roles };
 }
 
+export async function apiLinkRoblox() {
+    const result = await requestJSON('/account/roblox', { method: 'POST' });
+    return result.robloxUsername;
+}
+
 export async function apiLogoutDiscord() {
     await requestJSON('/auth/logout', { method: 'POST' });
 }

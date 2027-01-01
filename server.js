@@ -532,6 +532,8 @@ async function initPostgresDatabase() {
                 discord_id TEXT PRIMARY KEY,
                 username TEXT NOT NULL,
                 avatar_hash TEXT,
+                roblox_id TEXT,
+                roblox_username TEXT,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
             CREATE TABLE IF NOT EXISTS discord_user_roles (
@@ -556,6 +558,8 @@ async function initPostgresDatabase() {
                 expires_at TIMESTAMP NOT NULL
             );
         `);
+        await dbClient.query('ALTER TABLE discord_users ADD COLUMN IF NOT EXISTS roblox_id TEXT');
+        await dbClient.query('ALTER TABLE discord_users ADD COLUMN IF NOT EXISTS roblox_username TEXT');
         await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_home_score INT');
         await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_away_score INT');
         await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_status TEXT');
@@ -648,6 +652,8 @@ function initSqliteDatabase() {
         ensureDatabaseColumn('matches', 'forfeit_previous_away_score', 'INTEGER');
         ensureDatabaseColumn('matches', 'forfeit_previous_status', 'TEXT');
         ensureDatabaseColumn('matches', 'forfeit_previous_is_locked', 'BOOLEAN');
+        ensureDatabaseColumn('discord_users', 'roblox_id', 'TEXT');
+        ensureDatabaseColumn('discord_users', 'roblox_username', 'TEXT');
         ensureDatabaseColumn('discord_invites', 'revoked_at', 'DATETIME');
         ensureDatabaseColumn('discord_invites', 'token_encrypted', 'TEXT');
         ensureDatabaseColumn('trainers', 'role', "TEXT NOT NULL DEFAULT 'Coach'");
@@ -1580,7 +1586,7 @@ async function resolveAuthenticatedUser(req) {
     if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     return await dbGet(
-        `SELECT auth_sessions.discord_id, auth_sessions.expires_at, discord_users.username, discord_users.avatar_hash
+        `SELECT auth_sessions.discord_id, auth_sessions.expires_at, discord_users.username, discord_users.avatar_hash, discord_users.roblox_username
          FROM auth_sessions
          JOIN discord_users ON discord_users.discord_id = auth_sessions.discord_id
          WHERE auth_sessions.token_hash = ? AND auth_sessions.expires_at > CURRENT_TIMESTAMP`,
@@ -1642,6 +1648,7 @@ async function requireAuthenticated(req, res, next) {
             discordId: user.discord_id,
             username: user.username,
             avatarHash: user.avatar_hash,
+            robloxUsername: user.roblox_username,
             roles: [...session.roles]
         };
         next();
@@ -1953,6 +1960,7 @@ app.get('/api/auth/me', requireAuthenticated, (req, res) => {
             discordId: req.auth.discordId,
             username: req.auth.username,
             avatarHash: req.auth.avatarHash,
+            robloxUsername: req.auth.robloxUsername,
             isOwner: req.auth.discordId === OWNER_DISCORD_ID
         },
         roles: req.auth.roles
@@ -2182,6 +2190,7 @@ const rolesText = roles => Array.isArray(roles)
 
 // [metoda, cesta, funkce(tělo, shody v cestě) → [nadpis, popis]]
 const AUDIT_ROUTES = [
+    ['POST', /^\/api\/account\/roblox$/, () => ['Propojen Roblox účet přes Bloxlink']],
     ['POST', /^\/api\/teams$/, body => [`Přidán tým „${auditText(body.name)}“`]],
     ['PUT', /^\/api\/teams\/(\d+)$/, (body, [, id]) => [`Upraven tým „${auditText(body.name) || teamName(id)}“`]],
     ['DELETE', /^\/api\/teams\/(\d+)$/, (body, [, id]) => [`Smazán tým „${teamName(id)}“`]],
@@ -2507,6 +2516,52 @@ app.get('/api/referees/:id/avatar', async (req, res) => {
     } catch (err) {
         console.error(`Roblox avatar rozhodčího ${req.params.id} se nepodařilo načíst:`, err.message);
         res.status(502).json({ success: false, error: 'Avatar Roblox se nepodařilo načíst.' });
+    }
+});
+
+// Propojení Discord účtu s Robloxem: uživatel se ověří u Bloxlinku a portál si výsledek načte.
+const BLOXLINK_API_KEY = (process.env.BLOXLINK_API_KEY || '').trim();
+const BLOXLINK_GUILD_ID = (process.env.BLOXLINK_GUILD_ID || '').trim();
+const robloxLinkAttempts = new Map();
+
+// Vrátí ID Roblox účtu, nebo null, když Discord účet u Bloxlinku ověřený není.
+async function fetchBloxlinkRobloxId(discordId) {
+    const response = await fetch(
+        `https://api.blox.link/v4/public/guilds/${encodeURIComponent(BLOXLINK_GUILD_ID)}/discord-to-roblox/${encodeURIComponent(discordId)}`,
+        { headers: { Authorization: BLOXLINK_API_KEY }, signal: AbortSignal.timeout(10000) }
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Bloxlink vrátil stav ${response.status}.`);
+    const robloxId = String((await response.json()).robloxID || '');
+    if (!/^\d+$/.test(robloxId)) throw new Error('Bloxlink vrátil neplatné ID uživatele.');
+    return robloxId;
+}
+
+app.post('/api/account/roblox', async (req, res) => {
+    if (!BLOXLINK_API_KEY || !BLOXLINK_GUILD_ID) {
+        return res.status(503).json({ success: false, error: 'Propojení s Bloxlinkem zatím není nastavené.' });
+    }
+    const { discordId } = req.auth;
+    // Bloxlink má omezený počet dotazů.
+    if (Date.now() - (robloxLinkAttempts.get(discordId) || 0) < 10000) {
+        return res.status(429).json({ success: false, error: 'Chvíli počkejte a zkuste to znovu.' });
+    }
+    robloxLinkAttempts.set(discordId, Date.now());
+    try {
+        const robloxId = await fetchBloxlinkRobloxId(discordId);
+        if (!robloxId) {
+            return res.status(404).json({ success: false, error: 'Bloxlink váš Discord účet zatím nezná. Nejdřív se ověřte na Bloxlinku.' });
+        }
+        const response = await fetch(`https://users.roblox.com/v1/users/${robloxId}`, { signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw new Error(`Roblox vrátil stav ${response.status}.`);
+        const robloxUsername = String((await response.json()).name || '');
+        if (!robloxUsername) throw new Error('Roblox nevrátil jméno uživatele.');
+        await dbRun('UPDATE discord_users SET roblox_id = ?, roblox_username = ? WHERE discord_id = ?',
+            [robloxId, robloxUsername, discordId]);
+        res.json({ success: true, robloxUsername });
+    } catch (err) {
+        console.error('Propojení s Robloxem přes Bloxlink selhalo:', err.message);
+        res.status(502).json({ success: false, error: 'Roblox účet se nepodařilo načíst. Zkuste to později.' });
     }
 });
 

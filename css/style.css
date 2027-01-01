@@ -1286,3 +1286,56 @@ button.account-avatar:hover {
 .account-row:hover .account-row-arrow {
     color: #aefb12;
 }
+
+#account-menu {
+    display: flex;
+    flex-direction: column;
+}
+
+.account-group {
+    margin-top: 1.25rem;
+    border-top: 1px solid #262a33;
+}
+
+.account-group h3 {
+    margin-top: 1.25rem !important;
+}
+
+.account-roblox-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.account-roblox-actions > * {
+    padding: 0.5rem 0.9rem;
+    border: 1px solid #30343b;
+    border-radius: 0.5rem;
+    color: #f3f4f6;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.account-roblox-actions > :hover {
+    border-color: #aefb12;
+    color: #aefb12;
+}
+
+#account-logout {
+    flex: none;
+    margin-top: auto;
+    padding: 0.8rem;
+    border: 1px solid rgba(243, 51, 50, 0.45);
+    border-radius: 0.6rem;
+    color: #f87171;
+    font-weight: 700;
+}
+
+#account-logout:hover {
+    background: rgba(243, 51, 50, 0.15);
+}
+
+#account-menu section:last-of-type {
+    margin-bottom: 2rem;
+}

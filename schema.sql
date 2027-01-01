@@ -190,6 +190,8 @@ CREATE TABLE IF NOT EXISTS discord_users (
     discord_id TEXT PRIMARY KEY,
     username TEXT NOT NULL,
     avatar_hash TEXT,
+    roblox_id TEXT,
+    roblox_username TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
