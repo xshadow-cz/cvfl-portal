@@ -156,13 +156,12 @@ Delegate access; match records retain their historical text.
 3. The user opens the portal and selects “Přihlásit přes Discord”. OAuth
    authenticates the exact Discord account ID; the portal finds that ID in the
    synchronized referee table.
-4. A referee registration is accepted for a first sign-in without a separate
-   portal invite. The portal creates the Discord account/session and grants the
-   Referee role. The Delegate role is included only when the portal checkbox is
-   enabled.
-5. On later visits, the existing secure session cookie is reused until logout,
-   expiry, or access removal. If the Discord ID does not match the bot record,
-   the user still needs the normal Admin-issued portal invite/role assignment.
+4. Anyone can sign in with Discord. The portal creates the account and session,
+   and grants the Referee role when the ID is in the referee table. The Delegate
+   role is included only when the portal checkbox is enabled.
+5. On later visits, the existing secure session cookie is reused until logout or
+   expiry. If the Discord ID does not match the bot record, the user has no role
+   until an Admin assigns one.
 
-The OAuth callback, state-cookie validation, one-time invite claiming, and
-session-cookie logic are unchanged by referee synchronization.
+The OAuth callback, state-cookie validation and session-cookie logic are
+unchanged by referee synchronization.

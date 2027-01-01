@@ -87,7 +87,7 @@ function getTabPath(tabId) {
 function canAccessTab(tabId) {
     const roles = state.availableRoles;
     if (tabId === 'matches') return roles.some(role => MATCHES_ROLES.includes(role));
-    if (['dashboard', 'competitions', 'teams', 'club', 'career', 'honours', 'store'].includes(tabId)) return roles.length > 0;
+    if (['dashboard', 'competitions', 'teams', 'club', 'career', 'honours', 'store'].includes(tabId)) return true;
     if (tabId === 'referees') {
         return isRozhodciSite()
             ? roles.some(role => REFEREE_MANAGEMENT_ROLES.includes(role))
@@ -236,7 +236,14 @@ export function setupSectionNavigation() {
         document.getElementById('nav-admin')?.classList.remove('hidden');
         return;
     }
-    if (!isRozhodciSite()) return;
+    if (!isRozhodciSite()) {
+        // Delegace vidí jen účty s přidělenou rolí.
+        if (!state.availableRoles.length) {
+            document.getElementById('nav-referees')?.remove();
+            document.getElementById('bottom-nav-referees')?.remove();
+        }
+        return;
+    }
     ['nav-competitions', 'bottom-nav-competitions', 'nav-teams', 'bottom-nav-teams',
         'nav-club', 'bottom-nav-club', 'nav-career', 'bottom-nav-career'].forEach(id => {
         document.getElementById(id)?.remove();

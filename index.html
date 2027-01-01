@@ -584,21 +584,7 @@
 
             <section class="admin-section space-y-4 role-perm-admin">
                 <h2><i class="fa-brands fa-discord"></i> Discord účty a přístupy</h2>
-                <p class="text-xs text-gray-400">Každá pozvánka je jedinečná, platí 7 dní a lze ji použít jen jednou. Discord účet lze zaregistrovat pouze jednou.</p>
-                <form onsubmit="createDiscordInvite(event)" class="admin-subsection space-y-3">
-                    <h3>Vytvořit jednorázový odkaz</h3>
-                    <div id="admin-discord-invite-role-options" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
-                    <button type="submit" class="px-4 py-2 bg-[#5865f2] text-white font-black rounded-lg"><i class="fa-solid fa-link mr-1"></i> Vytvořit pozvánku</button>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input id="admin-discord-invite-link" type="text" readonly aria-label="Jednorázový odkaz na přihlášení" class="hidden flex-1 bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white font-mono text-xs">
-                        <button id="admin-discord-invite-copy" type="button" onclick="copyDiscordInviteLink()" class="hidden px-4 py-2 bg-[#1e307d] text-white font-bold rounded-lg">Kopírovat odkaz</button>
-                    </div>
-                </form>
-                <div class="admin-subsection space-y-2">
-                    <h3>Nepoužité pozvánky</h3>
-                    <div class="mb-2 flex justify-end"><button type="button" onclick="refreshDiscordInvites()" class="rounded bg-[#1e307d] px-3 py-1.5 text-xs font-bold text-white"><i class="fa-solid fa-rotate mr-1"></i> Obnovit</button></div>
-                    <div id="admin-discord-invite-list" class="space-y-2"></div>
-                </div>
+                <p class="text-xs text-gray-400">Přihlásit přes Discord se může kdokoliv. Nový účet nemá žádnou roli, dokud mu ji nepřidělíte.</p>
                 <form id="admin-discord-user-form" onsubmit="saveDiscordUserRoles(event)" class="admin-subsection space-y-3">
                     <h3>Změnit role existujícího účtu</h3>
                     <input id="admin-discord-user-id" type="text" inputmode="numeric" pattern="[0-9]{17,20}" required oninput="invalidateDiscordUserLookup()" onkeydown="handleDiscordUserIdKeydown(event)" placeholder="Discord User ID (17–20 číslic)" class="w-full sm:max-w-md bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-mono">

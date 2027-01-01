@@ -194,11 +194,7 @@ import {
     invalidateDiscordUserLookup,
     deleteDiscordUserFromDatabase,
     saveDiscordUserRoles,
-    createDiscordInvite,
-    copyDiscordInviteLink,
-    revokeDiscordInvite,
     filterDiscordUsers,
-    refreshDiscordInvites,
     revokeDiscordUserAccess,
     updateAdminStats
 } from './admin.js';
@@ -484,11 +480,7 @@ Object.assign(window, {
     invalidateDiscordUserLookup,
     deleteDiscordUserFromDatabase,
     saveDiscordUserRoles,
-    createDiscordInvite,
-    copyDiscordInviteLink,
-    revokeDiscordInvite,
     filterDiscordUsers,
-    refreshDiscordInvites,
     revokeDiscordUserAccess,
     updateAdminStats
 });
@@ -497,7 +489,6 @@ async function logoutDiscord() {
     try {
         await apiLogoutDiscord();
         clearStateCache();
-        sessionStorage.removeItem('cvfl_invite_code');
         window.location.reload();
     } catch (error) {
         showToast(`Odhlášení se nepodařilo: ${error.message}`, true);
@@ -519,7 +510,6 @@ function handleSessionRevoked() {
     state.currentUser = null;
     state.availableRoles = [];
     state.unsavedChangesGuard = false;
-    sessionStorage.removeItem('cvfl_invite_code');
 
     const authGate = document.getElementById('auth-gate-overlay');
     const authError = document.getElementById('auth-gate-error');
@@ -546,12 +536,11 @@ function handleSessionRevoked() {
 window.handleSessionRevoked = handleSessionRevoked;
 
 // Přihlašovací odkaz; returnTo vrátí uživatele na subdoménu, ze které přišel
-function getLoginUrl(inviteCode = null) {
+function getLoginUrl() {
     const params = new URLSearchParams();
     if (isAdminSite()) params.set('returnTo', 'admin');
     if (isKomiseSite()) params.set('returnTo', 'komise');
     if (isRozhodciSite()) params.set('returnTo', 'rozhodci');
-    if (inviteCode) params.set('invite', inviteCode);
     const query = params.toString();
     return `${getApiOrigin()}/api/auth/discord${query ? `?${query}` : ''}`;
 }
@@ -873,12 +862,6 @@ async function initializeApp() {
     authMessage.textContent = 'Kontroluji bezpečné připojení k portálu.';
     loginLink.href = getLoginUrl();
     const authErrors = {
-        invite_invalid: 'Odkaz na pozvánku není platný.',
-        invite_expired: 'Tato pozvánka již není platná nebo už byla použita.',
-        discord_already_registered: 'Tento Discord účet už je v portálu zaregistrován.',
-        invite_required: 'Nový účet lze zaregistrovat pouze přes jednorázový odkaz od vedení ligy.',
-        invite_roles_invalid: 'Pozvánka obsahuje neplatné role. Požádejte o nový odkaz.',
-        access_revoked: 'Tomuto Discord účtu byl odebrán přístup.',
         discord_state: 'Ověření přihlášení se nezdařilo. Zkuste odkaz otevřít znovu.',
         discord_login: 'Přihlášení přes Discord se nezdařilo. Zkuste to znovu.'
     };
@@ -887,26 +870,10 @@ async function initializeApp() {
     if (authErrorCode) {
         authError.textContent = authErrors[authErrorCode] || authErrors.discord_login;
         authError.classList.remove('hidden');
-        if (['invite_invalid', 'invite_expired', 'discord_already_registered', 'invite_roles_invalid'].includes(authErrorCode)) {
-            sessionStorage.removeItem('cvfl_invite_code');
-        }
     }
-
-    // --- OPRAVA PRO POZVÁNKY ---
-    // Zjištění, zda je v URL kód pozvánky (?invite=...) a uložení do sessionStorage
-    let inviteCode = urlParams.get('invite');
-    if (inviteCode) {
-        sessionStorage.setItem('cvfl_invite_code', inviteCode);
-    } else {
-        inviteCode = sessionStorage.getItem('cvfl_invite_code');
-    }
-
-    // Sestavení správného přihlašovacího odkazu včetně pozvánky, pokud existuje
-    loginLink.href = getLoginUrl(inviteCode);
-    // ---------------------------
 
     // Uložené přihlášení: portál se ukáže hned a ověří se až na pozadí.
-    const cached = authErrorCode || inviteCode ? null : readCachedSession();
+    const cached = authErrorCode ? null : readCachedSession();
     if (cached && !getAccessDeniedMessage(cached.roles)) {
         state.currentUser = cached.user;
         state.availableRoles = cached.roles;
@@ -950,9 +917,7 @@ async function initializeApp() {
     loginLink.classList.add('hidden');
     state.currentUser = session.user;
     state.availableRoles = session.roles;
-    sessionStorage.removeItem('cvfl_invite_code');
     urlParams.delete('authError');
-    urlParams.delete('invite');
     const remainingQuery = urlParams.toString();
     window.history.replaceState(
         window.history.state,
@@ -960,13 +925,6 @@ async function initializeApp() {
         `${window.location.pathname}${remainingQuery ? `?${remainingQuery}` : ''}${window.location.hash}`
     );
     logoutButton.classList.remove('hidden');
-    if (state.availableRoles.length === 0) {
-        clearStateCache();
-        authTitle.textContent = 'Přístup čeká na schválení';
-        authMessage.textContent =
-            `Účet ${session.user.username} (${session.user.discordId}) zatím nemá přidělenou žádnou roli. Požádejte vedení ligy o přístup.`;
-        return;
-    }
     const denied = getAccessDeniedMessage(state.availableRoles);
     if (denied) {
         clearStateCache();

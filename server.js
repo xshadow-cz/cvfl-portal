@@ -37,12 +37,6 @@ if (!Number.isInteger(REFEREE_BOT_SYNC_INTERVAL_MS) ||
     throw new Error('REFEREE_BOT_SYNC_INTERVAL_MS musí být celé číslo mezi 10000 a 86400000.');
 }
 
-function getDiscordApiOrigin() {
-    return new URL(
-        process.env.DISCORD_REDIRECT_URI || 'https://portal.cvfl.cz/api/auth/discord/callback'
-    ).origin;
-}
-
 const playerSyncStatus = {
     enabled: Boolean(PLAYER_BOT_API_URL && PLAYER_BOT_API_TOKEN),
     lastAttemptAt: null,
@@ -1129,7 +1123,6 @@ function applyRefereeSyncPlanSqlite(referees) {
                         "DELETE FROM discord_user_roles WHERE discord_id = ? AND role IN ('Referee', 'Delegate')",
                         [item.oldDiscordId]
                     );
-                    pruneRolelessAccount(item.oldDiscordId);
                 }
             } else {
                 run(
@@ -1166,7 +1159,6 @@ function applyRefereeSyncPlanSqlite(referees) {
                 "DELETE FROM discord_user_roles WHERE discord_id = ? AND role IN ('Referee', 'Delegate')",
                 [referee.discord_id]
             );
-            pruneRolelessAccount(referee.discord_id);
         }
 
         return { syncedReferees: plan.updates.length, removedReferees: plan.removed.length };
@@ -1176,18 +1168,6 @@ function applyRefereeSyncPlanSqlite(referees) {
     authVersion++;
     return result;
 
-    function pruneRolelessAccount(discordId) {
-        if (!discordId || discordId === OWNER_DISCORD_ID) return;
-        const remainingRoles = get(
-            'SELECT COUNT(*) AS count FROM discord_user_roles WHERE discord_id = ?',
-            [discordId]
-        );
-        if (Number(remainingRoles.count) === 0) {
-            run('DELETE FROM auth_sessions WHERE discord_id = ?', [discordId]);
-            run('UPDATE referees SET discord_id = NULL WHERE discord_id = ?', [discordId]);
-            run('DELETE FROM discord_users WHERE discord_id = ?', [discordId]);
-        }
-    }
 }
 
 async function synchronizeRefereesFromBot() {
@@ -1415,40 +1395,6 @@ function getSessionSecret() {
     return process.env.SESSION_SECRET || 'cvfl_portal_fallback_secret_key_32bytes_long!';
 }
 
-function encryptInviteToken(token) {
-    const key = crypto.createHash('sha256').update(getSessionSecret()).digest();
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-    const ciphertext = Buffer.concat([cipher.update(token, 'utf8'), cipher.final()]);
-    return [iv, cipher.getAuthTag(), ciphertext].map(part => part.toString('hex')).join(':');
-}
-
-function decryptInviteToken(encryptedToken) {
-    const [ivHex, tagHex, ciphertextHex] = String(encryptedToken).split(':');
-    if (!/^[a-f0-9]{24}$/.test(ivHex || '') ||
-        !/^[a-f0-9]{32}$/.test(tagHex || '') ||
-        !/^[a-f0-9]{128}$/.test(ciphertextHex || '')) {
-        throw new Error('Uložená pozvánka má neplatný formát.');
-    }
-    const key = crypto.createHash('sha256').update(getSessionSecret()).digest();
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
-    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-    return Buffer.concat([
-        decipher.update(Buffer.from(ciphertextHex, 'hex')),
-        decipher.final()
-    ]).toString('utf8');
-}
-
-// Po změně SESSION_SECRET staré pozvánky rozšifrovat nejdou; seznam se kvůli nim nesmí rozbít.
-function readInviteUrl(encryptedToken) {
-    if (!encryptedToken) return null;
-    try {
-        return new URL(`/api/auth/discord?invite=${decryptInviteToken(encryptedToken)}`, getDiscordApiOrigin()).toString();
-    } catch {
-        return null;
-    }
-}
-
 function createSignedState(stateValue) {
     const signature = crypto.createHmac('sha256', getSessionSecret()).update(stateValue).digest('hex');
     return `${stateValue}.${signature}`;
@@ -1507,20 +1453,6 @@ function resolveRoles(validRoles, assigned, referee) {
     return roles;
 }
 
-async function pruneRolelessDiscordAccount(discordId, transactionClient = null) {
-    if (!discordId || discordId === OWNER_DISCORD_ID) return;
-    const remainingRoles = await dbGet(
-        'SELECT COUNT(*) AS count FROM discord_user_roles WHERE discord_id = ?',
-        [discordId],
-        transactionClient
-    );
-    if (Number(remainingRoles.count) === 0) {
-        await dbRun('DELETE FROM auth_sessions WHERE discord_id = ?', [discordId], transactionClient);
-        await dbRun('UPDATE referees SET discord_id = NULL WHERE discord_id = ?', [discordId], transactionClient);
-        await dbRun('DELETE FROM discord_users WHERE discord_id = ?', [discordId], transactionClient);
-    }
-}
-
 async function syncRegisteredDelegateRole(discordId, isDelegate, transactionClient = null) {
     if (!discordId) return;
     const account = await dbGet(
@@ -1542,7 +1474,6 @@ async function syncRegisteredDelegateRole(discordId, isDelegate, transactionClie
         [discordId, 'Delegate'],
         transactionClient
     );
-    await pruneRolelessDiscordAccount(discordId, transactionClient);
 }
 
 async function syncRegisteredRefereeRole(discordId, isRegistered, transactionClient = null) {
@@ -1566,7 +1497,6 @@ async function syncRegisteredRefereeRole(discordId, isRegistered, transactionCli
         [discordId, 'Referee'],
         transactionClient
     );
-    await pruneRolelessDiscordAccount(discordId, transactionClient);
 }
 
 async function removeRefereeRoles(discordId, transactionClient = null) {
@@ -1576,7 +1506,6 @@ async function removeRefereeRoles(discordId, transactionClient = null) {
         [discordId],
         transactionClient
     );
-    await pruneRolelessDiscordAccount(discordId, transactionClient);
 }
 
 async function resolveAuthenticatedUser(req) {
@@ -1658,6 +1587,11 @@ async function requireAuthenticated(req, res, next) {
     }
 }
 
+function requireAnyRole(req, res, next) {
+    if (req.auth.roles.length) return next();
+    return res.status(403).json({ success: false, error: 'Pro tuto akci nemáte přidělenou roli.' });
+}
+
 function requireRoles(...roles) {
     return (req, res, next) => {
         if (roles.some(role => req.auth.roles.includes(role))) return next();
@@ -1736,23 +1670,7 @@ app.get('/api/auth/discord', async (req, res) => {
             error: 'Doména Discord callbacku se musí shodovat s doménou API, aby šlo bezpečně ověřit přihlášení.'
         });
     }
-    const inviteToken = typeof req.query.invite === 'string' ? req.query.invite : '';
-    if (inviteToken && !/^[a-f0-9]{64}$/.test(inviteToken)) {
-        return res.redirect(authErrorUrl('invite_invalid', returnTo));
-    }
-    if (inviteToken) {
-        try {
-            const invite = await dbGet(
-                "SELECT token_hash FROM discord_invites WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP",
-                [crypto.createHash('sha256').update(inviteToken).digest('hex')]
-            );
-            if (!invite) return res.redirect(authErrorUrl('invite_expired', returnTo));
-        } catch (err) {
-            console.error('Pozvánku se nepodařilo ověřit:', err);
-            return res.redirect(authErrorUrl('discord_login', returnTo));
-        }
-    }
-    const oauthState = `${crypto.randomBytes(32).toString('hex')}~${inviteToken}~${returnTo || ''}`;
+    const oauthState = `${crypto.randomBytes(32).toString('hex')}~~${returnTo || ''}`;
     res.setHeader('Set-Cookie', `cvfl_oauth_state_v2=${createSignedState(oauthState)}; ${oauthStateCookieOptions(600, req)}`);
     const authorizeUrl = new URL('https://discord.com/oauth2/authorize');
     authorizeUrl.search = new URLSearchParams({
@@ -1780,7 +1698,6 @@ app.get('/api/auth/discord/callback', async (req, res) => {
     if (!validState) {
         return res.redirect(authErrorUrl('discord_state'));
     }
-    const inviteToken = stateParts[1] || '';
     try {
         const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
             method: 'POST',
@@ -1808,100 +1725,27 @@ app.get('/api/auth/discord/callback', async (req, res) => {
         }
 
         const discordUsername = normalizeDiscordUsername(profile.global_name || profile.username);
-        const existingUser = profile.id === OWNER_DISCORD_ID
-            ? { discord_id: profile.id, username: discordUsername }
-            : await dbGet('SELECT discord_id, username FROM discord_users WHERE discord_id = ?', [profile.id]);
-            
-        const refereeRegistration = await dbGet(
-            'SELECT is_delegate FROM referees WHERE discord_id = ?',
-            [profile.id]
-        );
-        const isUnclaimedPlaceholder = existingUser?.username === `Discord user ${profile.id}`;
-        if (inviteToken && existingUser && !isUnclaimedPlaceholder) throw new Error('discord_already_registered');
-        if (!inviteToken && (!existingUser || isUnclaimedPlaceholder) && !refereeRegistration) {
-            throw new Error('invite_required');
-        }
-        
-        const userRoles = await availableRolesFor(profile.id);
-        if (!inviteToken && profile.id !== OWNER_DISCORD_ID && userRoles.length === 0 && !refereeRegistration) {
-            throw new Error('access_revoked');
-        }
-
-        if (inviteToken) {
-            const inviteHash = crypto.createHash('sha256').update(inviteToken).digest('hex');
-            const invite = await dbGet(
-                "SELECT roles_json FROM discord_invites WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP",
-                [inviteHash]
+        await withDatabaseTransaction(async transactionClient => {
+            await dbRun(
+                `INSERT INTO discord_users (discord_id, username, avatar_hash)
+                 VALUES (?, ?, ?)
+                 ON CONFLICT(discord_id) DO UPDATE SET
+                    username = EXCLUDED.username,
+                    avatar_hash = EXCLUDED.avatar_hash,
+                    updated_at = CURRENT_TIMESTAMP`,
+                [profile.id, discordUsername, profile.avatar || null],
+                transactionClient
             );
-            if (!invite) throw new Error('invite_expired');
-            const roles = JSON.parse(invite.roles_json);
-            const assignableRoles = await getAssignableRoles();
-            const rolesToAssign = [...new Set(roles)].filter(
-                role => assignableRoles.has(role) && !['Delegate', 'Referee'].includes(role)
+            const referee = await dbGet(
+                'SELECT is_delegate FROM referees WHERE discord_id = ?',
+                [profile.id],
+                transactionClient
             );
-            const currentRefereeRegistration = await dbGet('SELECT is_delegate FROM referees WHERE discord_id = ?', [profile.id]);
-            if (currentRefereeRegistration && assignableRoles.has('Referee')) rolesToAssign.push('Referee');
-            if (currentRefereeRegistration?.is_delegate && assignableRoles.has('Delegate')) rolesToAssign.push('Delegate');
-            if (!rolesToAssign.length) throw new Error('invite_roles_invalid');
-
-            await withDatabaseTransaction(async transactionClient => {
-                const claimedInvite = await dbRun(
-                    "UPDATE discord_invites SET used_at = CURRENT_TIMESTAMP WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP",
-                    [inviteHash],
-                    transactionClient
-                );
-                if (!claimedInvite.changes) throw new Error('invite_expired');
-                if (isUnclaimedPlaceholder) {
-                    await dbRun(
-                        `UPDATE discord_users SET username = ?, avatar_hash = ?, updated_at = CURRENT_TIMESTAMP
-                         WHERE discord_id = ?`,
-                        [discordUsername, profile.avatar || null, profile.id],
-                        transactionClient
-                    );
-                    await dbRun('DELETE FROM discord_user_roles WHERE discord_id = ?', [profile.id], transactionClient);
-                } else {
-                    await dbRun(
-                        `INSERT INTO discord_users (discord_id, username, avatar_hash)
-                         VALUES (?, ?, ?)`,
-                        [profile.id, discordUsername, profile.avatar || null],
-                        transactionClient
-                    );
-                }
-                await dbRun(
-                    'UPDATE discord_invites SET used_by = ? WHERE token_hash = ?',
-                    [profile.id, inviteHash],
-                    transactionClient
-                );
-                for (const role of rolesToAssign) {
-                    await dbRun('INSERT INTO discord_user_roles (discord_id, role) VALUES (?, ?)', [profile.id, role], transactionClient);
-                }
-            });
-        } else {
-            await withDatabaseTransaction(async transactionClient => {
-                await dbRun(
-                    `INSERT INTO discord_users (discord_id, username, avatar_hash)
-                     VALUES (?, ?, ?)
-                     ON CONFLICT(discord_id) DO UPDATE SET
-                        username = EXCLUDED.username,
-                        avatar_hash = EXCLUDED.avatar_hash,
-                        updated_at = CURRENT_TIMESTAMP`,
-                    [profile.id, discordUsername, profile.avatar || null],
-                    transactionClient
-                );
-                const currentRefereeRegistration = await dbGet(
-                    'SELECT is_delegate FROM referees WHERE discord_id = ?',
-                    [profile.id],
-                    transactionClient
-                );
-                if ((!existingUser || isUnclaimedPlaceholder) && !currentRefereeRegistration) {
-                    throw new Error('invite_required');
-                }
-                if (currentRefereeRegistration) {
-                    await syncRegisteredRefereeRole(profile.id, true, transactionClient);
-                    await syncRegisteredDelegateRole(profile.id, Boolean(currentRefereeRegistration.is_delegate), transactionClient);
-                }
-            });
-        }
+            if (referee) {
+                await syncRegisteredRefereeRole(profile.id, true, transactionClient);
+                await syncRegisteredDelegateRole(profile.id, Boolean(referee.is_delegate), transactionClient);
+            }
+        });
         await dbRun('DELETE FROM auth_sessions WHERE expires_at <= CURRENT_TIMESTAMP');
         const sessionToken = crypto.randomBytes(32).toString('hex');
         const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
@@ -1920,12 +1764,7 @@ app.get('/api/auth/discord/callback', async (req, res) => {
         res.redirect(`${getAuthReturnOrigin(returnTo)}/`);
     } catch (err) {
         console.error('Chyba během Discord OAuth přihlášení:', err);
-        const supportedErrors = new Set([
-            'discord_already_registered', 'invite_required', 'invite_expired',
-            'invite_roles_invalid', 'access_revoked'
-        ]);
-        const code = supportedErrors.has(err.message) ? err.message : 'discord_login';
-        res.redirect(authErrorUrl(code, returnTo));
+        res.redirect(authErrorUrl('discord_login', returnTo));
     }
 });
 
@@ -2237,8 +2076,6 @@ const AUDIT_ROUTES = [
         `Soutěž „${AUDIT_COMPETITIONS[body.section] || auditText(body.section, 40)}“ je nyní ${body.visible ? 'viditelná' : 'skrytá'} na portálu`
     ]],
     ['PUT', /^\/api\/maintenance$/, body => [`Režim údržby ${body.enabled ? 'zapnut' : 'vypnut'}`, auditText(body.notice, 500)]],
-    ['POST', /^\/api\/admin\/discord-invites$/, body => ['Vytvořena pozvánka do portálu', rolesText(body.roles) ? `Role: ${rolesText(body.roles)}` : '']],
-    ['DELETE', /^\/api\/admin\/discord-invites\/[^/]+$/, () => ['Zrušena nepoužitá pozvánka do portálu']],
     ['PUT', /^\/api\/admin\/discord-users\/([^/]+)\/roles$/, (body, [, discordId]) => [
         `Změněna oprávnění účtu (Discord ID ${discordId})`,
         rolesText(body.roles) ? `Nová oprávnění: ${rolesText(body.roles)}` : 'Účet nemá žádná oprávnění'
@@ -2676,79 +2513,6 @@ app.get('/api/admin/discord-users/:discordId', requireRoles('Admin'), async (req
     }
 });
 
-app.post('/api/admin/discord-invites', requireRoles('Admin'), async (req, res) => {
-    try {
-        const roles = await validateAssignedRoles(req.body.roles);
-        if (!roles || roles.length === 0 || roles.some(role => ['Delegate', 'Referee'].includes(role))) {
-            return res.status(400).json({ success: false, error: 'Vyberte alespoň jednu platnou roli.' });
-        }
-        const token = crypto.randomBytes(32).toString('hex');
-        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-        const encryptedToken = encryptInviteToken(token);
-        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-            .toISOString().replace('T', ' ').slice(0, 19);
-        await dbRun(
-            'INSERT INTO discord_invites (token_hash, token_encrypted, roles_json, expires_at, created_by) VALUES (?, ?, ?, ?, ?)',
-            [tokenHash, encryptedToken, JSON.stringify(roles), expiresAt, req.auth.discordId]
-        );
-        
-        const baseUrl = getDiscordApiOrigin();
-        const inviteUrl = new URL(`/api/auth/discord?invite=${token}`, baseUrl).toString();
-
-        res.status(201).json({ success: true, inviteUrl, expiresAt });
-    } catch (err) {
-        res.status(500).json({ success: false, error: 'Pozvánku se nepodařilo vytvořit.' });
-    }
-});
-
-app.get('/api/admin/discord-invites', requireRoles('Admin'), async (req, res) => {
-    try {
-        const invites = await cachedQuery('discordInvites', ['discord_invites'], () => dbAll(
-            `SELECT token_hash AS id, token_encrypted AS "tokenEncrypted", roles_json AS "rolesJson",
-                    expires_at AS "expiresAt", created_at AS "createdAt"
-             FROM discord_invites
-             WHERE used_at IS NULL AND revoked_at IS NULL
-             ORDER BY created_at DESC`
-        ));
-        res.json({
-            success: true,
-            // Vypršené pozvánky maže hodinový úklid, do té doby se jen nezobrazují.
-            data: invites.map(invite => ({
-                id: invite.id,
-                expiresAt: invite.expiresAt,
-                createdAt: invite.createdAt,
-                roles: JSON.parse(invite.rolesJson),
-                inviteUrl: readInviteUrl(invite.tokenEncrypted),
-                expired: (invite.expiresAt instanceof Date
-                    ? invite.expiresAt
-                    : new Date(`${String(invite.expiresAt).replace(' ', 'T')}Z`)) <= new Date()
-            })).filter(invite => !invite.expired)
-        });
-    } catch (err) {
-        res.status(500).json({ success: false, error: err.message });
-    }
-});
-
-app.delete('/api/admin/discord-invites/:id', requireRoles('Admin'), async (req, res) => {
-    try {
-        const inviteId = req.params.id;
-        if (!/^[a-f0-9]{64}$/.test(inviteId)) {
-            return res.status(400).json({ success: false, error: 'Pozvánka nebyla nalezena.' });
-        }
-        const result = await dbRun(
-            `UPDATE discord_invites SET revoked_at = CURRENT_TIMESTAMP
-             WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL`,
-            [inviteId]
-        );
-        if (!result.changes) {
-            return res.status(404).json({ success: false, error: 'Nepoužitá pozvánka nebyla nalezena.' });
-        }
-        res.json({ success: true });
-    } catch (err) {
-        res.status(500).json({ success: false, error: 'Pozvánku se nepodařilo zrušit.' });
-    }
-});
-
 app.put('/api/admin/discord-users/:discordId/roles', requireRoles('Admin'), async (req, res) => {
     try {
         const { discordId } = req.params;
@@ -2771,13 +2535,8 @@ app.put('/api/admin/discord-users/:discordId/roles', requireRoles('Admin'), asyn
             for (const role of effectiveRoles) {
                 await dbRun('INSERT INTO discord_user_roles (discord_id, role) VALUES (?, ?)', [discordId, role], transactionClient);
             }
-            if (effectiveRoles.size === 0) {
-                await dbRun('DELETE FROM auth_sessions WHERE discord_id = ?', [discordId], transactionClient);
-                await dbRun('UPDATE referees SET discord_id = NULL WHERE discord_id = ?', [discordId], transactionClient);
-                await dbRun('DELETE FROM discord_users WHERE discord_id = ?', [discordId], transactionClient);
-            }
         });
-        res.json({ success: true, deleted: effectiveRoles.size === 0, roles: [...effectiveRoles] });
+        res.json({ success: true, roles: [...effectiveRoles] });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
@@ -3078,10 +2837,6 @@ app.get('/api/referees/profile', async (req, res) => {
 });
 
 app.get('/api/state', async (req, res) => {
-    // Uživatel bez role nemá přístup; klient podle 401 ukončí relaci.
-    if (!req.auth.roles.length) {
-        return res.status(401).json({ success: false, error: 'Přístup k portálu byl odebrán.' });
-    }
     try {
         const {
             teamsRaw, stadiumsRaw, playersRaw, trainersRaw, refereesRaw, allMatchesRaw,
@@ -3242,6 +2997,17 @@ app.get('/api/state', async (req, res) => {
             reason: d.reason,
             dateAdded: d.created_at
         }));
+
+        // Přihlásit se může kdokoliv: účtům bez role se neposílají interní údaje.
+        if (!req.auth.roles.length) {
+            for (const player of players) delete player.discordId;
+            for (const match of matches) {
+                Object.assign(match, {
+                    recorder: null, delegateReview: null, delegateAlertRefMgr: false,
+                    punishmentStatement: null, sendStatementToDK: false, checks: {}
+                });
+            }
+        }
 
         const payload = {
             teams,
@@ -3512,7 +3278,7 @@ app.delete('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
     }
 });
 
-app.get('/api/players', async (req, res) => {
+app.get('/api/players', requireAnyRole, async (req, res) => {
     try {
         const rows = await cachedQuery('playersByNick', ['players'], () =>
             dbAll('SELECT * FROM players ORDER BY roblox_nick ASC'));
@@ -3637,7 +3403,7 @@ app.delete('/api/referees/:id', requireRoles('Admin', 'Referee_Manager'), async 
     });
 });
 
-app.get('/api/matches', async (req, res) => {
+app.get('/api/matches', requireAnyRole, async (req, res) => {
     try {
         const rows = await loadMatchRows();
         res.json({ success: true, data: rows });
@@ -4485,13 +4251,6 @@ function startConfiguredSyncs() {
         console.warn('[CVFL Referee Sync] Synchronizace je vypnutá: nastavte REFEREE_BOT_API_URL a REFEREE_BOT_API_TOKEN.');
     }
 }
-
-const inviteCleanupTimer = setInterval(() => {
-    if (!isDatabaseReady) return;
-    dbRun('DELETE FROM discord_invites WHERE expires_at <= CURRENT_TIMESTAMP')
-        .catch(error => console.error('Vypršené pozvánky se nepodařilo odebrat:', error.message));
-}, 60 * 60 * 1000);
-inviteCleanupTimer.unref();
 
 app.listen(PORT, () => {
     if (hasDiscordOAuthConfig() && !process.env.SESSION_SECRET) {

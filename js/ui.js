@@ -239,11 +239,7 @@ export function getFriendlyErrorMessage(error) {
         return 'Operaci se nepodařilo dokončit. Zkuste to znovu.';
     }
     const userMessages = {
-        discord_state: 'Ověření přihlášení se nezdařilo. Zkuste to znovu.',
-        invite_expired: 'Pozvánka už není platná. Požádejte o novou.',
-        invite_invalid: 'Odkaz na pozvánku není platný.',
-        invite_required: 'Pro registraci potřebujete platnou pozvánku.',
-        access_revoked: 'Tomuto účtu byl odebrán přístup.'
+        discord_state: 'Ověření přihlášení se nezdařilo. Zkuste to znovu.'
     };
     if (userMessages[message]) return userMessages[message];
     if (/^[a-z][a-z0-9_]{2,}$/.test(message) || message.length > 180) {

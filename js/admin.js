@@ -18,13 +18,12 @@ import {
 import {
     apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTrainer, apiCreateTeam,
     apiUpdateTeam, apiDeleteTeam, apiCreateStadium, apiDeleteStadium, getStadiumImageUrl, apiGetStadiumImages, apiGetDiscordUsers, apiSetDiscordUserRoles,
-    apiCreateDiscordInvite, apiRevokeDiscordUserAccess, apiGetDiscordInvites, apiRevokeDiscordInvite,
+    apiRevokeDiscordUserAccess, 
     apiGetDiscordUser,
     apiSetCompetitionVisibility
 } from './api.js';
 
 let discordUserAccounts = [];
-let unusedDiscordInvites = [];
 let loadedDiscordUserId = null;
 
 // Skupina o titul a skupina o udržení se zakládají samostatně, ale patří do soutěže CVFL 1. Liga
@@ -338,10 +337,8 @@ export function renderAdmin() {
 
 export async function renderDiscordRoleManagement() {
     const options = document.getElementById('admin-discord-role-options');
-    const inviteOptions = document.getElementById('admin-discord-invite-role-options');
     const list = document.getElementById('admin-discord-user-list');
-    const inviteList = document.getElementById('admin-discord-invite-list');
-    if (!options || !inviteOptions || !list || !inviteList) return;
+    if (!options || !list) return;
 
     const roles = [
         ['Admin', 'Vedení Ligy'],
@@ -351,31 +348,20 @@ export async function renderDiscordRoleManagement() {
         ['Referee', 'Rozhodčí'],
         ...teamsData.map(team => [`Team_Manager_${team.id}`, `Vedoucí Mužstva — ${escapeTeamName(getTeamShortName(team))}`])
     ];
-    const renderOptions = (field) => roles
-        .filter(([role]) => field !== 'invite' || !['Delegate', 'Referee'].includes(role))
+    options.innerHTML = roles
         .map(([role, label]) => `
         <label class="admin-role-option flex items-center gap-2">
-            <input type="checkbox" data-discord-role="${role}" data-role-field="${field}" class="accent-[#5865f2] w-4 h-4">
+            <input type="checkbox" data-discord-role="${role}" data-role-field="edit" class="accent-[#5865f2] w-4 h-4">
             <span>${escapeHtml(label)}</span>
         </label>
     `).join('');
-    options.innerHTML = renderOptions('edit');
-    inviteOptions.innerHTML = renderOptions('invite');
 
-    const results = await Promise.allSettled([apiGetDiscordUsers(), apiGetDiscordInvites()]);
-    if (results[0].status === 'fulfilled') {
-        discordUserAccounts = results[0].value;
+    try {
+        discordUserAccounts = await apiGetDiscordUsers();
         renderDiscordUsers();
-    } else {
-        list.innerHTML = `<p class="p-3 text-xs text-red-400">Seznam účtů se nepodařilo načíst: ${escapeHtml(results[0].reason.message)}</p>`;
-        showToast(`Discord účty se nepodařilo načíst: ${results[0].reason.message}`, true);
-    }
-    if (results[1].status === 'fulfilled') {
-        unusedDiscordInvites = results[1].value;
-        renderDiscordInvites();
-    } else {
-        inviteList.innerHTML = `<p class="p-3 text-xs text-red-400">Seznam pozvánek se nepodařilo načíst: ${escapeHtml(results[1].reason.message)}</p>`;
-        showToast(`Pozvánky se nepodařilo načíst: ${results[1].reason.message}`, true);
+    } catch (error) {
+        list.innerHTML = `<p class="p-3 text-xs text-red-400">Seznam účtů se nepodařilo načíst: ${escapeHtml(error.message)}</p>`;
+        showToast(`Discord účty se nepodařilo načíst: ${error.message}`, true);
     }
 }
 
@@ -411,102 +397,6 @@ function renderDiscordUsers() {
 
 export function filterDiscordUsers() {
     renderDiscordUsers();
-}
-
-export async function refreshDiscordInvites() {
-    const list = document.getElementById('admin-discord-invite-list');
-    if (list) list.innerHTML = '<p class="text-xs text-gray-400">Načítám pozvánky…</p>';
-    try {
-        unusedDiscordInvites = await apiGetDiscordInvites();
-        renderDiscordInvites();
-    } catch (error) {
-        if (list) list.innerHTML = `<p class="text-xs text-red-400">Pozvánky se nepodařilo načíst: ${escapeHtml(error.message)}</p>`;
-        showToast(`Pozvánky se nepodařilo načíst: ${error.message}`, true);
-    }
-}
-
-function renderDiscordInvites() {
-    const list = document.getElementById('admin-discord-invite-list');
-    if (!list) return;
-    if (!unusedDiscordInvites.length) {
-        list.innerHTML = '<p class="p-3 text-xs text-gray-400">Žádné nepoužité pozvánky.</p>';
-        return;
-    }
-    list.innerHTML = unusedDiscordInvites.map(invite => {
-        let expiryText = 'Neznámo';
-        if (invite.expiresAt) {
-            const cleanDateStr = invite.expiresAt.includes('T') ? invite.expiresAt : invite.expiresAt.replace(' ', 'T');
-            const expiry = new Date(cleanDateStr.endsWith('Z') ? cleanDateStr : cleanDateStr + 'Z');
-            if (!isNaN(expiry.getTime())) {
-                expiryText = expiry.toLocaleString('cs-CZ');
-            }
-        }
-        return `
-            <div class="admin-data-row flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div class="min-w-0">
-                    <div class="font-bold text-white">${invite.roles.map(escapeHtml).join(', ')}</div>
-                    <div class="${invite.expired ? 'text-amber-300' : 'text-gray-400'}">${invite.expired ? 'Platnost vypršela' : 'Platí do'}: ${expiryText}</div>
-                    ${invite.inviteUrl
-                        ? `<input type="text" readonly aria-label="Odkaz pozvánky" value="${escapeHtml(invite.inviteUrl)}" data-invite-url-for="${escapeHtml(String(invite.id))}" class="mt-2 w-full min-w-0 rounded border border-[#1e307d] bg-[#13236b] p-2 font-mono text-[10px] text-gray-300">`
-                        : '<div class="mt-2 text-[10px] text-gray-500">Tato starší pozvánka nemá uložený odkaz. Vytvořte novou pozvánku.</div>'}
-                </div>
-                <div class="flex gap-2 shrink-0">
-                    <button type="button" data-copy-invite-id="${escapeHtml(String(invite.id))}" ${invite.inviteUrl ? '' : 'disabled'} class="rounded bg-[#5865f2] px-3 py-1.5 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Kopírovat</button>
-                    <button type="button" onclick="revokeDiscordInvite('${invite.id}')" class="rounded bg-[#f33332] px-3 py-1.5 font-bold text-white">Zrušit pozvánku</button>
-                </div>
-            </div>`;
-    }).join('');
-
-    list.querySelectorAll('[data-copy-invite-id]').forEach(button => {
-        button.addEventListener('click', () => {
-            const inviteId = button.getAttribute('data-copy-invite-id');
-            copySpecificDiscordInviteLink(inviteId);
-        });
-    });
-}
-
-export async function copySpecificDiscordInviteLink(inviteId) {
-    const invite = unusedDiscordInvites.find(i => String(i.id) === String(inviteId));
-    
-    if (!invite) {
-        console.warn("Pozvánka s ID nenalezena v lokálním poli:", inviteId, unusedDiscordInvites);
-    }
-
-    let url = invite ? (invite.inviteUrl || invite.url || '') : '';
-    
-    if (!url && invite && invite.code) {
-        url = `https://discord.gg/${invite.code}`;
-    }
-
-    if (!url) {
-        showToast('Odkaz pozvánky není k dispozici (chybí v datech ze serveru).', true);
-        return;
-    }
-    try {
-        await navigator.clipboard.writeText(url);
-        showToast('Odkaz na pozvánku byl zkopírován.');
-    } catch (error) {
-        const input = Array.from(document.querySelectorAll('[data-invite-url-for]'))
-            .find(element => element.dataset.inviteUrlFor === String(inviteId));
-        if (input) {
-            input.focus();
-            input.select();
-            showToast('Odkaz je označený. Zkopírujte ho ručně klávesami Ctrl+C.', true);
-        } else {
-            showToast(`Odkaz se nepodařilo zkopírovat: ${error.message}`, true);
-        }
-    }
-}
-
-export async function revokeDiscordInvite(inviteId) {
-    try {
-        await apiRevokeDiscordInvite(inviteId);
-        unusedDiscordInvites = unusedDiscordInvites.filter(invite => invite.id !== inviteId);
-        renderDiscordInvites();
-        showToast('Pozvánka byla zrušena.');
-    } catch (error) {
-        showToast(`Pozvánku se nepodařilo zrušit: ${error.message}`, true);
-    }
 }
 
 function displayDiscordUserRoles(user) {
@@ -604,18 +494,9 @@ export async function saveDiscordUserRoles(event) {
     const roles = Array.from(document.querySelectorAll('[data-role-field="edit"]:checked')).map(input => input.dataset.discordRole);
     try {
         const result = await apiSetDiscordUserRoles(discordId, roles);
-        if (result.deleted) {
-            discordUserAccounts = discordUserAccounts.filter(user => user.discordId !== discordId);
-            loadedDiscordUserId = null;
-            document.getElementById('admin-discord-user-id').value = '';
-            document.querySelectorAll('[data-role-field="edit"]').forEach(input => { input.checked = false; });
-            document.getElementById('admin-discord-user-delete')?.classList.add('hidden');
-            showToast(`Všechna oprávnění byla odebrána a účet ${discordId} byl smazán z databáze. Pro nový přístup je nutná nová pozvánka.`);
-        } else {
-            showToast(`Role účtu ${discordId} byly uloženy.`);
-        }
+        showToast(`Role účtu ${discordId} byly uloženy.`);
         await renderDiscordRoleManagement();
-        if (!result.deleted) await lookupDiscordUserRoles();
+        await lookupDiscordUserRoles();
     } catch (error) {
         showToast(`Role Discord účtu se nepodařilo uložit: ${error.message}`, true);
     }
@@ -629,7 +510,7 @@ export async function deleteDiscordUserFromDatabase() {
     }
     const user = discordUserAccounts.find(account => account.discordId === loadedDiscordUserId);
     if (!user || user.isOwner) return;
-    openConfirmModal('Smazat Discord účet z databáze?', `Opravdu chcete trvale smazat účet ${user.username} (${user.discordId})? Jeho přihlášené relace budou ukončeny a účet bude možné znovu pozvat.`, async () => {
+    openConfirmModal('Smazat Discord účet z databáze?', `Opravdu chcete trvale smazat účet ${user.username} (${user.discordId})? Jeho přihlášené relace budou ukončeny ale může se kdykoliv znovu přihlásit jako nový účet bez rolí.`, async () => {
         try {
             await apiRevokeDiscordUserAccess(user.discordId);
             discordUserAccounts = discordUserAccounts.filter(account => account.discordId !== user.discordId);
@@ -643,38 +524,6 @@ export async function deleteDiscordUserFromDatabase() {
             showToast(`Účet se nepodařilo smazat: ${error.message}`, true);
         }
     }, false);
-}
-
-export async function createDiscordInvite(event) {
-    event.preventDefault();
-    const roles = Array.from(document.querySelectorAll('[data-role-field="invite"]:checked')).map(input => input.dataset.discordRole);
-    if (!roles.length || roles.some(role => ['Delegate', 'Referee'].includes(role))) {
-        showToast('Pro vytvoření pozvánky vyberte alespoň jednu roli.', true);
-        return;
-    }
-    try {
-        const result = await apiCreateDiscordInvite(roles);
-        const link = document.getElementById('admin-discord-invite-link');
-        link.value = result.inviteUrl;
-        link.classList.remove('hidden');
-        document.getElementById('admin-discord-invite-copy').classList.remove('hidden');
-        document.querySelectorAll('[data-role-field="invite"]').forEach(input => { input.checked = false; });
-        await refreshDiscordInvites();
-        showToast('Jednorázový odkaz byl vytvořen. Platí 7 dní.');
-    } catch (error) {
-        showToast(`Pozvánku se nepodařilo vytvořit: ${error.message}`, true);
-    }
-}
-
-export async function copyDiscordInviteLink() {
-    const link = document.getElementById('admin-discord-invite-link');
-    try {
-        await navigator.clipboard.writeText(link.value);
-        showToast('Odkaz na pozvánku byl zkopírován.');
-    } catch (error) {
-        link.select();
-        showToast('Odkaz označen — zkopírujte jej ručně.', true);
-    }
 }
 
 export function revokeDiscordUserAccess(discordId) {

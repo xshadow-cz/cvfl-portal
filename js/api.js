@@ -208,22 +208,6 @@ export async function apiSetDiscordUserRoles(discordId, roles) {
     });
 }
 
-export async function apiCreateDiscordInvite(roles) {
-    return requestJSON('/admin/discord-invites', {
-        method: 'POST',
-        body: JSON.stringify({ roles })
-    });
-}
-
-export async function apiGetDiscordInvites() {
-    const result = await requestJSON('/admin/discord-invites');
-    return result.data;
-}
-
-export async function apiRevokeDiscordInvite(inviteId) {
-    await requestJSON(`/admin/discord-invites/${inviteId}`, { method: 'DELETE' });
-}
-
 export async function apiRevokeDiscordUserAccess(discordId) {
     await requestJSON(`/admin/discord-users/${encodeURIComponent(discordId)}`, { method: 'DELETE' });
 }
@@ -351,7 +335,7 @@ export function storeCachedSession(user, roles) {
 export function readCachedSession() {
     try {
         const session = JSON.parse(localStorage.getItem(SESSION_CACHE_KEY));
-        return session?.user?.discordId && Array.isArray(session.roles) && session.roles.length ? session : null;
+        return session?.user?.discordId && Array.isArray(session.roles) ? session : null;
     } catch {
         return null;
     }
