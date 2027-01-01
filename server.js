@@ -2088,6 +2088,8 @@ const AUDIT_ROUTES = [
         `Změněna oprávnění účtu (Discord ID ${discordId})`,
         rolesText(body.roles) ? `Nová oprávnění: ${rolesText(body.roles)}` : 'Účet nemá žádná oprávnění'
     ]],
+    ['DELETE', /^\/api\/account\/roblox$/, () => ['Uživatel odpojil svůj Roblox účet']],
+    ['DELETE', /^\/api\/admin\/discord-users\/([^/]+)\/roblox$/, (body, [, discordId]) => [`Odpojen Roblox účet (Discord ID ${discordId})`]],
     ['DELETE', /^\/api\/admin\/discord-users\/([^/]+)$/, (body, [, discordId]) => [`Odebrán přístup účtu (Discord ID ${discordId})`]]
 ];
 
@@ -2442,6 +2444,37 @@ app.get('/api/account/roblox/callback', async (req, res) => {
     }
 });
 
+async function unlinkRobloxAccount(discordId) {
+    // Zruší i rozpracované propojení, aby se účet hned nepropojil znovu.
+    robloxLinkRequests.delete(discordId);
+    return dbRun('UPDATE discord_users SET roblox_id = NULL, roblox_username = NULL WHERE discord_id = ?', [discordId]);
+}
+
+app.delete('/api/account/roblox', async (req, res) => {
+    try {
+        await unlinkRobloxAccount(req.auth.discordId);
+        res.json({ success: true });
+    } catch (err) {
+        console.error('Odpojení Roblox účtu selhalo:', err.message);
+        res.status(500).json({ success: false, error: 'Roblox účet se nepodařilo odpojit.' });
+    }
+});
+
+app.delete('/api/admin/discord-users/:discordId/roblox', requireRoles('Admin'), async (req, res) => {
+    try {
+        const { discordId } = req.params;
+        if (!/^\d{17,20}$/.test(discordId)) {
+            return res.status(400).json({ success: false, error: 'Zadejte platné Discord ID.' });
+        }
+        const result = await unlinkRobloxAccount(discordId);
+        if (!result.changes) return res.status(404).json({ success: false, error: 'Discord účet nebyl nalezen.' });
+        res.json({ success: true });
+    } catch (err) {
+        console.error('Odpojení Roblox účtu selhalo:', err.message);
+        res.status(500).json({ success: false, error: 'Roblox účet se nepodařilo odpojit.' });
+    }
+});
+
 app.put('/api/competition-visibility', requireRoles('Admin'), async (req, res) => {
     try {
         const { section, visible } = req.body || {};
@@ -2462,7 +2495,7 @@ app.get('/api/admin/discord-users', requireRoles('Admin'), async (req, res) => {
     try {
         const users = await cachedQuery('discordUsers', ['discord_users', 'discord_user_roles'], () => dbAll(`
             SELECT discord_users.discord_id AS "discordId", discord_users.username,
-                   discord_user_roles.role
+                   discord_users.roblox_id IS NOT NULL AS "hasRoblox", discord_user_roles.role
             FROM discord_users
             LEFT JOIN discord_user_roles ON discord_user_roles.discord_id = discord_users.discord_id
             ORDER BY discord_users.username ASC
@@ -2474,6 +2507,8 @@ app.get('/api/admin/discord-users', requireRoles('Admin'), async (req, res) => {
                     discordId: user.discordId,
                     username: user.username,
                     isOwner: user.discordId === OWNER_DISCORD_ID,
+                    // Jen zda je Roblox propojený; jméno účtu z OAuth se jiným lidem neukazuje.
+                    hasRoblox: Boolean(user.hasRoblox),
                     roles: []
                 });
             }
@@ -2502,7 +2537,7 @@ app.get('/api/admin/discord-users/:discordId', requireRoles('Admin'), async (req
             return res.status(400).json({ success: false, error: 'Zadejte platné Discord ID.' });
         }
         const account = await dbGet(
-            'SELECT discord_id AS "discordId", username FROM discord_users WHERE discord_id = ?',
+            'SELECT discord_id AS "discordId", username, roblox_id IS NOT NULL AS "hasRoblox" FROM discord_users WHERE discord_id = ?',
             [discordId]
         );
         if (!account) return res.status(404).json({ success: false, error: 'Discord účet v databázi nebyl nalezen.' });
@@ -2511,6 +2546,7 @@ app.get('/api/admin/discord-users/:discordId', requireRoles('Admin'), async (req
             success: true,
             data: {
                 ...account,
+                hasRoblox: Boolean(account.hasRoblox),
                 isOwner: discordId === OWNER_DISCORD_ID,
                 isRegisteredReferee: Boolean(referee),
                 isRegisteredDelegate: Boolean(referee?.is_delegate),

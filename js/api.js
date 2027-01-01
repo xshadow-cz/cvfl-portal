@@ -212,6 +212,14 @@ export async function apiRevokeDiscordUserAccess(discordId) {
     await requestJSON(`/admin/discord-users/${encodeURIComponent(discordId)}`, { method: 'DELETE' });
 }
 
+export async function apiUnlinkRoblox() {
+    await requestJSON('/account/roblox', { method: 'DELETE' });
+}
+
+export async function apiUnlinkDiscordUserRoblox(discordId) {
+    await requestJSON(`/admin/discord-users/${encodeURIComponent(discordId)}/roblox`, { method: 'DELETE' });
+}
+
 export async function apiGetPlayerSyncStatus() {
     const result = await requestJSON('/admin/player-sync-status');
     return result.data;

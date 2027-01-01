@@ -18,7 +18,7 @@ import {
 import {
     apiCreateMatch, apiDeleteMatch, apiCreatePlayer, apiCreateTrainer, apiCreateTeam,
     apiUpdateTeam, apiDeleteTeam, apiCreateStadium, apiDeleteStadium, getStadiumImageUrl, apiGetStadiumImages, apiGetDiscordUsers, apiSetDiscordUserRoles,
-    apiRevokeDiscordUserAccess, 
+    apiRevokeDiscordUserAccess, apiUnlinkDiscordUserRoblox,
     apiGetDiscordUser,
     apiSetCompetitionVisibility
 } from './api.js';
@@ -384,13 +384,16 @@ function renderDiscordUsers() {
                 <strong class="text-white">${escapeHtml(user.username)}</strong>
                 <span class="block font-mono text-gray-400">${escapeHtml(user.discordId)}</span>
                 <span class="block text-gray-300">${user.roles.length ? user.roles.map(escapeHtml).join(', ') : 'Bez přidělených rolí'}</span>
+                <span class="block text-gray-400">Roblox: ${user.hasRoblox ? 'propojen' : 'nepropojen'}</span>
             </div>
-            ${user.isOwner
+            <div class="flex flex-wrap items-center gap-2">
+                ${user.hasRoblox ? `<button type="button" onclick="unlinkDiscordUserRoblox('${escapeHtml(user.discordId)}')" class="px-3 py-1.5 bg-[#1e307d] text-white font-bold rounded">Odpojit Roblox</button>` : ''}
+                ${user.isOwner
                 ? '<span class="text-amber-300 font-bold">Vlastník — všechny role</span>'
-                : `<div class="flex gap-2">
+                : `
                     <button type="button" onclick="editDiscordUserRoles('${escapeHtml(user.discordId)}')" class="px-3 py-1.5 bg-[#5865f2] text-white font-bold rounded">Změnit role</button>
-                    <button type="button" onclick="revokeDiscordUserAccess('${escapeHtml(user.discordId)}')" class="px-3 py-1.5 bg-[#f33332] text-white font-bold rounded">Odebrat přístup</button>
-                </div>`}
+                    <button type="button" onclick="revokeDiscordUserAccess('${escapeHtml(user.discordId)}')" class="px-3 py-1.5 bg-[#f33332] text-white font-bold rounded">Odebrat přístup</button>`}
+            </div>
         </div>
     `).join('');
 }
@@ -536,6 +539,22 @@ export function revokeDiscordUserAccess(discordId) {
             await renderDiscordRoleManagement();
         } catch (error) {
             showToast(`Přístup se nepodařilo odebrat: ${error.message}`, true);
+        }
+    }, false);
+}
+
+export function unlinkDiscordUserRoblox(discordId) {
+    const user = discordUserAccounts.find(account => account.discordId === discordId);
+    if (!user?.hasRoblox) return;
+    openConfirmModal('Odpojit Roblox účet?', `Opravdu chcete účtu ${user.username} (${discordId}) odpojit Roblox? Uložené Roblox ID a jméno se smažou.`, async () => {
+        try {
+            await apiUnlinkDiscordUserRoblox(discordId);
+            user.hasRoblox = false;
+            if (state.currentUser?.discordId === discordId) state.currentUser.robloxUsername = null;
+            renderDiscordUsers();
+            showToast(`Roblox účet uživatele ${user.username} byl odpojen.`);
+        } catch (error) {
+            showToast(`Roblox účet se nepodařilo odpojit: ${error.message}`, true);
         }
     }, false);
 }

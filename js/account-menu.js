@@ -4,8 +4,8 @@
 
 import { state } from './state.js';
 import { switchTab, isSectionSite } from './navigation.js';
-import { showToast } from './ui.js';
-import { getApiOrigin } from './api.js';
+import { showToast, openConfirmModal } from './ui.js';
+import { getApiOrigin, apiUnlinkRoblox, storeCachedSession } from './api.js';
 
 const byId = id => document.getElementById(id);
 
@@ -19,6 +19,21 @@ function renderRobloxAccount() {
     const username = state.currentUser?.robloxUsername;
     byId('account-roblox-label').textContent = username ? 'Změnit účet' : 'Propojit účet';
     byId('account-roblox-name').textContent = username || 'Nepropojen';
+    byId('account-roblox-unlink').classList.toggle('hidden', !username);
+}
+
+function unlinkRoblox() {
+    openConfirmModal('Odpojit Roblox účet?', 'Z portálu se smaže Roblox ID a jméno propojeného účtu. Účet můžete kdykoli propojit znovu.', async () => {
+        try {
+            await apiUnlinkRoblox();
+            state.currentUser.robloxUsername = null;
+            storeCachedSession(state.currentUser, state.availableRoles);
+            renderRobloxAccount();
+            showToast('Roblox účet byl odpojen.');
+        } catch (error) {
+            showToast(`Roblox účet se nepodařilo odpojit: ${error.message}`, true);
+        }
+    }, false);
 }
 
 // Po návratu z Robloxu přijde výsledek v adrese (?roblox=...).
@@ -60,6 +75,7 @@ export function setupAccountMenu() {
     byId('account-close').addEventListener('click', closeAccountMenu);
     const returnTo = window.location.hostname.split('.')[0];
     byId('account-roblox').href = `${getApiOrigin()}/api/account/roblox/connect?returnTo=${encodeURIComponent(returnTo)}`;
+    byId('account-roblox-unlink').addEventListener('click', unlinkRoblox);
     showRobloxResult();
     byId('account-logout').addEventListener('click', () => window.logoutDiscord());
     byId('account-overlay').addEventListener('click', event => {

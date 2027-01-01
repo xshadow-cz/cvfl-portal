@@ -65,7 +65,7 @@
                             <div><dt>Rozhodčí a delegáti</dt><dd>Jméno a ID na Discordu, jméno na Robloxu, licence, stav, důvod pozastavení, nominace a statistiky z utkání.</dd></div>
                             <div><dt>Trenéři a členové týmů</dt><dd>Jméno na Discordu a Robloxu a funkce v týmu.</dd></div>
                             <div><dt>Zápasy a disciplinární řízení</dt><dd>Sestavy, události, výsledky, zapisovatel, hodnocení delegáta, vyjádření a rozhodnutí disciplinární komise.</dd></div>
-                            <div><dt>Záznamy o činnosti</dt><dd>Kdo a kdy se přihlásil, odhlásil, propojil účet nebo něco změnil a s jakým výsledkem. Popis změny může obsahovat jméno či ID dotčené osoby a důvod trestu.</dd></div>
+                            <div><dt>Záznamy o činnosti</dt><dd>Kdo a kdy se přihlásil, odhlásil, propojil či odpojil účet nebo něco změnil a s jakým výsledkem. Popis změny může obsahovat jméno či ID dotčené osoby a důvod trestu.</dd></div>
                             <div><dt>Technické údaje</dt><dd>IP adresu, čas a údaje o prohlížeči zpracovávají poskytovatelé hostingu. Do databáze portálu IP adresy neukládáme.</dd></div>
                         </dl>
                     </section>
@@ -83,9 +83,9 @@
                         <dl>
                             <div><dt>O co žádáme</dt><dd>Jen o oprávnění <code>openid</code> a <code>profile</code>. Roblox nám tím zpřístupní ID, uživatelské jméno a další základní údaje veřejného profilu, například zobrazované jméno, odkaz na profil a obrázek.</dd></div>
                             <div><dt>Co uložíme</dt><dd>Jen ID a uživatelské jméno. Ostatní údaje z odpovědi neukládáme.</dd></div>
-                            <div><dt>K čemu to slouží</dt><dd>K potvrzení, že vám účet patří, a k jeho zobrazení ve vašem menu. Ostatním uživatelům se propojení na portálu nezobrazuje.</dd></div>
+                            <div><dt>K čemu to slouží</dt><dd>K potvrzení, že vám účet patří, a k jeho zobrazení ve vašem menu. Administrátoři vidí jen to, zda je Roblox propojený. Jméno ani ID propojeného účtu se ostatním na portálu nezobrazuje.</dd></div>
                             <div><dt>Odvolání přístupu</dt><dd>V nastavení účtu Roblox mezi připojenými aplikacemi. Tím zabráníte dalšímu přístupu, ale již uložené údaje se samy nesmažou.</dd></div>
-                            <div><dt>Výmaz</dt><dd>Napište na <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a>. Údaje smažeme i tehdy, když nás Roblox upozorní na žádost o výmaz vašeho účtu.</dd></div>
+                            <div><dt>Odpojení a výmaz</dt><dd>V menu účtu zvolte Odpojit účet a uložené Roblox ID i jméno se hned smažou. Můžete také propojit jiný účet nebo napsat na <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a>. Údaje smažeme i tehdy, když nás Roblox upozorní na žádost o výmaz vašeho účtu.</dd></div>
                         </dl>
                         <p>Údaje získané tímto propojením neprodáváme, nepronajímáme, nepoužíváme k reklamě ani profilování a neposíláme je na Discord ani jiné sociální sítě. Vaším jménem na Robloxu nic neděláme.</p>
                     </section>
@@ -113,7 +113,7 @@
                         <dl>
                             <div><dt>Přihlášení uživatelé</dt><dd>Hráče včetně jmen na Discordu a Robloxu a Roblox ID, trenéry, týmy, zápasy, sestavy, nominace, statistiky, tresty s důvody a zákazy přestupů. Přihlásit se může kdokoli s účtem Discord.</dd></div>
                             <div><dt>Uživatelé s rolí v lize</dt><dd>Navíc Discord ID hráčů, profily rozhodčích a interní údaje k zápasům, například hodnocení delegáta a vyjádření.</dd></div>
-                            <div><dt>Administrátoři</dt><dd>Navíc seznam účtů portálu s Discord ID, jménem a rolemi.</dd></div>
+                            <div><dt>Administrátoři</dt><dd>Navíc seznam účtů portálu s Discord ID, jménem, rolemi a informací, zda je propojený Roblox.</dd></div>
                         </dl>
                         <p>Údaje neprodáváme. Sdílíme je jen se službami, na kterých portál běží, nebo když to vyžaduje zákon:</p>
                         <dl>
@@ -132,7 +132,7 @@
                         <dl>
                             <div><dt>Přihlášení</dt><dd>30 dní od posledního prodloužení nebo do odhlášení.</dd></div>
                             <div><dt>Účet a role</dt><dd>Do výmazu účtu.</dd></div>
-                            <div><dt>Propojení s Robloxem</dt><dd>Do výmazu na vaši žádost, výmazu účtu nebo nahrazení jiným účtem Roblox.</dd></div>
+                            <div><dt>Propojení s Robloxem</dt><dd>Do odpojení, výmazu účtu nebo nahrazení jiným účtem Roblox.</dd></div>
                             <div><dt>Hráči, zápasy a tresty</dt><dd>Bez pevného konce, protože tvoří historii ligy. Hráče, kteří z ligy odejdou, archivujeme. O výmaz můžete požádat.</dd></div>
                             <div><dt>Rozhodčí</dt><dd>Po dobu registrace. Jméno v zápisech utkání zůstává součástí historie.</dd></div>
                             <div><dt>Záznamy o činnosti na Discordu</dt><dd>Dokud jsou potřeba k dohledu nad změnami a řešení sporů. Nemažou se automaticky.</dd></div>
@@ -231,7 +231,7 @@
                             <div><dt>Referees and delegates</dt><dd>Discord name and ID, Roblox name, licence, status, reason for suspension, nominations and match statistics.</dd></div>
                             <div><dt>Coaches and team staff</dt><dd>Discord and Roblox name and position in the team.</dd></div>
                             <div><dt>Matches and disciplinary proceedings</dt><dd>Line-ups, events, results, match recorder, delegate reviews, statements and disciplinary committee decisions.</dd></div>
-                            <div><dt>Activity records</dt><dd>Who signed in, signed out, connected an account or changed something, when, and with what result. The description of a change may include the name or ID of the person concerned and the reason for a sanction.</dd></div>
+                            <div><dt>Activity records</dt><dd>Who signed in, signed out, connected or disconnected an account or changed something, when, and with what result. The description of a change may include the name or ID of the person concerned and the reason for a sanction.</dd></div>
                             <div><dt>Technical data</dt><dd>Our hosting providers process IP addresses, times and browser information. We do not store IP addresses in the portal database.</dd></div>
                         </dl>
                     </section>
@@ -249,9 +249,9 @@
                         <dl>
                             <div><dt>What we request</dt><dd>Only the <code>openid</code> and <code>profile</code> permissions. They give us access to your ID, username and other basic public profile information, such as display name, profile link and picture.</dd></div>
                             <div><dt>What we store</dt><dd>Only your ID and username. We do not store the other data in the response.</dd></div>
-                            <div><dt>What it is for</dt><dd>To confirm that the account is yours and show it in your own menu. The portal does not show the connection to other users.</dd></div>
+                            <div><dt>What it is for</dt><dd>To confirm that the account is yours and show it in your own menu. Administrators see only whether Roblox is connected. The portal does not show the name or ID of the connected account to others.</dd></div>
                             <div><dt>Revoking access</dt><dd>Use the connected apps section of your Roblox account settings. This prevents further access but does not by itself delete the data already stored.</dd></div>
-                            <div><dt>Deletion</dt><dd>Write to <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a>. We also delete the data if Roblox notifies us of an erasure request for your account.</dd></div>
+                            <div><dt>Disconnecting and deletion</dt><dd>Choose Odpojit účet (Disconnect account) in the account menu and the stored Roblox ID and username are deleted immediately. You can also connect a different account or write to <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a>. We also delete the data if Roblox notifies us of an erasure request for your account.</dd></div>
                         </dl>
                         <p>We do not sell or rent data obtained through this connection, use it for advertising or profiling, or send it to Discord or other social networks. We do nothing on Roblox on your behalf.</p>
                     </section>
@@ -279,7 +279,7 @@
                         <dl>
                             <div><dt>Signed-in users</dt><dd>Players, including Discord and Roblox names and Roblox IDs, coaches, teams, matches, line-ups, nominations, statistics, sanctions with reasons and transfer bans. Anyone with a Discord account can sign in.</dd></div>
                             <div><dt>Users with a league role</dt><dd>Also players’ Discord IDs, referee profiles and internal match data, such as delegate reviews and statements.</dd></div>
-                            <div><dt>Administrators</dt><dd>Also the list of portal accounts with Discord IDs, names and roles.</dd></div>
+                            <div><dt>Administrators</dt><dd>Also the list of portal accounts with Discord IDs, names, roles and whether Roblox is connected.</dd></div>
                         </dl>
                         <p>We do not sell your data. We share it only with the services the portal runs on, or when the law requires it:</p>
                         <dl>
@@ -298,7 +298,7 @@
                         <dl>
                             <div><dt>Sign-in</dt><dd>30 days from the last extension, or until you sign out.</dd></div>
                             <div><dt>Account and roles</dt><dd>Until the account is deleted.</dd></div>
-                            <div><dt>Roblox connection</dt><dd>Until it is deleted at your request, your account is deleted or you connect a different Roblox account.</dd></div>
+                            <div><dt>Roblox connection</dt><dd>Until you disconnect it, your account is deleted or you connect a different Roblox account.</dd></div>
                             <div><dt>Players, matches and sanctions</dt><dd>No fixed end date, because they are the league’s history. We archive players who leave. You can request deletion.</dd></div>
                             <div><dt>Referees</dt><dd>While registered. Names in match reports remain part of the history.</dd></div>
                             <div><dt>Activity records on Discord</dt><dd>For as long as they are needed to oversee changes and resolve disputes. They are not deleted automatically.</dd></div>
