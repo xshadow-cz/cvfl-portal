@@ -9,25 +9,43 @@ import { getApiOrigin, apiUnlinkRoblox, storeCachedSession } from './api.js';
 
 const byId = id => document.getElementById(id);
 
+// Kolečko účtu: avatar z Robloxu, jinak iniciály z Discord jména.
+function fillAvatar(element, initials, imageUrl) {
+    element.replaceChildren();
+    if (imageUrl) {
+        const image = document.createElement('img');
+        image.src = imageUrl;
+        image.alt = '';
+        image.referrerPolicy = 'no-referrer';
+        element.appendChild(image);
+    } else {
+        element.textContent = initials;
+    }
+}
+
 export function renderAccountButton() {
     const initials = Array.from(state.currentUser?.username || '').slice(0, 2).join('').toUpperCase();
-    byId('account-button').textContent = initials;
-    byId('account-initials').textContent = initials;
+    const imageUrl = state.currentUser?.robloxAvatarUrl;
+    fillAvatar(byId('account-button'), initials, imageUrl);
+    fillAvatar(byId('account-initials'), initials, imageUrl);
 }
 
 function renderRobloxAccount() {
     const username = state.currentUser?.robloxUsername;
     byId('account-roblox-label').textContent = username ? 'Změnit účet' : 'Propojit účet';
     byId('account-roblox-name').textContent = username || 'Nepropojen';
+    byId('account-roblox-profile-name').textContent = username || 'Roblox účet nepropojen';
     byId('account-roblox-unlink').classList.toggle('hidden', !username);
 }
 
 function unlinkRoblox() {
-    openConfirmModal('Odpojit Roblox účet?', 'Z portálu se smaže Roblox ID a jméno propojeného účtu. Účet můžete kdykoli propojit znovu.', async () => {
+    openConfirmModal('Odpojit Roblox účet?', 'Z portálu se smaže Roblox ID, jméno a avatar propojeného účtu. Účet můžete kdykoli propojit znovu.', async () => {
         try {
             await apiUnlinkRoblox();
             state.currentUser.robloxUsername = null;
+            state.currentUser.robloxAvatarUrl = null;
             storeCachedSession(state.currentUser, state.availableRoles);
+            renderAccountButton();
             renderRobloxAccount();
             showToast('Roblox účet byl odpojen.');
         } catch (error) {
@@ -55,6 +73,7 @@ function showRobloxResult() {
 
 function openAccountMenu() {
     byId('account-name').textContent = state.currentUser?.username || '';
+    renderAccountButton();
     renderRobloxAccount();
     byId('account-overlay').classList.remove('hidden');
     byId('account-button').setAttribute('aria-expanded', 'true');

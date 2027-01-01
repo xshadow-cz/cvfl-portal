@@ -536,6 +536,7 @@ async function initPostgresDatabase() {
                 avatar_hash TEXT,
                 roblox_id TEXT,
                 roblox_username TEXT,
+                roblox_avatar_url TEXT,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
             CREATE TABLE IF NOT EXISTS discord_user_roles (
@@ -562,6 +563,7 @@ async function initPostgresDatabase() {
         `);
         await dbClient.query('ALTER TABLE discord_users ADD COLUMN IF NOT EXISTS roblox_id TEXT');
         await dbClient.query('ALTER TABLE discord_users ADD COLUMN IF NOT EXISTS roblox_username TEXT');
+        await dbClient.query('ALTER TABLE discord_users ADD COLUMN IF NOT EXISTS roblox_avatar_url TEXT');
         await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_home_score INT');
         await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_away_score INT');
         await dbClient.query('ALTER TABLE matches ADD COLUMN IF NOT EXISTS forfeit_previous_status TEXT');
@@ -656,6 +658,7 @@ function initSqliteDatabase() {
         ensureDatabaseColumn('matches', 'forfeit_previous_is_locked', 'BOOLEAN');
         ensureDatabaseColumn('discord_users', 'roblox_id', 'TEXT');
         ensureDatabaseColumn('discord_users', 'roblox_username', 'TEXT');
+        ensureDatabaseColumn('discord_users', 'roblox_avatar_url', 'TEXT');
         ensureDatabaseColumn('discord_invites', 'revoked_at', 'DATETIME');
         ensureDatabaseColumn('discord_invites', 'token_encrypted', 'TEXT');
         ensureDatabaseColumn('trainers', 'role', "TEXT NOT NULL DEFAULT 'Coach'");
@@ -1523,7 +1526,7 @@ async function resolveAuthenticatedUser(req) {
     if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     return await dbGet(
-        `SELECT auth_sessions.discord_id, auth_sessions.expires_at, discord_users.username, discord_users.avatar_hash, discord_users.roblox_username
+        `SELECT auth_sessions.discord_id, auth_sessions.expires_at, discord_users.username, discord_users.avatar_hash, discord_users.roblox_username, discord_users.roblox_avatar_url
          FROM auth_sessions
          JOIN discord_users ON discord_users.discord_id = auth_sessions.discord_id
          WHERE auth_sessions.token_hash = ? AND auth_sessions.expires_at > CURRENT_TIMESTAMP`,
@@ -1586,6 +1589,7 @@ async function requireAuthenticated(req, res, next) {
             username: user.username,
             avatarHash: user.avatar_hash,
             robloxUsername: user.roblox_username,
+            robloxAvatarUrl: user.roblox_avatar_url,
             roles: [...session.roles]
         };
         next();
@@ -1808,6 +1812,7 @@ app.get('/api/auth/me', requireAuthenticated, (req, res) => {
             username: req.auth.username,
             avatarHash: req.auth.avatarHash,
             robloxUsername: req.auth.robloxUsername,
+            robloxAvatarUrl: req.auth.robloxAvatarUrl || null,
             isOwner: req.auth.discordId === OWNER_DISCORD_ID
         },
         roles: req.auth.roles
@@ -2251,6 +2256,26 @@ const robloxAvatarCache = new Map();
 const robloxAvatarRequests = new Map();
 const ROBLOX_AVATAR_CACHE_MS = 6 * 60 * 60 * 1000;
 
+// Adresa avatara (headshot) Roblox uživatele; vrací jen https adresu na rbxcdn.com, jinak null.
+async function fetchRobloxHeadshotUrl(robloxUserId) {
+    const thumbnailResponse = await fetch(
+        `https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${encodeURIComponent(robloxUserId)}&size=420x420&format=Png&isCircular=false`,
+        { signal: AbortSignal.timeout(10000) }
+    );
+    if (!thumbnailResponse.ok) {
+        throw new Error(`Roblox avatar se nepodařilo načíst (HTTP ${thumbnailResponse.status}).`);
+    }
+    const thumbnailData = await thumbnailResponse.json();
+    const imageUrl = thumbnailData.data?.[0]?.imageUrl;
+    if (typeof imageUrl !== 'string') return null;
+    const parsedUrl = new URL(imageUrl);
+    if (parsedUrl.protocol === 'https:' &&
+        (parsedUrl.hostname === 'rbxcdn.com' || parsedUrl.hostname.endsWith('.rbxcdn.com'))) {
+        return parsedUrl.href;
+    }
+    return null;
+}
+
 async function getRobloxAvatarUrl(player, persistRobloxId = true) {
     const cacheKey = String(player.roblox_id || player.roblox_nick).toLowerCase();
     const cached = robloxAvatarCache.get(cacheKey);
@@ -2285,24 +2310,7 @@ async function getRobloxAvatarUrl(player, persistRobloxId = true) {
         }
 
         let avatarUrl = null;
-        if (robloxUserId) {
-            const thumbnailResponse = await fetch(
-                `https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${encodeURIComponent(robloxUserId)}&size=420x420&format=Png&isCircular=false`,
-                { signal: AbortSignal.timeout(10000) }
-            );
-            if (!thumbnailResponse.ok) {
-                throw new Error(`Roblox avatar se nepodařilo načíst (HTTP ${thumbnailResponse.status}).`);
-            }
-            const thumbnailData = await thumbnailResponse.json();
-            const imageUrl = thumbnailData.data?.[0]?.imageUrl;
-            if (typeof imageUrl === 'string') {
-                const parsedUrl = new URL(imageUrl);
-                if (parsedUrl.protocol === 'https:' &&
-                    (parsedUrl.hostname === 'rbxcdn.com' || parsedUrl.hostname.endsWith('.rbxcdn.com'))) {
-                    avatarUrl = parsedUrl.href;
-                }
-            }
-        }
+        if (robloxUserId) avatarUrl = await fetchRobloxHeadshotUrl(robloxUserId);
 
         robloxAvatarCache.set(cacheKey, { avatarUrl, expiresAt: Date.now() + ROBLOX_AVATAR_CACHE_MS });
         return avatarUrl;
@@ -2433,8 +2441,13 @@ app.get('/api/account/roblox/callback', async (req, res) => {
         if (!profileResponse.ok || !/^\d+$/.test(robloxId) || !robloxUsername) {
             throw new Error(`Profil: stav ${profileResponse.status}.`);
         }
-        await dbRun('UPDATE discord_users SET roblox_id = ?, roblox_username = ? WHERE discord_id = ?',
-            [robloxId, robloxUsername, discordId]);
+        // Avatar Roblox se stane profilovou fotkou; když se nepodaří načíst, propojení se přesto uloží.
+        const avatarUrl = await fetchRobloxHeadshotUrl(robloxId).catch(error => {
+            console.error('Roblox avatar se při propojení nepodařilo načíst:', error.message);
+            return null;
+        });
+        await dbRun('UPDATE discord_users SET roblox_id = ?, roblox_username = ?, roblox_avatar_url = ?, updated_at = CURRENT_TIMESTAMP WHERE discord_id = ?',
+            [robloxId, robloxUsername, avatarUrl, discordId]);
         // Údaje z Roblox OAuth se nesmí posílat na Discord, proto bez jména Roblox účtu.
         queueAuditEntry({ title: 'Propojen Roblox účet', actor: username });
         res.redirect(robloxResultUrl('linked', pending.returnTo));
@@ -2447,7 +2460,7 @@ app.get('/api/account/roblox/callback', async (req, res) => {
 async function unlinkRobloxAccount(discordId) {
     // Zruší i rozpracované propojení, aby se účet hned nepropojil znovu.
     robloxLinkRequests.delete(discordId);
-    return dbRun('UPDATE discord_users SET roblox_id = NULL, roblox_username = NULL WHERE discord_id = ?', [discordId]);
+    return dbRun('UPDATE discord_users SET roblox_id = NULL, roblox_username = NULL, roblox_avatar_url = NULL, updated_at = CURRENT_TIMESTAMP WHERE discord_id = ?', [discordId]);
 }
 
 app.delete('/api/account/roblox', async (req, res) => {

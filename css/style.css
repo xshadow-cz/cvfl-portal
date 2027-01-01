@@ -1183,6 +1183,16 @@ button.account-avatar:hover {
     border-color: #aefb12;
 }
 
+.account-avatar {
+    overflow: hidden;
+}
+
+.account-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 .account-avatar-large {
     width: 4.5rem;
     height: 4.5rem;

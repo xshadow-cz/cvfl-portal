@@ -192,6 +192,7 @@ CREATE TABLE IF NOT EXISTS discord_users (
     avatar_hash TEXT,
     roblox_id TEXT,
     roblox_username TEXT,
+    roblox_avatar_url TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

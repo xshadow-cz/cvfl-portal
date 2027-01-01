@@ -5,6 +5,7 @@
 import { state, teamsData, playersData, trainersData, refereesData, matchesData, stadiumsData, suspensionsData, hasRole } from './state.js';
 import { showToast, openConfirmModal } from './ui.js';
 import { logDKAction } from './disciplinary.js';
+import { renderAccountButton } from './account-menu.js';
 import { renderMatches } from './matches.js';
 import { renderDashboard } from './dashboard.js';
 import { renderCompetitions, switchCompTab, getPlayoffGroupStartingTeams, COMPETITION_SECTION_TABS } from './competitions.js';
@@ -550,7 +551,11 @@ export function unlinkDiscordUserRoblox(discordId) {
         try {
             await apiUnlinkDiscordUserRoblox(discordId);
             user.hasRoblox = false;
-            if (state.currentUser?.discordId === discordId) state.currentUser.robloxUsername = null;
+            if (state.currentUser?.discordId === discordId) {
+                state.currentUser.robloxUsername = null;
+                state.currentUser.robloxAvatarUrl = null;
+                renderAccountButton();
+            }
             renderDiscordUsers();
             showToast(`Roblox účet uživatele ${user.username} byl odpojen.`);
         } catch (error) {
