@@ -309,7 +309,7 @@ export function renderSelectedTeamView() {
                     <tbody class="divide-y divide-[#1e307d]">
                         ${trainers.map(trainer => `
                             <tr class="hover:bg-[#13236b]/60">
-                                <td class="p-2 text-gray-400">${{ Owner: 'Majitel', Manager: 'Manažer' }[trainer.role] || 'Trenér'}</td>
+                                <td class="p-2 text-gray-400">${{ Owner: 'Majitel', Manager: 'Manažer' }[trainer.role] || 'Manažer'}</td>
                                 <td class="p-2 font-bold text-gray-300">${escapeTeamName(trainer.robloxNick)}</td>
                                 <td class="p-2 font-sans text-gray-400">${escapeTeamName(trainer.discordNick)}</td>
                             </tr>
