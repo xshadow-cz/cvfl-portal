@@ -5,7 +5,7 @@
 import { state, teamsData, playersData, trainersData } from './state.js';
 import { openConfirmModal, showToast } from './ui.js';
 import { getTeamNameMarkup, escapeTeamName as escapeHtml } from './team-logo.js';
-import { apiAppointManager, apiSackManager, apiSetClubDiscord, loadInitialStateFromAPI } from './api.js';
+import { apiAppointManager, apiSackManager, apiSetClubDiscord, apiGetRobloxAvatarByName, loadInitialStateFromAPI } from './api.js';
 
 const MAX_MANAGERS = 3;
 const STATUS = {
@@ -22,6 +22,37 @@ let notice = null;
 let form = {};
 
 const nameKey = value => String(value || '').trim().toLowerCase();
+
+// Avatary podle Roblox jména; dotaz na každé jméno jde jen jednou.
+const avatarRequests = new Map();
+let previewTimer = null;
+
+const avatarSlot = (name, extra = '') => `
+    <span data-avatar="${escapeHtml(name)}" class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white text-gray-500 ${extra}"><i class="fa-solid fa-user"></i></span>`;
+
+function fillAvatar(slot) {
+    const name = slot.dataset.avatar.trim();
+    const key = nameKey(name);
+    slot.innerHTML = '<i class="fa-solid fa-user"></i>';
+    // Roblox jméno má 3 až 20 písmen, číslic nebo podtržítek.
+    if (!/^\w{3,20}$/.test(name)) return;
+    if (!avatarRequests.has(key)) {
+        avatarRequests.set(key, apiGetRobloxAvatarByName(name).catch(error => {
+            avatarRequests.delete(key);
+            console.warn(`Roblox avatar pro ${name} není dostupný:`, error.message);
+            return null;
+        }));
+    }
+    avatarRequests.get(key).then(url => {
+        // Mezitím se mohlo v poli napsat jiné jméno.
+        if (!url || !slot.isConnected || nameKey(slot.dataset.avatar) !== key) return;
+        const image = new Image();
+        image.alt = `${name} Roblox avatar`;
+        image.className = 'h-full w-full object-cover';
+        image.src = url;
+        slot.replaceChildren(image);
+    });
+}
 
 // Kluby, kde je přihlášený uživatel majitelem nebo trenérem (podle propojeného Roblox účtu).
 export function getMyClubs() {
@@ -70,7 +101,7 @@ const peopleTable = (people, empty, action) => `
             <tbody class="divide-y divide-[#1e307d]">
                 ${people.map(person => `
                     <tr class="hover:bg-[#13236b]/60">
-                        <td class="p-2 font-bold text-gray-300">${escapeHtml(person.robloxNick)}</td>
+                        <td class="p-2 font-bold text-gray-300"><div class="flex items-center gap-2">${avatarSlot(person.robloxNick)}<span>${escapeHtml(person.robloxNick)}</span></div></td>
                         <td class="p-2 text-gray-400">${escapeHtml(person.discordNick)}</td>
                         ${action ? `<td class="w-px whitespace-nowrap p-2 text-center">${action(person)}</td>` : ''}
                     </tr>`).join('')}
@@ -88,7 +119,7 @@ function requestList(teamId) {
     return `<ul>${shown.map(request => `
         <li class="border-b border-[#1e307d]/60 px-2 py-2 text-xs last:border-b-0">
             <div class="flex items-center justify-between gap-2">
-                <span class="min-w-0 truncate font-bold text-white">${escapeHtml(request.robloxNick)}</span>
+                <span class="flex min-w-0 items-center gap-2">${avatarSlot(request.robloxNick)}<span class="truncate font-bold text-white">${escapeHtml(request.robloxNick)}</span></span>
                 <span class="shrink-0 font-bold ${STATUS[request.status][1]}">${STATUS[request.status][0]}</span>
             </div>
             ${request.reason ? `<p class="mt-1 text-gray-400">Důvod: ${escapeHtml(request.reason)}</p>` : ''}
@@ -104,7 +135,10 @@ function managersSection(teamId, people, isOwner) {
     if (isOwner && managers.length + waiting.length < MAX_MANAGERS) {
         appoint = `
             <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                ${input('robloxNick', 'Roblox username', 'maxlength="100"')}
+                <div class="flex min-w-0 items-center gap-2">
+                    ${avatarSlot(form.robloxNick || '', 'form-avatar')}
+                    ${input('robloxNick', 'Roblox username', 'maxlength="100"')}
+                </div>
                 ${input('discordNick', 'Discord username nebo ID', 'maxlength="100"')}
                 ${button('appoint', busy ? 'Ověřuji…' : 'Požádat')}
             </div>
@@ -186,6 +220,7 @@ function draw(panel) {
             ${managersSection(team.id, people, isOwner)}
             ${discordSection(team, isOwner)}
         </div>`;
+    panel.querySelectorAll('[data-avatar]').forEach(fillAvatar);
 }
 
 async function run(panel, action, successMessage, onSuccess) {
@@ -210,6 +245,17 @@ function bind(panel) {
     panel.addEventListener('input', event => {
         const { field } = event.target.dataset;
         if (field) form[field] = event.target.value;
+        if (field === 'robloxNick') {
+            // Náhled avatara až po dopsání, ať se neptá na každé písmeno.
+            clearTimeout(previewTimer);
+            const value = event.target.value;
+            previewTimer = setTimeout(() => {
+                const slot = panel.querySelector('.form-avatar');
+                if (!slot) return;
+                slot.dataset.avatar = value;
+                fillAvatar(slot);
+            }, 600);
+        }
     });
     panel.addEventListener('click', event => {
         const target = event.target.closest('button[data-action]');

@@ -2297,6 +2297,25 @@ app.get('/api/players/:id/avatar', async (req, res) => {
     }
 });
 
+// Avatar podle Roblox jména pro Můj klub, i pro jméno právě psané do formuláře.
+app.get('/api/roblox/avatar', async (req, res) => {
+    if (!req.auth.roles.length) {
+        return res.status(403).json({ success: false, error: 'Nemáte přístup k avatarům.' });
+    }
+    const name = String(req.query.name || '');
+    if (!/^\w{3,20}$/.test(name)) {
+        return res.status(400).json({ success: false, error: 'Neplatné Roblox jméno.' });
+    }
+    try {
+        const avatarUrl = await getRobloxAvatarUrl({ roblox_nick: name }, false);
+        res.set('Cache-Control', 'private, max-age=21600');
+        res.json({ success: true, avatarUrl });
+    } catch (err) {
+        console.error('Roblox avatar podle jména se nepodařilo načíst:', err.message);
+        res.status(502).json({ success: false, error: 'Avatar Roblox se nepodařilo načíst.' });
+    }
+});
+
 // Avatar podle jména: nominace na portálu znají jen jméno rozhodčího.
 app.get('/api/referees/avatar', async (req, res) => {
     if (!req.auth.roles.length) {

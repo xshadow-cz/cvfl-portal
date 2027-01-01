@@ -245,6 +245,11 @@ export async function apiGetMatchSummary(matchId) {
     return result.match;
 }
 
+export async function apiGetRobloxAvatarByName(name) {
+    const result = await requestJSON(`/roblox/avatar?name=${encodeURIComponent(name)}`);
+    return result.avatarUrl;
+}
+
 export async function apiGetRobloxRefereeAvatar(refereeId) {
     const result = await requestJSON(`/referees/${encodeURIComponent(refereeId)}/avatar`);
     return result.avatarUrl;
