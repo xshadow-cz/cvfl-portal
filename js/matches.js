@@ -1564,7 +1564,7 @@ export function openAddStaffModal(matchId, side) {
     if (availableTrainers.length > 0) {
         groupsHtml.push(`
             <optgroup label="Členové realizačního týmu">
-                ${availableTrainers.map(t => `<option value="trainer:${t.id}">${escapeTeamName(t.robloxNick)} (${escapeTeamName(t.discordNick)}) — ${t.role === 'Owner' ? 'Majitel' : 'Trenér'}</option>`).join('')}
+                ${availableTrainers.map(t => `<option value="trainer:${t.id}">${escapeTeamName(t.robloxNick)} (${escapeTeamName(t.discordNick)}) — ${{ Owner: 'Majitel', Manager: 'Manažer' }[t.role] || 'Trenér'}</option>`).join('')}
             </optgroup>
         `);
     }

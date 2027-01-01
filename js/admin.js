@@ -10,6 +10,7 @@ import { renderDashboard } from './dashboard.js';
 import { renderCompetitions, switchCompTab, getPlayoffGroupStartingTeams, COMPETITION_SECTION_TABS } from './competitions.js';
 import { renderRefereeAssignments } from './referees.js';
 import { renderTeams } from './teams.js';
+import { renderOwners } from './owners.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getMatchRoundLabel, getRoundFilterOptions, matchesRoundFilter } from './match-rounds.js';
 import {
@@ -329,6 +330,7 @@ export function renderAdmin() {
     if (maintenanceToggle) maintenanceToggle.checked = state.isMaintenanceMode;
     renderAdminTeamsList();
     renderAdminStadiumsList();
+    renderOwners();
     loadStadiumImagePicker();
     renderDiscordRoleManagement();
     onAdminMatchFilterChange(true);
@@ -571,7 +573,7 @@ export async function submitAdminAddTrainer() {
     const robloxInput = document.getElementById('admin-add-trainer-roblox');
     const discordInput = document.getElementById('admin-add-trainer-discord');
     const teamId = Number(document.getElementById('admin-add-trainer-team').value);
-    const role = document.getElementById('admin-add-trainer-role').value;
+    const role = 'Coach';
     const robloxNick = robloxInput.value.trim();
     const discordNick = discordInput.value.trim();
     if (!robloxNick || !discordNick || !teamsData.some(team => team.id === teamId)) {
@@ -585,7 +587,7 @@ export async function submitAdminAddTrainer() {
         robloxInput.value = '';
         discordInput.value = '';
         renderTeams();
-        showToast(`${role === 'Owner' ? 'Majitel' : 'Trenér'} ${robloxNick} byl přidán do realizačního týmu.`);
+        showToast(`Trenér ${robloxNick} byl přidán do realizačního týmu.`);
     } catch (error) {
         showToast(`Trenéra se nepodařilo zaregistrovat: ${error.message}`, true);
     }

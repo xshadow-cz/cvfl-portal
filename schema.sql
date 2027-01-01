@@ -46,9 +46,10 @@ CREATE TABLE IF NOT EXISTS players (
 CREATE TABLE IF NOT EXISTS trainers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-    roblox_nick TEXT NOT NULL UNIQUE,
+    roblox_nick TEXT NOT NULL,
     discord_nick TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'Coach' CHECK(role IN ('Owner', 'Coach')),
+    role TEXT NOT NULL DEFAULT 'Coach' CHECK(role IN ('Owner', 'Manager', 'Coach')),
+    ownership_percent REAL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

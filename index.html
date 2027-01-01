@@ -438,6 +438,19 @@
                 <p>Správa soutěží, přístupů a provozu portálu na jednom místě.</p>
             </header>
 
+            <div class="mb-6 flex gap-2 text-xs font-black">
+                <button type="button" data-admin-view-button="general" aria-pressed="true" onclick="switchAdminView('general')" class="rounded-lg bg-[#aefb12] px-4 py-2 text-[#13236b]">Správa</button>
+                <button type="button" data-admin-view-button="owners" aria-pressed="false" onclick="switchAdminView('owners')" class="rounded-lg bg-[#1e307d] px-4 py-2 text-white">Majitelé</button>
+            </div>
+
+            <section data-admin-view="owners" class="admin-section hidden space-y-4">
+                <h2><i class="fa-solid fa-user-tie"></i> Majitelé a manažeři</h2>
+                <p class="text-xs text-gray-400">Podíly majitelů musí dát dohromady 100 %. Tým může mít nejvýše 3 manažery. Majitelé i manažeři dostanou po propojení Roblox účtu roli vedoucího mužstva.</p>
+                <div id="admin-owners-list" class="space-y-2"></div>
+            </section>
+
+            <div data-admin-view="general" class="space-y-10">
+
             <div class="admin-settings-grid">
                 <!-- VYTVOŘENÍ NOVÉHO UTKÁNÍ -->
                 <div class="admin-setting admin-create-match space-y-4">
@@ -485,7 +498,7 @@
                 </div>
 
                 <div class="admin-setting space-y-4 role-perm-admin">
-                        <h3><i class="fa-solid fa-user-tie"></i> Realizační tým</h3>
+                        <h3><i class="fa-solid fa-user-tie"></i> Trenéři</h3>
                         <div class="space-y-3 text-xs">
                             <label class="block text-gray-400">Roblox Username:
                                 <input type="text" id="admin-add-trainer-roblox" required maxlength="100" placeholder="Zadejte Roblox Username" class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-mono">
@@ -493,16 +506,10 @@
                             <label class="block text-gray-400">Discord Username:
                                 <input type="text" id="admin-add-trainer-discord" required maxlength="100" placeholder="Zadejte Discord Username" class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-sans">
                             </label>
-                            <label class="block text-gray-400">Role:
-                                <select id="admin-add-trainer-role" required class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-bold">
-                                    <option value="Coach">Trenér</option>
-                                    <option value="Owner">Majitel</option>
-                                </select>
-                            </label>
                             <label class="block text-gray-400">Klub / Tým:
                                 <select id="admin-add-trainer-team" required class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-bold"></select>
                             </label>
-                            <button onclick="submitAdminAddTrainer()" class="w-full py-2 bg-amber-300 text-[#13236b] font-black rounded-lg shadow-lg"><i class="fa-solid fa-user-plus mr-1"></i> Přidat do realizačního týmu</button>
+                            <button onclick="submitAdminAddTrainer()" class="w-full py-2 bg-amber-300 text-[#13236b] font-black rounded-lg shadow-lg"><i class="fa-solid fa-user-plus mr-1"></i> Přidat trenéra</button>
                         </div>
                     </div>
 
@@ -574,7 +581,7 @@
 
             <section class="admin-section space-y-4 role-perm-admin">
                 <h2><i class="fa-brands fa-discord"></i> Discord účty a přístupy</h2>
-                <p class="text-xs text-gray-400">Role fungují jen s propojeným Roblox účtem. Rozhodčí a delegáti se řídí registrací rozhodčích, vedoucí mužstev realizačními týmy (majitel a trenér). Ručně se přidělují jen role vedení.</p>
+                <p class="text-xs text-gray-400">Role fungují jen s propojeným Roblox účtem. Rozhodčí a delegáti se řídí registrací rozhodčích, vedoucí mužstev realizačními týmy (majitel, manažer a trenér). Ručně se přidělují jen role vedení.</p>
                 <form id="admin-discord-user-form" onsubmit="saveDiscordUserRoles(event)" class="admin-subsection space-y-3">
                     <h3>Změnit role existujícího účtu</h3>
                     <input id="admin-discord-user-id" type="text" inputmode="numeric" pattern="[0-9]{17,20}" required oninput="invalidateDiscordUserLookup()" onkeydown="handleDiscordUserIdKeydown(event)" placeholder="Discord User ID (17–20 číslic)" class="w-full sm:max-w-md bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-mono">
@@ -613,6 +620,7 @@
                 <div id="admin-matches-delete-list" class="space-y-2"></div>
             </section>
 
+            </div>
         </section>
 
     </main>

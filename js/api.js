@@ -525,6 +525,13 @@ export async function apiCreateTrainer(trainer) {
     return result.id;
 }
 
+export async function apiSaveTeamManagement(teamId, management) {
+    await requestJSON(`/teams/${teamId}/management`, {
+        method: 'PUT',
+        body: JSON.stringify(management)
+    });
+}
+
 export async function apiSetMaintenance(enabled, notice = state.maintenanceNotice) {
     await requestJSON('/maintenance', {
         method: 'PUT',

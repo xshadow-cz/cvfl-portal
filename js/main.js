@@ -200,6 +200,8 @@ import {
     updateAdminStats
 } from './admin.js';
 
+import { switchAdminView } from './owners.js';
+
 import {
     loadInitialStateFromAPI,
     clearStateCache,
@@ -458,6 +460,7 @@ Object.assign(window, {
     openPlayerCard,
 
     // Admin
+    switchAdminView,
     updateCreateMatchTeams,
     submitCreateMatch,
     submitAdminAddTrainer,

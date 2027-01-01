@@ -434,7 +434,8 @@ async function initPostgresDatabase() {
                 team_id INT REFERENCES teams(id) ON DELETE CASCADE,
                 roblox_nick TEXT NOT NULL,
                 discord_nick TEXT NOT NULL,
-                role TEXT NOT NULL DEFAULT 'Coach'
+                role TEXT NOT NULL DEFAULT 'Coach',
+                ownership_percent REAL
             );
             CREATE TABLE IF NOT EXISTS matches (
                 id SERIAL PRIMARY KEY,
@@ -550,6 +551,7 @@ async function initPostgresDatabase() {
                 expires_at TIMESTAMP NOT NULL
             );
         `);
+        await dbClient.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS ownership_percent REAL');
         await dbClient.query('ALTER TABLE discord_users ADD COLUMN IF NOT EXISTS roblox_id TEXT');
         await dbClient.query('ALTER TABLE discord_users ADD COLUMN IF NOT EXISTS roblox_username TEXT');
         await dbClient.query('ALTER TABLE discord_users ADD COLUMN IF NOT EXISTS roblox_avatar_url TEXT');
@@ -652,6 +654,8 @@ function initSqliteDatabase() {
         // Pozvánky byly zrušeny, role vyplývají z propojeného Roblox účtu.
         dbClient.prepare('DROP TABLE IF EXISTS discord_invites').run();
         ensureDatabaseColumn('trainers', 'role', "TEXT NOT NULL DEFAULT 'Coach'");
+        allowSqliteTeamManagers();
+        ensureDatabaseColumn('trainers', 'ownership_percent', 'REAL');
         ensureDatabaseColumn('referees', 'discord_id', 'TEXT');
         ensureDatabaseColumn('suspensions', 'match_id', 'INTEGER');
         dbClient.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_referees_discord_id ON referees(discord_id)').run();
@@ -663,6 +667,30 @@ function initSqliteDatabase() {
     } catch (migrationError) {
         console.error('❌ Nepodařilo se aktualizovat schéma SQLite databáze:', migrationError.message);
     }
+}
+
+// Starší lokální databáze roli Manager nepovolují; CHECK v SQLite jde změnit jen přestavbou tabulky.
+function allowSqliteTeamManagers() {
+    const table = dbClient.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'trainers'").get();
+    if (!table || table.sql.includes("'Manager'")) return;
+    dbClient.exec(`
+        BEGIN;
+        CREATE TABLE trainers_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+            roblox_nick TEXT NOT NULL,
+            discord_nick TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'Coach' CHECK(role IN ('Owner', 'Manager', 'Coach')),
+            ownership_percent REAL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO trainers_new (id, team_id, roblox_nick, discord_nick, role)
+            SELECT id, team_id, roblox_nick, discord_nick, role FROM trainers;
+        DROP TABLE trainers;
+        ALTER TABLE trainers_new RENAME TO trainers;
+        COMMIT;
+    `);
 }
 
 function ensureDatabaseColumn(table, column, declaration) {
@@ -1387,7 +1415,7 @@ function hasDiscordOAuthConfig() {
 // Ručně lze přidělit jen vedoucí role, ostatní vyplývají z propojeného Roblox účtu.
 const STAFF_ROLES = ['Admin', 'Referee_Manager', 'DK'];
 // Funkce v realizačním týmu, které dávají roli vedoucího mužstva.
-const TEAM_MANAGER_TRAINER_ROLES = ['Owner', 'Coach'];
+const TEAM_MANAGER_TRAINER_ROLES = ['Owner', 'Manager', 'Coach'];
 
 const robloxNameKey = name => String(name || '').trim().toLowerCase();
 
@@ -1951,6 +1979,13 @@ const AUDIT_ROUTES = [
     ['PUT', /^\/api\/players\/(\d+)$/, (body, [, id]) => [`Upraven hráč „${auditText(body.robloxNick) || playerName(id)}“`]],
     ['DELETE', /^\/api\/players\/(\d+)$/, (body, [, id]) => [`Odebrán hráč „${playerName(id)}“`]],
     ['POST', /^\/api\/trainers$/, body => [`Přidán člen realizačního týmu „${auditText(body.robloxNick)}“`]],
+    ['PUT', /^\/api\/teams\/(\d+)\/management$/, (body, [, teamId]) => [
+        `Upraveni majitelé a manažeři týmu (ID ${teamId})`,
+        auditText([
+            ...(Array.isArray(body.owners) ? body.owners.map(o => `Majitel ${o?.robloxNick} (${o?.percent} %)`) : []),
+            ...(Array.isArray(body.managers) ? body.managers.map(m => `Manažer ${m?.robloxNick}`) : [])
+        ].join(', '), 1000)
+    ]],
     ['POST', /^\/api\/stadiums$/, body => [`Přidán stadion „${auditText(body.name)}“`]],
     ['DELETE', /^\/api\/stadiums\/(\d+)$/, (body, [, id]) => [`Odebrán stadion (ID ${id})`]],
     ['POST', /^\/api\/referees$/, body => [`Přidán rozhodčí „${auditText(body.robloxNick)}“`]],
@@ -2862,7 +2897,11 @@ app.get('/api/state', async (req, res) => {
             teamId: t.team_id,
             robloxNick: t.roblox_nick,
             discordNick: t.discord_nick,
-            role: t.role || 'Coach'
+            role: t.role || 'Coach',
+            // Podíly majitelů vidí jen vedení ligy.
+            ...(req.auth.roles.includes('Admin') && t.ownership_percent != null
+                ? { percent: Number(t.ownership_percent) }
+                : {})
         }));
 
         const matches = matchesRaw.map(m => {
@@ -3063,12 +3102,13 @@ app.post('/api/trainers', requireRoles('Admin'), async (req, res) => {
         const discordNick = normalizeDiscordUsername(req.body.discordNick);
         const teamId = Number(req.body.teamId);
         const role = req.body.role || 'Coach';
-        if (!robloxNick || !discordNick || !Number.isInteger(teamId) || !['Owner', 'Coach'].includes(role)) {
-            return res.status(400).json({ success: false, error: 'Vyplňte platný Roblox/Discord username, tým a roli.' });
+        // Majitelé a manažeři se ukládají přes /api/teams/:id/management.
+        if (!robloxNick || !discordNick || !Number.isInteger(teamId) || role !== 'Coach') {
+            return res.status(400).json({ success: false, error: 'Vyplňte platný Roblox/Discord username a tým.' });
         }
         
         const count = await dbGet('SELECT COUNT(*) AS count FROM trainers WHERE team_id = ? AND role = \'Coach\'', [teamId]);
-        if (role === 'Coach' && Number(count.count) >= 3) {
+        if (Number(count.count) >= 3) {
             return res.status(409).json({ success: false, error: 'Tým může mít nejvýše 3 trenéry.' });
         }
 
@@ -3079,6 +3119,68 @@ app.post('/api/trainers', requireRoles('Admin'), async (req, res) => {
         res.status(201).json({ success: true, id: result.lastID });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+const MAX_TEAM_MANAGERS = 3;
+
+// Vrací upravený seznam osob, nebo text chyby.
+function parseTeamPeople(list, label) {
+    if (!Array.isArray(list) || list.length > 20) return `Neplatný seznam: ${label}.`;
+    const people = list.map(person => ({
+        robloxNick: typeof person?.robloxNick === 'string' ? person.robloxNick.trim() : '',
+        discordNick: normalizeDiscordUsername(person?.discordNick),
+        percent: person?.percent
+    }));
+    if (people.some(p => !p.robloxNick || !p.discordNick || p.robloxNick.length > 100 || p.discordNick.length > 100)) {
+        return `Vyplňte Roblox i Discord username (${label}).`;
+    }
+    if (new Set(people.map(p => robloxNameKey(p.robloxNick))).size !== people.length) {
+        return `Stejná osoba je v seznamu dvakrát (${label}).`;
+    }
+    return people;
+}
+
+// Nahradí majitele a manažery týmu najednou, aby součet podílů vždy platil.
+app.put('/api/teams/:id/management', requireRoles('Admin'), async (req, res) => {
+    try {
+        const teamId = Number(req.params.id);
+        const owners = parseTeamPeople(req.body?.owners, 'majitelé');
+        const managers = parseTeamPeople(req.body?.managers, 'manažeři');
+        const invalid = [owners, managers].find(result => typeof result === 'string');
+        if (invalid) return res.status(400).json({ success: false, error: invalid });
+        if (managers.length > MAX_TEAM_MANAGERS) {
+            return res.status(400).json({ success: false, error: `Tým může mít nejvýše ${MAX_TEAM_MANAGERS} manažery.` });
+        }
+        // Počítá se v setinách procenta, aby součet nekazilo zaokrouhlování.
+        const shares = owners.map(owner => Math.round(Number(owner.percent) * 100));
+        if (shares.some((share, i) => !(share > 0) || Math.abs(share - Number(owners[i].percent) * 100) > 1e-6)) {
+            return res.status(400).json({ success: false, error: 'Podíl musí být kladné číslo nejvýše se dvěma desetinnými místy.' });
+        }
+        if (owners.length && shares.reduce((sum, share) => sum + share, 0) !== 10000) {
+            return res.status(400).json({ success: false, error: 'Podíly majitelů musí dát dohromady přesně 100 %.' });
+        }
+        if (!(await loadRows('teamsRaw')).some(team => team.id === teamId)) {
+            return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });
+        }
+        const rows = [
+            ...owners.map((owner, i) => [teamId, owner.robloxNick, owner.discordNick, 'Owner', shares[i] / 100]),
+            ...managers.map(manager => [teamId, manager.robloxNick, manager.discordNick, 'Manager', null])
+        ];
+        await withDatabaseTransaction(async transactionClient => {
+            await dbRun("DELETE FROM trainers WHERE team_id = ? AND role IN ('Owner', 'Manager')", [teamId], transactionClient);
+            for (const row of rows) {
+                await dbRun(
+                    'INSERT INTO trainers (team_id, roblox_nick, discord_nick, role, ownership_percent) VALUES (?, ?, ?, ?, ?)',
+                    row,
+                    transactionClient
+                );
+            }
+        });
+        res.json({ success: true });
+    } catch (err) {
+        console.error('Majitele a manažery se nepodařilo uložit:', err);
+        res.status(500).json({ success: false, error: 'Majitele a manažery se nepodařilo uložit.' });
     }
 });
 
