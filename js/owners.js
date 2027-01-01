@@ -51,6 +51,12 @@ function isDirty(teamId) {
     return drafts.has(teamId) && text(drafts.get(teamId)) !== text(savedTeam(teamId));
 }
 
+// Na světlé barvě týmu tmavé písmo, na tmavé bílé.
+function textColorOn(color) {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+    return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#0d0f13' : '#ffffff';
+}
+
 function personRow(list, person, index) {
     const input = (field, placeholder, extra = '') => `
         <input data-list="${list}" data-index="${index}" data-field="${field}" value="${escapeHtml(person[field])}"
@@ -79,14 +85,14 @@ function teamCard(team) {
     const logo = getTeamLogoMarkup(team, 'h-12 w-12') || '<i class="fa-solid fa-shield-halved text-2xl text-gray-400"></i>';
     return `
         <article class="overflow-hidden rounded-2xl border border-white/10 bg-[#0d0f13] text-xs" data-team="${team.id}">
-            <header class="flex flex-wrap items-center gap-3 border-b border-white/10 p-4" style="background:linear-gradient(100deg, ${color}99, ${color}14 70%)">
+            <header class="flex flex-wrap items-center gap-3 border-b border-white/10 p-4" style="background:${color};color:${textColorOn(color)}">
                 <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-black/40">${logo}</span>
                 <div class="min-w-0 flex-1">
-                    <h3 class="truncate text-base font-black text-white">${escapeHtml(team.name)}</h3>
-                    <p data-counts class="text-gray-300">majitelé: ${draft.owners.length} · manažeři: ${draft.managers.length}/${MAX_MANAGERS}</p>
+                    <h3 class="truncate text-base font-black" style="color:inherit">${escapeHtml(team.name)}</h3>
+                    <p data-counts class="opacity-80">majitelé: ${draft.owners.length} · manažeři: ${draft.managers.length}/${MAX_MANAGERS}</p>
                 </div>
-                <span data-dirty class="rounded-full bg-amber-400/20 px-2 py-1 font-bold text-amber-300 ${dirty ? '' : 'hidden'}">Neuloženo</span>
-                <button type="button" data-action="save" ${dirty ? '' : 'disabled'} class="rounded-lg bg-[#aefb12] px-4 py-2 font-black text-[#13236b] disabled:opacity-30"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit</button>
+                <span data-dirty class="rounded-full bg-black/60 px-2 py-1 font-bold text-amber-300 ${dirty ? '' : 'hidden'}">Neuloženo</span>
+                <button type="button" data-action="save" ${dirty ? '' : 'disabled'} class="rounded-lg bg-[#0d0f13] px-4 py-2 font-black text-[#aefb12] disabled:opacity-50"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit</button>
             </header>
             <div class="grid gap-6 p-4 xl:grid-cols-2">
                 <section class="space-y-2">
