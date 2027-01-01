@@ -2190,7 +2190,6 @@ const rolesText = roles => Array.isArray(roles)
 
 // [metoda, cesta, funkce(tělo, shody v cestě) → [nadpis, popis]]
 const AUDIT_ROUTES = [
-    ['POST', /^\/api\/account\/roblox$/, () => ['Propojen Roblox účet přes Bloxlink']],
     ['POST', /^\/api\/teams$/, body => [`Přidán tým „${auditText(body.name)}“`]],
     ['PUT', /^\/api\/teams\/(\d+)$/, (body, [, id]) => [`Upraven tým „${auditText(body.name) || teamName(id)}“`]],
     ['DELETE', /^\/api\/teams\/(\d+)$/, (body, [, id]) => [`Smazán tým „${teamName(id)}“`]],
@@ -2519,49 +2518,81 @@ app.get('/api/referees/:id/avatar', async (req, res) => {
     }
 });
 
-// Propojení Discord účtu s Robloxem: uživatel se ověří u Bloxlinku a portál si výsledek načte.
-const BLOXLINK_API_KEY = (process.env.BLOXLINK_API_KEY || '').trim();
-const BLOXLINK_GUILD_ID = (process.env.BLOXLINK_GUILD_ID || '').trim();
-const robloxLinkAttempts = new Map();
+// Propojení účtu s Robloxem: uživatel se přihlásí přímo na Robloxu (OAuth 2.0 s PKCE).
+const ROBLOX_CLIENT_ID = (process.env.ROBLOX_CLIENT_ID || '').trim();
+const ROBLOX_CLIENT_SECRET = (process.env.ROBLOX_CLIENT_SECRET || '').trim();
+const ROBLOX_REDIRECT_URI = (process.env.ROBLOX_REDIRECT_URI || '').trim();
+const ROBLOX_OAUTH_URL = 'https://apis.roblox.com/oauth/v1';
+// Rozpracovaná propojení, nejvýš jedno na uživatele (server běží v jedné instanci).
+const robloxLinkRequests = new Map();
 
-// Vrátí ID Roblox účtu, nebo null, když Discord účet u Bloxlinku ověřený není.
-async function fetchBloxlinkRobloxId(discordId) {
-    const response = await fetch(
-        `https://api.blox.link/v4/public/guilds/${encodeURIComponent(BLOXLINK_GUILD_ID)}/discord-to-roblox/${encodeURIComponent(discordId)}`,
-        { headers: { Authorization: BLOXLINK_API_KEY }, signal: AbortSignal.timeout(10000) }
-    );
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`Bloxlink vrátil stav ${response.status}.`);
-    const robloxId = String((await response.json()).robloxID || '');
-    if (!/^\d+$/.test(robloxId)) throw new Error('Bloxlink vrátil neplatné ID uživatele.');
-    return robloxId;
+function robloxResultUrl(result, returnTo) {
+    return `${getAuthReturnOrigin(returnTo)}/?roblox=${result}`;
 }
 
-app.post('/api/account/roblox', async (req, res) => {
-    if (!BLOXLINK_API_KEY || !BLOXLINK_GUILD_ID) {
-        return res.status(503).json({ success: false, error: 'Propojení s Bloxlinkem zatím není nastavené.' });
+app.get('/api/account/roblox/connect', (req, res) => {
+    const returnTo = parseReturnTo(req.query.returnTo);
+    if (!ROBLOX_CLIENT_ID || !ROBLOX_CLIENT_SECRET || !ROBLOX_REDIRECT_URI) {
+        return res.redirect(robloxResultUrl('unavailable', returnTo));
     }
-    const { discordId } = req.auth;
-    // Bloxlink má omezený počet dotazů.
-    if (Date.now() - (robloxLinkAttempts.get(discordId) || 0) < 10000) {
-        return res.status(429).json({ success: false, error: 'Chvíli počkejte a zkuste to znovu.' });
+    const state = crypto.randomBytes(24).toString('hex');
+    const verifier = crypto.randomBytes(48).toString('base64url');
+    robloxLinkRequests.set(req.auth.discordId, { state, verifier, returnTo, expiresAt: Date.now() + 10 * 60 * 1000 });
+    const url = new URL(`${ROBLOX_OAUTH_URL}/authorize`);
+    url.search = new URLSearchParams({
+        client_id: ROBLOX_CLIENT_ID,
+        redirect_uri: ROBLOX_REDIRECT_URI,
+        response_type: 'code',
+        scope: 'openid profile',
+        // Umožní vybrat jiný Roblox účet při jeho změně.
+        prompt: 'select_account consent',
+        state,
+        code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'),
+        code_challenge_method: 'S256'
+    });
+    res.redirect(url.toString());
+});
+
+app.get('/api/account/roblox/callback', async (req, res) => {
+    const { discordId, username } = req.auth;
+    const pending = robloxLinkRequests.get(discordId);
+    if (!pending || pending.state !== req.query.state || pending.expiresAt < Date.now()) {
+        return res.redirect(robloxResultUrl('error'));
     }
-    robloxLinkAttempts.set(discordId, Date.now());
+    robloxLinkRequests.delete(discordId);
+    if (req.query.error || !req.query.code) return res.redirect(robloxResultUrl('cancelled', pending.returnTo));
     try {
-        const robloxId = await fetchBloxlinkRobloxId(discordId);
-        if (!robloxId) {
-            return res.status(404).json({ success: false, error: 'Bloxlink váš Discord účet zatím nezná. Nejdřív se ověřte na Bloxlinku.' });
+        const tokenResponse = await fetch(`${ROBLOX_OAUTH_URL}/token`, {
+            method: 'POST',
+            signal: AbortSignal.timeout(10000),
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+                client_id: ROBLOX_CLIENT_ID,
+                client_secret: ROBLOX_CLIENT_SECRET,
+                grant_type: 'authorization_code',
+                code: String(req.query.code),
+                code_verifier: pending.verifier
+            })
+        });
+        const token = await tokenResponse.json();
+        if (!tokenResponse.ok || !token.access_token) throw new Error(`Token: stav ${tokenResponse.status}.`);
+        const profileResponse = await fetch(`${ROBLOX_OAUTH_URL}/userinfo`, {
+            headers: { Authorization: `Bearer ${token.access_token}` },
+            signal: AbortSignal.timeout(10000)
+        });
+        const profile = await profileResponse.json();
+        const robloxId = String(profile.sub || '');
+        const robloxUsername = String(profile.preferred_username || '');
+        if (!profileResponse.ok || !/^\d+$/.test(robloxId) || !robloxUsername) {
+            throw new Error(`Profil: stav ${profileResponse.status}.`);
         }
-        const response = await fetch(`https://users.roblox.com/v1/users/${robloxId}`, { signal: AbortSignal.timeout(10000) });
-        if (!response.ok) throw new Error(`Roblox vrátil stav ${response.status}.`);
-        const robloxUsername = String((await response.json()).name || '');
-        if (!robloxUsername) throw new Error('Roblox nevrátil jméno uživatele.');
         await dbRun('UPDATE discord_users SET roblox_id = ?, roblox_username = ? WHERE discord_id = ?',
             [robloxId, robloxUsername, discordId]);
-        res.json({ success: true, robloxUsername });
+        queueAuditEntry({ title: `Propojen Roblox účet „${auditText(robloxUsername)}“`, actor: username });
+        res.redirect(robloxResultUrl('linked', pending.returnTo));
     } catch (err) {
-        console.error('Propojení s Robloxem přes Bloxlink selhalo:', err.message);
-        res.status(502).json({ success: false, error: 'Roblox účet se nepodařilo načíst. Zkuste to později.' });
+        console.error('Propojení s Robloxem selhalo:', err.message);
+        res.redirect(robloxResultUrl('error', pending.returnTo));
     }
 });
 
