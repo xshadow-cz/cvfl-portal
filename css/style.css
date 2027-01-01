@@ -433,9 +433,19 @@ html.dark main .divide-y > :not(:first-child) {
 .site-footer-inner {
     display: grid;
     width: min(100%, 100rem);
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem) minmax(12rem, 16rem);
+    grid-template-columns: minmax(0, 1fr) repeat(3, minmax(11rem, 14rem));
     gap: 3rem;
     margin: 0 auto;
+}
+
+@media (max-width: 899px) {
+    .site-footer-inner {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .site-footer-brand {
+        grid-column: 1 / -1;
+    }
 }
 
 .site-footer-brand > a {

@@ -104,7 +104,7 @@ export function setupAccountMenu() {
         const tab = link.dataset.accountPage;
         if (tab && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
             event.preventDefault();
-            // Ocenění a obchod jsou jen na portálu.
+            // Záložky účtu jsou jen na portálu.
             if (isSectionSite()) window.location.assign(`https://portal.cvfl.cz${link.getAttribute('href')}`);
             else switchTab(tab);
         }
