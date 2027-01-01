@@ -7,13 +7,6 @@ import { switchTab, isSectionSite } from './navigation.js';
 import { showToast } from './ui.js';
 import { getApiOrigin } from './api.js';
 
-// Prohlížeč nabídne instalaci jen jednou a brzy po načtení, proto se událost musí uložit.
-let installPrompt = null;
-window.addEventListener('beforeinstallprompt', event => {
-    event.preventDefault();
-    installPrompt = event;
-});
-
 const byId = id => document.getElementById(id);
 
 export function renderAccountButton() {
@@ -48,7 +41,6 @@ function showRobloxResult() {
 function openAccountMenu() {
     byId('account-name').textContent = state.currentUser?.username || '';
     renderRobloxAccount();
-    byId('account-install-help').classList.add('hidden');
     byId('account-overlay').classList.remove('hidden');
     byId('account-button').setAttribute('aria-expanded', 'true');
     document.body.style.overflow = 'hidden';
@@ -63,27 +55,9 @@ export function closeAccountMenu() {
     document.body.style.overflow = '';
 }
 
-async function installPortal() {
-    if (installPrompt) {
-        const prompt = installPrompt;
-        installPrompt = null;
-        await prompt.prompt();
-        return;
-    }
-    const help = byId('account-install-help');
-    const isApple = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    help.textContent = window.matchMedia('(display-mode: standalone)').matches
-        ? 'CVFL Portal už máte nainstalovaný.'
-        : isApple
-            ? 'V Safari klepněte na tlačítko Sdílet a zvolte „Přidat na plochu“.'
-            : 'Otevřete nabídku prohlížeče a zvolte „Přidat na plochu“ nebo „Nainstalovat aplikaci“.';
-    help.classList.remove('hidden');
-}
-
 export function setupAccountMenu() {
     byId('account-button').addEventListener('click', openAccountMenu);
     byId('account-close').addEventListener('click', closeAccountMenu);
-    byId('account-install').addEventListener('click', installPortal);
     const returnTo = window.location.hostname.split('.')[0];
     byId('account-roblox').href = `${getApiOrigin()}/api/account/roblox/connect?returnTo=${encodeURIComponent(returnTo)}`;
     showRobloxResult();
