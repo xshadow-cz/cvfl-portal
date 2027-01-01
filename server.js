@@ -103,31 +103,6 @@ app.use('/api', (req, res, next) => {
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-const normalizeStaticPath = value => {
-    const normalized = value.replace(/\\/g, '/').replace(/^\/+/, '');
-    return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
-};
-const protectedDatabaseRelativePaths = [DB_PATH]
-    .filter(Boolean)
-    .map(databasePath => normalizeStaticPath(path.relative(__dirname, databasePath)));
-app.use((req, res, next) => {
-    let requestedPath;
-    try {
-        requestedPath = normalizeStaticPath(decodeURIComponent(req.path));
-    } catch {
-        return res.sendStatus(400);
-    }
-    const isDatabaseFile = protectedDatabaseRelativePaths.some(databaseRelativePath =>
-        databaseRelativePath !== '..' &&
-        (requestedPath === databaseRelativePath || requestedPath.startsWith(`${databaseRelativePath}-`))
-    );
-    if (isDatabaseFile || ['schema.sql', 'server.js'].includes(requestedPath) ||
-        /^(lib|bot)(\/|$)/i.test(requestedPath)) {
-        return res.sendStatus(404);
-    }
-    next();
-});
-
 // Právní stránky mají adresu bez .html, stejně jako na Cloudflare Pages.
 app.get(['/privacy-policy.html', '/terms-of-service.html'], (req, res) => {
     res.redirect(308, req.url.replace('.html', ''));
@@ -136,9 +111,16 @@ app.get(['/privacy-policy', '/terms-of-service'], (req, res) => {
     res.sendFile(path.join(__dirname, `${req.path.replace(/\/+$/, '')}.html`));
 });
 
-app.use(express.static(__dirname, { dotfiles: 'deny' }));
+// Veřejné jsou jen soubory webu. Zdrojový kód, knihovny a databáze se z kořene projektu neposílají.
+for (const directory of ['assets', 'css', 'js']) {
+    app.use(`/${directory}`, express.static(path.join(__dirname, directory), { dotfiles: 'deny' }));
+}
+app.get(['/index.html', '/zapas.html'], (req, res) => {
+    res.sendFile(path.join(__dirname, req.path));
+});
 
 app.get([
+    '/',
     '/statistiky',
     '/statistiky-hracu',
     '/souteze',
