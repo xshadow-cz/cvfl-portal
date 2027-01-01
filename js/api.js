@@ -295,6 +295,7 @@ function applyStateData(data) {
     state.maintenanceNotice = data.maintenanceNotice || '';
     state.playerSyncEnabled = Boolean(data.playerSyncEnabled);
     state.roleCheck = data.roleCheck || null;
+    state.managerRequests = data.managerRequests || [];
     if (data.competitionVisibility && typeof data.competitionVisibility === 'object') {
         state.competitionVisibility = {
             nadstavba: Boolean(data.competitionVisibility.nadstavba),
@@ -533,6 +534,13 @@ export async function apiSyncTeamRoles(teamId) {
 
 export async function apiAppointManager(teamId, manager) {
     return await requestJSON(`/club/${teamId}/managers`, { method: 'POST', body: JSON.stringify(manager) });
+}
+
+export async function apiDecideManagerRequest(requestId, decision, reason) {
+    return await requestJSON(`/admin/manager-requests/${encodeURIComponent(requestId)}/${decision}`, {
+        method: 'POST',
+        body: JSON.stringify({ reason })
+    });
 }
 
 export async function apiSackManager(teamId, trainerId) {

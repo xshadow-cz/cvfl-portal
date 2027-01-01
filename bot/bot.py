@@ -43,13 +43,9 @@ def db():
     return sqlite3.connect(DB_NAME)
 
 
-def table_exists(conn, name):
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
-
-
 def init_db():
     conn = db()
-    # team_id je ID týmu na webu. Původní tabulky zůstávají beze změny obsahu.
+    # team_id je ID týmu na webu.
     conn.execute("""
         CREATE TABLE IF NOT EXISTS capos (
             discord_id INTEGER PRIMARY KEY,
@@ -58,11 +54,6 @@ def init_db():
             team_id INTEGER NOT NULL
         )
     """)
-    conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
-    if table_exists(conn, "team_capos"):
-        columns = [column[1] for column in conn.execute("PRAGMA table_info(team_capos)")]
-        if "migrated" not in columns:
-            conn.execute("ALTER TABLE team_capos ADD COLUMN migrated INTEGER DEFAULT 0")
     conn.commit()
     conn.close()
 
@@ -103,58 +94,6 @@ async def fetch_teams():
     global team_cache
     team_cache = (await site_request("GET", "/teams"))["teams"]
     return team_cache
-
-
-async def send_legacy_data():
-    """Jednou přenese odkazy, majitele a trenéry z původní databáze na web."""
-    conn = db()
-    done = conn.execute("SELECT 1 FROM meta WHERE key = 'legacy_sent'").fetchone()
-    if done or not table_exists(conn, "teams"):
-        conn.close()
-        return
-    teams = []
-    for team_id, name, server, role_id in conn.execute("SELECT id, name, discord_server, discord_role_id FROM teams").fetchall():
-        owners = conn.execute(
-            "SELECT discord_id, MAX(discord_name), MAX(roblox_name), SUM(percentage) FROM team_owners WHERE team_id = ? GROUP BY discord_id",
-            (team_id,)).fetchall()
-        managers = conn.execute(
-            "SELECT discord_id, discord_name, roblox_name FROM team_managers WHERE team_id = ?", (team_id,)).fetchall()
-        teams.append({
-            "name": name,
-            "discordRoleId": str(role_id or ""),
-            "discordServer": server,
-            "owners": [{"discordId": str(i), "discordName": d, "robloxNick": r, "percent": p} for i, d, r, p in owners],
-            "managers": [{"discordId": str(i), "discordName": d, "robloxNick": r} for i, d, r in managers],
-        })
-    conn.close()
-    await site_request("POST", "/legacy", {"teams": teams})
-    conn = db()
-    conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('legacy_sent', '1')")
-    conn.commit()
-    conn.close()
-
-
-def migrate_capos(teams):
-    """Převede capo z původní tabulky na ID týmů z webu (podle Discord role, jinak názvu)."""
-    conn = db()
-    if not table_exists(conn, "team_capos"):
-        conn.close()
-        return
-    rows = conn.execute("""
-        SELECT c.id, c.discord_id, c.discord_name, c.roblox_name, t.name, t.discord_role_id
-        FROM team_capos c JOIN teams t ON t.id = c.team_id WHERE c.migrated = 0
-    """).fetchall()
-    for row_id, discord_id, discord_name, roblox_name, team_name, role_id in rows:
-        team = (next((t for t in teams if role_id and t["discordRoleId"] == str(role_id)), None)
-                or next((t for t in teams if t["name"].casefold() == team_name.casefold()), None))
-        if not team:
-            print(f"Capo {roblox_name}: tým {team_name} na webu není, zatím nepřeneseno.")
-            continue
-        conn.execute("INSERT OR IGNORE INTO capos (discord_id, discord_name, roblox_name, team_id) VALUES (?, ?, ?, ?)",
-                     (discord_id, discord_name, roblox_name, team["id"]))
-        conn.execute("UPDATE team_capos SET migrated = 1 WHERE id = ?", (row_id,))
-    conn.commit()
-    conn.close()
 
 
 async def push_capos():
@@ -346,8 +285,7 @@ bot = CvflBot(command_prefix=commands.when_mentioned, intents=intents, help_comm
 @tasks.loop(minutes=5)
 async def site_sync():
     try:
-        await send_legacy_data()
-        migrate_capos(await fetch_teams())
+        await fetch_teams()
         await push_capos()
     except Exception as e:
         print(f"Chyba synchronizace s webem: {e}")

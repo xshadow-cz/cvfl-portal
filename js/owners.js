@@ -3,9 +3,9 @@
  */
 
 import { state, teamsData, trainersData } from './state.js';
-import { showToast } from './ui.js';
+import { showToast, openConfirmModal } from './ui.js';
 import { getTeamColor, getTeamLogoMarkup } from './team-logo.js';
-import { apiSaveTeamManagement, apiSyncTeamRoles, loadInitialStateFromAPI } from './api.js';
+import { apiSaveTeamManagement, apiSyncTeamRoles, apiDecideManagerRequest, loadInitialStateFromAPI } from './api.js';
 
 const MAX_MANAGERS = 3;
 // Rozepsané úpravy podle týmu, aby je nepřepsalo obnovení dat.
@@ -102,6 +102,54 @@ function checkedText() {
         : 'Denní kontrola rolí zatím neproběhla.';
 }
 
+let feedNotice = null;
+
+const formatTime = value => new Date(value).toLocaleString('cs-CZ', { dateStyle: 'short', timeStyle: 'short' });
+
+// Žádosti majitelů o trenéry: nahoře čekající, pod nimi poslední vyřízené.
+function requestFeed() {
+    const teamName = id => teamsData.find(team => team.id === id)?.name || 'Smazaný tým';
+    const pending = state.managerRequests.filter(request => request.status === 'pending');
+    const done = state.managerRequests.filter(request => request.status !== 'pending')
+        .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt)).slice(0, 10);
+    const who = request => `<b class="text-white">${escapeHtml(request.robloxNick)}</b> (${escapeHtml(request.discordNick)}) → ${escapeHtml(teamName(request.teamId))}`;
+    const waiting = pending.map(request => `
+        <li class="flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3">
+            <div class="min-w-[12rem] flex-1">
+                <p>${who(request)}</p>
+                <p class="text-gray-500">Požádal ${escapeHtml(request.requestedByName)} · ${formatTime(request.createdAt)}</p>
+            </div>
+            <button type="button" data-request="${request.id}" data-decision="approve" class="rounded-lg bg-[#aefb12] px-4 py-2 font-black text-[#0d0f13] disabled:opacity-50">Schválit</button>
+            <button type="button" data-request="${request.id}" data-decision="reject" class="rounded-lg border border-red-500/40 px-4 py-2 font-bold text-red-400 disabled:opacity-50">Zamítnout</button>
+        </li>`).join('');
+    const history = done.map(request => `
+        <li class="flex flex-wrap justify-between gap-2 border-t border-white/5 py-2">
+            <span>${who(request)}</span>
+            <span class="${request.status === 'approved' ? 'text-emerald-300' : 'text-red-300'}">${request.status === 'approved' ? 'Schválil' : 'Zamítl'} ${escapeHtml(request.decidedBy)} · ${formatTime(request.decidedAt)}${request.reason ? ` · ${escapeHtml(request.reason)}` : ''}</span>
+        </li>`).join('');
+    return `
+        <div class="space-y-3 rounded-2xl border border-white/10 bg-[#0d0f13] p-4 text-xs text-gray-300">
+            <h2>Žádosti o trenéry${pending.length ? ` (${pending.length})` : ''}</h2>
+            ${feedNotice ? `<p role="alert" class="rounded-lg bg-red-500/10 p-3 font-bold text-red-300">${escapeHtml(feedNotice)}</p>` : ''}
+            ${pending.length ? `<ul class="space-y-2">${waiting}</ul>` : '<p class="text-gray-500">Nic nečeká na schválení.</p>'}
+            ${done.length ? `<ul>${history}</ul>` : ''}
+        </div>`;
+}
+
+async function decide(panel, requestId, decision, reason) {
+    feedNotice = null;
+    panel.querySelectorAll('[data-request]').forEach(item => { item.disabled = true; });
+    try {
+        const { warnings = [] } = await apiDecideManagerRequest(requestId, decision, reason);
+        if (warnings.length) feedNotice = warnings.join(' ');
+        showToast(decision === 'approve' ? 'Trenér byl schválen a dostal role.' : 'Žádost byla zamítnuta.');
+        await loadInitialStateFromAPI();
+    } catch (error) {
+        feedNotice = error.message;
+    }
+    draw(panel);
+}
+
 function teamCard(team) {
     const draft = teamDraft(team.id);
     const status = shareStatus(draft.owners);
@@ -164,7 +212,7 @@ function editDraft(teamId) {
 
 function draw(panel) {
     panel.innerHTML = teamsData.length
-        ? `<p class="text-xs text-gray-400">${checkedText()}</p>${teamList()}`
+        ? `${requestFeed()}<p class="text-xs text-gray-400">${checkedText()}</p>${teamList()}`
         : '<p class="text-xs text-gray-400">Zatím nejsou žádné týmy.</p>';
 }
 
@@ -223,6 +271,14 @@ function bind(panel) {
         block.querySelector('[data-action="save"]').disabled = !dirty;
     });
     panel.addEventListener('click', event => {
+        const requestButton = event.target.closest('button[data-request]');
+        if (requestButton) {
+            const { request, decision } = requestButton.dataset;
+            if (decision === 'approve') decide(panel, request, decision);
+            else openConfirmModal('Zamítnout žádost?', 'Majitel klubu uvidí důvod zamítnutí.',
+                reason => decide(panel, request, decision, reason), true);
+            return;
+        }
         const button = event.target.closest('button[data-action]');
         if (!button) return;
         const teamId = Number(button.closest('[data-team]').dataset.team);

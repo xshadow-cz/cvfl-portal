@@ -2014,7 +2014,9 @@ const AUDIT_ROUTES = [
         ].join(', '), 1000)
     ]],
     ['POST', /^\/api\/teams\/(\d+)\/management\/roles$/, (body, [, id]) => [`Doplněny role vedení týmu „${teamName(id)}“`]],
-    ['POST', /^\/api\/club\/(\d+)\/managers$/, (body, [, id]) => [`Majitel jmenoval trenéra týmu „${teamName(id)}“`, `Trenér ${auditText(body.robloxNick)}`]],
+    ['POST', /^\/api\/club\/(\d+)\/managers$/, (body, [, id]) => [`Majitel požádal o trenéra týmu „${teamName(id)}“`, `Trenér ${auditText(body.robloxNick)}`]],
+    ['POST', /^\/api\/admin\/manager-requests\/([^/]+)\/approve$/, () => ['Schválena žádost o trenéra']],
+    ['POST', /^\/api\/admin\/manager-requests\/([^/]+)\/reject$/, body => ['Zamítnuta žádost o trenéra', auditText(body.reason, 300)]],
     ['DELETE', /^\/api\/club\/(\d+)\/managers\/(\d+)$/, (body, [, id]) => [`Majitel odvolal trenéra týmu „${teamName(id)}“`]],
     ['PUT', /^\/api\/club\/(\d+)\/discord$/, (body, [, id]) => [`Upraven Discord klubu „${teamName(id)}“`, auditText(body.link)]],
     ['POST', /^\/api\/stadiums$/, body => [`Přidán stadion „${auditText(body.name)}“`]],
@@ -3068,6 +3070,7 @@ app.get('/api/state', async (req, res) => {
             roleCheck: req.auth.roles.includes('Admin') && settings.has('role_check')
                 ? JSON.parse(settings.get('role_check'))
                 : null,
+            managerRequests: clubFeature.requestsFor(req.auth, settings, trainersRaw),
             playerSyncEnabled: playerSyncStatus.enabled,
             maintenanceMode: settings.get('maintenance_mode') === '1',
             maintenanceNotice: settings.get('maintenance_notice') || '',

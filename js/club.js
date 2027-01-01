@@ -8,6 +8,10 @@ import { getTeamColor, getTeamLogoMarkup, escapeTeamName as escapeHtml } from '.
 import { apiAppointManager, apiSackManager, apiSetClubDiscord, loadInitialStateFromAPI } from './api.js';
 
 const MAX_MANAGERS = 3;
+const STATUS = {
+    pending: ['Čeká na schválení', 'bg-amber-400/15 text-amber-200'],
+    rejected: ['Zamítnuto', 'bg-red-500/15 text-red-300']
+};
 const LEAGUE_NAMES = { '1_Liga': 'CVFL 1. Liga', '2_Liga': 'CVFL 2. Liga' };
 
 let selectedTeamId = null;
@@ -66,22 +70,39 @@ const list = (people, render, empty) => people.length
     ? `<ul class="space-y-2">${people.map(render).join('')}</ul>`
     : `<p class="text-sm text-gray-500">${empty}</p>`;
 
-function managersCard(people, isOwner) {
+// Čekající a poslední zamítnuté žádosti klubu; schválený trenér je už v seznamu.
+function requestList(teamId) {
+    const all = state.managerRequests.filter(request => request.teamId === teamId);
+    const shown = [...all.filter(request => request.status === 'pending'),
+        ...all.filter(request => request.status === 'rejected').slice(-3)];
+    if (!shown.length) return '';
+    return `<ul class="space-y-2">${shown.map(request => `
+        <li class="rounded-xl border border-white/10 p-3 text-xs">
+            <div class="flex items-center justify-between gap-2">
+                <span class="min-w-0 truncate font-bold text-white">${escapeHtml(request.robloxNick)}</span>
+                <span class="shrink-0 rounded-full px-2 py-1 font-bold ${STATUS[request.status][1]}">${STATUS[request.status][0]}</span>
+            </div>
+            ${request.reason ? `<p class="mt-1 text-gray-400">Důvod: ${escapeHtml(request.reason)}</p>` : ''}
+        </li>`).join('')}</ul>`;
+}
+
+function managersCard(teamId, people, isOwner) {
     const managers = people.filter(person => person.role === 'Manager');
     const rows = list(managers, person => personLine(person, isOwner
         ? `<button type="button" data-action="sack" data-id="${person.id}" ${busy ? 'disabled' : ''} class="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-bold text-red-400 hover:bg-red-500/10 disabled:opacity-50">Odvolat</button>`
         : ''), 'Klub zatím nemá žádného trenéra.');
+    const waiting = state.managerRequests.filter(request => request.teamId === teamId && request.status === 'pending');
     let appoint = '';
-    if (isOwner && managers.length < MAX_MANAGERS) {
+    if (isOwner && managers.length + waiting.length < MAX_MANAGERS) {
         appoint = `
             <div class="grid gap-2 border-t border-white/10 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                 ${input('robloxNick', 'Roblox username', 'maxlength="100"')}
                 ${input('discordNick', 'Discord username nebo ID', 'maxlength="100"')}
-                ${button('appoint', busy ? 'Ověřuji role…' : 'Jmenovat')}
+                ${button('appoint', busy ? 'Ověřuji…' : 'Požádat')}
             </div>
-            <p class="text-xs text-gray-500">Trenér musí být na CVFL Discordu a v Roblox skupině. Bez všech rolí se jmenování neuloží.</p>`;
+            <p class="text-xs text-gray-500">Žádost schvaluje vedení ligy. Trenér musí být na CVFL Discordu, v Roblox skupině a mít na portálu propojený Roblox účet.</p>`;
     }
-    return card('fa-solid fa-clipboard-user', `Trenéři ${managers.length}/${MAX_MANAGERS}`, rows + appoint);
+    return card('fa-solid fa-clipboard-user', `Trenéři ${managers.length}/${MAX_MANAGERS}`, rows + requestList(teamId) + appoint);
 }
 
 function discordCard(team, isOwner) {
@@ -134,7 +155,7 @@ function draw(panel) {
         ${notice ? `<p role="alert" class="rounded-xl border p-4 text-sm font-bold ${notice.error ? 'border-red-500/50 bg-red-500/10 text-red-300' : 'border-amber-400/50 bg-amber-400/10 text-amber-200'}">${escapeHtml(notice.text)}</p>` : ''}
         <div class="grid gap-4 lg:grid-cols-2">
             ${card('fa-solid fa-user-tie', 'Majitelé', list(people.filter(person => person.role === 'Owner'), person => personLine(person), 'Klub zatím nemá majitele.'))}
-            ${managersCard(people, isOwner)}
+            ${managersCard(team.id, people, isOwner)}
             ${discordCard(team, isOwner)}
         </div>`;
 }
@@ -179,7 +200,7 @@ function bind(panel) {
                 showToast('Vyplňte Roblox i Discord username.', true);
                 return;
             }
-            run(panel, () => apiAppointManager(teamId, { robloxNick, discordNick }), 'Trenér byl jmenován a dostal všechny role.', () => {
+            run(panel, () => apiAppointManager(teamId, { robloxNick, discordNick }), 'Žádost byla odeslána vedení ligy.', () => {
                 delete form.robloxNick;
                 delete form.discordNick;
             });
