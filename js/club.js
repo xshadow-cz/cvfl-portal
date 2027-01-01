@@ -114,6 +114,7 @@ const personLine = (person, action = '') => `
             <span class="block truncate text-sm font-bold text-white">${escapeHtml(person.robloxNick)}</span>
             <span class="block truncate text-xs text-gray-400"><i class="fa-brands fa-discord mr-1"></i>${escapeHtml(person.discordNick)}</span>
         </span>
+        ${person.role === 'Owner' && person.percent != null ? `<span class="shrink-0 text-sm font-black text-[#aefb12]" title="Podíl v klubu">${person.percent.toLocaleString('cs-CZ')} %</span>` : ''}
         ${action}
     </li>`;
 

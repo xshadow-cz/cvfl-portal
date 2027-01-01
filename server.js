@@ -2942,8 +2942,8 @@ app.get('/api/state', async (req, res) => {
             robloxNick: t.roblox_nick,
             discordNick: t.discord_nick,
             role: t.role || 'Manager',
-            // Podíly majitelů vidí jen vedení ligy.
-            ...(req.auth.roles.includes('Admin') && t.ownership_percent != null
+            // Podíly majitelů vidí vedení ligy a majitelé a trenéři daného klubu.
+            ...((req.auth.roles.includes('Admin') || req.auth.roles.includes(`Team_Manager_${t.team_id}`)) && t.ownership_percent != null
                 ? { percent: Number(t.ownership_percent) }
                 : {})
         }));
