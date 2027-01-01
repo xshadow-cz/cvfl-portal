@@ -153,17 +153,3 @@ export function renderOwners() {
     }
     draw(panel);
 }
-
-export function switchAdminView(view) {
-    document.querySelectorAll('[data-admin-view]').forEach(element => {
-        element.classList.toggle('hidden', element.dataset.adminView !== view);
-    });
-    document.querySelectorAll('[data-admin-view-button]').forEach(button => {
-        const active = button.dataset.adminViewButton === view;
-        button.setAttribute('aria-pressed', String(active));
-        button.classList.toggle('bg-[#aefb12]', active);
-        button.classList.toggle('text-[#13236b]', active);
-        button.classList.toggle('bg-[#1e307d]', !active);
-        button.classList.toggle('text-white', !active);
-    });
-}

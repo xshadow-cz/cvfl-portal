@@ -200,7 +200,7 @@ import {
     updateAdminStats
 } from './admin.js';
 
-import { switchAdminView } from './owners.js';
+import { renderOwners } from './owners.js';
 
 import {
     loadInitialStateFromAPI,
@@ -460,7 +460,6 @@ Object.assign(window, {
     openPlayerCard,
 
     // Admin
-    switchAdminView,
     updateCreateMatchTeams,
     submitCreateMatch,
     submitAdminAddTrainer,
@@ -596,6 +595,9 @@ function renderActiveSectionAfterSync() {
             break;
         case 'admin':
             renderAdmin();
+            break;
+        case 'owners':
+            renderOwners();
             break;
         default:
             renderDashboard();
@@ -815,7 +817,7 @@ async function initializeApp() {
     if (isSectionSite()) {
         document.body.classList.add(isAdminSite() ? 'admin-site' : isKomiseSite() ? 'komise-site' : 'rozhodci-site');
         // Web rozhodčích má horní menu (Zápasy, Vedení), web komise ne.
-        // Web administrace má horní menu (Admin, Týmy), web rozhodčích má horní menu také.
+        // Web administrace má horní menu (Admin, Týmy, Majitelé), web rozhodčích má horní menu také.
         if (!isRozhodciSite() && !isAdminSite()) {
             document.getElementById('mobile-nav-toggle')?.classList.add('hidden');
             document.getElementById('mobile-nav-backdrop')?.classList.add('hidden');
@@ -844,6 +846,7 @@ async function initializeApp() {
     } else if (isPortalSite()) {
         document.body.classList.add('portal-site');
         document.getElementById('tab-admin')?.remove();
+        document.getElementById('tab-owners')?.remove();
         document.getElementById('tab-disciplinary')?.remove();
         document.getElementById('nav-matches')?.remove();
         document.getElementById('bottom-nav-matches')?.remove();
@@ -853,9 +856,10 @@ async function initializeApp() {
         document.getElementById('teams-selector')?.remove();
         document.getElementById('teams-page-heading')?.remove();
     }
-    // Záložka Admin v horním menu patří jen na web administrace.
+    // Záložky Admin a Majitelé v horním menu patří jen na web administrace.
     if (!isAdminSite()) {
         document.getElementById('nav-admin')?.remove();
+        document.getElementById('nav-owners')?.remove();
         document.getElementById('bottom-nav-admin')?.remove();
     }
     authGate.classList.remove('hidden');

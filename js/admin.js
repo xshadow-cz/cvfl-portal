@@ -10,7 +10,6 @@ import { renderDashboard } from './dashboard.js';
 import { renderCompetitions, switchCompTab, getPlayoffGroupStartingTeams, COMPETITION_SECTION_TABS } from './competitions.js';
 import { renderRefereeAssignments } from './referees.js';
 import { renderTeams } from './teams.js';
-import { renderOwners } from './owners.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getMatchRoundLabel, getRoundFilterOptions, matchesRoundFilter } from './match-rounds.js';
 import {
@@ -330,7 +329,6 @@ export function renderAdmin() {
     if (maintenanceToggle) maintenanceToggle.checked = state.isMaintenanceMode;
     renderAdminTeamsList();
     renderAdminStadiumsList();
-    renderOwners();
     loadStadiumImagePicker();
     renderDiscordRoleManagement();
     onAdminMatchFilterChange(true);

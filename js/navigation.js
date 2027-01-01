@@ -11,6 +11,7 @@ import { renderTeams, getTeamIdFromPath } from './teams.js';
 import { renderRefereesTab } from './referees.js';
 import { renderDisciplinary } from './disciplinary.js';
 import { renderAdmin } from './admin.js';
+import { renderOwners } from './owners.js';
 
 const tabPaths = {
     dashboard: '/',
@@ -23,7 +24,8 @@ const tabPaths = {
     store: '/obchod',
     referees: '/delegace',
     disciplinary: '/komise',
-    admin: '/admin'
+    admin: '/admin',
+    owners: '/majitele'
 };
 
 const pathTabs = Object.fromEntries(
@@ -63,9 +65,12 @@ const REFEREE_MANAGEMENT_ROLES = ['Admin', 'Referee_Manager', 'DK'];
 
 export function getTabFromPath(pathname) {
     const normalizedPath = pathname.replace(/\/+$/, '') || '/';
-    // Týmy jsou na webu administrace vedle záložky Admin; profil týmu je na /tym/<id>.
+    // Týmy a Majitelé jsou na webu administrace vedle záložky Admin; profil týmu je na /tym/<id>.
     const isTeamPath = normalizedPath === '/tymy' || getTeamIdFromPath(normalizedPath) !== null;
-    if (isAdminSite()) return isTeamPath ? 'teams' : 'admin';
+    if (isAdminSite()) {
+        if (normalizedPath === tabPaths.owners) return 'owners';
+        return isTeamPath ? 'teams' : 'admin';
+    }
     if (isKomiseSite()) return 'disciplinary';
     if (isRozhodciSite()) {
         if (normalizedPath.startsWith('/zapasy')) return 'matches';
@@ -94,13 +99,17 @@ function canAccessTab(tabId) {
             : roles.length > 0;
     }
     if (tabId === 'disciplinary') return roles.includes('Admin') || roles.includes('DK');
-    if (tabId === 'admin') return roles.includes('Admin');
+    if (tabId === 'admin' || tabId === 'owners') return roles.includes('Admin');
     return false;
 }
 
 export function switchTab(tabId, { updateHistory = true } = {}) {
     if (isPortalSite() && tabId === 'admin') {
         window.location.assign('https://admin.cvfl.cz/');
+        return false;
+    }
+    if (isPortalSite() && tabId === 'owners') {
+        window.location.assign('https://admin.cvfl.cz/majitele');
         return false;
     }
     if (isPortalSite() && tabId === 'disciplinary') {
@@ -120,8 +129,8 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     if (isRozhodciSite() && !['matches', 'referees'].includes(tabId)) {
         tabId = 'matches';
     }
-    // Web administrace má jen záložky Admin a Týmy.
-    if (isAdminSite() && !['admin', 'teams'].includes(tabId)) {
+    // Web administrace má jen záložky Admin, Týmy a Majitelé.
+    if (isAdminSite() && !['admin', 'teams', 'owners'].includes(tabId)) {
         tabId = 'admin';
     }
     if (isKomiseSite() && tabId !== 'disciplinary') {
@@ -132,7 +141,8 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         const sectionNames = {
             referees: 'Delegace',
             disciplinary: 'Disciplinárka',
-            admin: 'Administrace'
+            admin: 'Administrace',
+            owners: 'Majitelé'
         };
         showToast(
             `K sekci ${sectionNames[tabId] || 'portálu'} nemáte přidělený přístup.`,
@@ -182,7 +192,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         }
     }
 
-    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'honours', 'store', 'referees', 'disciplinary', 'admin', 'player', 'match'].forEach(tab => {
+    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'honours', 'store', 'referees', 'disciplinary', 'admin', 'owners', 'player', 'match'].forEach(tab => {
         const el = document.getElementById(`tab-${tab}`);
         const navItems = [document.getElementById(`nav-${tab}`), document.getElementById(`bottom-nav-${tab}`)];
         if (el) el.classList.add('hidden');
@@ -219,12 +229,13 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     if (tabId === 'referees') renderRefereesTab();
     if (tabId === 'disciplinary') renderDisciplinary();
     if (tabId === 'admin') renderAdmin();
+    if (tabId === 'owners') renderOwners();
     // Po kliknutí na tlačítko nebo odkaz se stránka vždy otevře od začátku
     window.scrollTo({ top: 0, behavior: 'instant' });
     return true;
 }
 
-// Na webu administrace zůstávají jen záložky Admin a Týmy.
+// Na webu administrace zůstávají jen záložky Admin, Týmy a Majitelé.
 // Na webu rozhodčích skryje záložky, ke kterým účet nemá přístup, a přejmenuje Delegace na Vedení.
 export function setupSectionNavigation() {
     if (isAdminSite()) {
@@ -234,6 +245,7 @@ export function setupSectionNavigation() {
             document.getElementById(id)?.remove();
         });
         document.getElementById('nav-admin')?.classList.remove('hidden');
+        document.getElementById('nav-owners')?.classList.remove('hidden');
         return;
     }
     if (!isRozhodciSite()) {

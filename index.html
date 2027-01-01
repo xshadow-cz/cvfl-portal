@@ -117,6 +117,7 @@
                     <a href="/zapasy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('matches'); }" id="nav-matches" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-calendar-days mr-2"></i>Zápasy</a>
                     <a href="/" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('admin'); }" id="nav-admin" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-gear mr-2"></i>Admin</a>
                     <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
+                    <a href="/majitele" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('owners'); }" id="nav-owners" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-tie mr-2"></i>Majitelé</a>
                     <a href="/muj-klub" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('club'); }" id="nav-club" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Můj klub</a>
                     <a href="/kariera" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('career'); }" id="nav-career" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shirt mr-2"></i>Kariéra</a>
                     <a href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Delegace</a>
@@ -438,18 +439,6 @@
                 <p>Správa soutěží, přístupů a provozu portálu na jednom místě.</p>
             </header>
 
-            <div class="mb-6 flex gap-2 text-xs font-black">
-                <button type="button" data-admin-view-button="general" aria-pressed="true" onclick="switchAdminView('general')" class="rounded-lg bg-[#aefb12] px-4 py-2 text-[#13236b]">Správa</button>
-                <button type="button" data-admin-view-button="owners" aria-pressed="false" onclick="switchAdminView('owners')" class="rounded-lg bg-[#1e307d] px-4 py-2 text-white">Majitelé</button>
-            </div>
-
-            <section data-admin-view="owners" class="admin-section hidden space-y-4">
-                <h2><i class="fa-solid fa-user-tie"></i> Majitelé a manažeři</h2>
-                <p class="text-xs text-gray-400">Podíly majitelů musí dát dohromady 100 %. Tým může mít nejvýše 3 manažery. Majitelé i manažeři dostanou po propojení Roblox účtu roli vedoucího mužstva.</p>
-                <div id="admin-owners-list" class="space-y-2"></div>
-            </section>
-
-            <div data-admin-view="general" class="space-y-10">
 
             <div class="admin-settings-grid">
                 <!-- VYTVOŘENÍ NOVÉHO UTKÁNÍ -->
@@ -620,7 +609,19 @@
                 <div id="admin-matches-delete-list" class="space-y-2"></div>
             </section>
 
-            </div>
+        </section>
+
+        <!-- MAJITELÉ A MANAŽEŘI (web administrace) -->
+        <section id="tab-owners" class="hidden space-y-10">
+            <header class="admin-page-heading">
+                <p class="admin-eyebrow">CVFL / ADMINISTRACE</p>
+                <h1>Majitelé</h1>
+                <p>Majitelé a manažeři všech týmů. Podíly majitelů musí dát dohromady 100 %, tým může mít nejvýše 3 manažery.</p>
+            </header>
+            <section class="admin-section space-y-4">
+                <p class="text-xs text-gray-400">Majitelé i manažeři dostanou po propojení Roblox účtu roli vedoucího mužstva.</p>
+                <div id="admin-owners-list" class="space-y-2"></div>
+            </section>
         </section>
 
     </main>

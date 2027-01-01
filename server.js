@@ -135,6 +135,7 @@ app.get([
     '/souteze/:competition',
     '/zapasy',
     '/tymy',
+    '/majitele',
     '/muj-klub',
     '/kariera',
     '/oceneni',
