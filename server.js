@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { isDeepStrictEqual } = require('util');
 require('dotenv').config();
-const { createClubFeature } = require('./lib/club-routes');
+const { createClubFeature, INVITE_PATTERN } = require('./lib/club-routes');
 
 const app = express();
 
@@ -3224,7 +3224,7 @@ app.post('/api/teams', requireRoles('Admin'), async (req, res) => {
 app.put('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
     try {
         const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
-        const existingTeam = await dbGet('SELECT short_name, color FROM teams WHERE id = ?', [req.params.id]);
+        const existingTeam = await dbGet('SELECT short_name, color, discord_server FROM teams WHERE id = ?', [req.params.id]);
         const { discordEmoji, discordRoleId } = req.body;
         if (!existingTeam) return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });
         const shortName = req.body.shortName === undefined
@@ -3243,6 +3243,12 @@ app.put('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
         }
         if (discordRoleId !== undefined && !/^(\d{17,20})?$/.test(String(discordRoleId).trim())) {
             return res.status(400).json({ success: false, error: 'Discord role týmu je číselné ID (17–20 číslic).' });
+        }
+        // Ověřuje se jen změna, aby starší uložený odkaz neblokoval ostatní úpravy týmu.
+        const invite = req.body.discordServer === undefined ? undefined : String(req.body.discordServer || '').trim();
+        const inviteChanged = invite !== undefined && invite !== (existingTeam.discord_server || '');
+        if (inviteChanged && invite && !INVITE_PATTERN.test(invite)) {
+            return res.status(400).json({ success: false, error: 'Zadejte pozvánku ve tvaru https://discord.gg/kód.' });
         }
         let result;
         if (req.body.logo !== undefined) {
@@ -3265,6 +3271,7 @@ app.put('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
         for (const [column, value] of [['discord_emoji', discordEmoji], ['discord_role_id', discordRoleId]]) {
             if (value !== undefined) await dbRun(`UPDATE teams SET ${column} = ? WHERE id = ?`, [String(value).trim(), req.params.id]);
         }
+        if (inviteChanged) await dbRun('UPDATE teams SET discord_server = ? WHERE id = ?', [invite || null, req.params.id]);
         clubFeature.scheduleTeamsChannelUpdate();
         res.json({ success: true });
     } catch (err) {

@@ -646,6 +646,9 @@ export function renderAdminTeamsList() {
                 <label class="admin-field">ID Discord role týmu
                     <input id="admin-team-role-${team.id}" value="${escapeHtml(team.discordRoleId || '')}" maxlength="20" inputmode="numeric" placeholder="17–20 číslic" aria-label="ID Discord role týmu" class="${field}">
                 </label>
+                <label class="admin-field">Pozvánka na Discord klubu
+                    <input id="admin-team-invite-${team.id}" value="${escapeHtml(team.discordServer || '')}" maxlength="200" type="url" placeholder="https://discord.gg/…" aria-label="Pozvánka na Discord klubu" class="${field}">
+                </label>
             </div>
         </article>
     `).join('');
@@ -699,6 +702,7 @@ export async function saveAdminTeam(teamId) {
     const color = colorInput.value;
     const discordEmoji = document.getElementById(`admin-team-emoji-${teamId}`).value.trim();
     const discordRoleId = document.getElementById(`admin-team-role-${teamId}`).value.trim();
+    const discordServer = document.getElementById(`admin-team-invite-${teamId}`).value.trim();
     if (!team || !name || !shortName) {
         showToast('Zadejte celý i krátký název týmu.', true);
         return;
@@ -706,9 +710,10 @@ export async function saveAdminTeam(teamId) {
 
     try {
         const logo = await readSquareTeamLogo(document.getElementById(`admin-team-logo-${teamId}`));
-        await apiUpdateTeam({ id: teamId, name, shortName, league, color, discordEmoji, discordRoleId, ...(logo !== undefined ? { logo } : {}) });
+        await apiUpdateTeam({ id: teamId, name, shortName, league, color, discordEmoji, discordRoleId, discordServer, ...(logo !== undefined ? { logo } : {}) });
         team.discordEmoji = discordEmoji;
         team.discordRoleId = discordRoleId;
+        team.discordServer = discordServer || null;
         team.name = name;
         team.shortName = shortName;
         team.league = league;

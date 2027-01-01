@@ -2,15 +2,15 @@
  * CVFL Portál - Můj klub: pro majitele a trenéry. Trenéry a Discord klubu spravuje jen majitel.
  */
 
-import { state, teamsData, trainersData } from './state.js';
+import { state, teamsData, playersData, trainersData } from './state.js';
 import { openConfirmModal, showToast } from './ui.js';
-import { getTeamColor, getTeamLogoMarkup, escapeTeamName as escapeHtml } from './team-logo.js';
+import { getTeamNameMarkup, escapeTeamName as escapeHtml } from './team-logo.js';
 import { apiAppointManager, apiSackManager, apiSetClubDiscord, loadInitialStateFromAPI } from './api.js';
 
 const MAX_MANAGERS = 3;
 const STATUS = {
-    pending: ['Čeká na schválení', 'bg-amber-400/15 text-amber-200'],
-    rejected: ['Zamítnuto', 'bg-red-500/15 text-red-300']
+    pending: ['Čeká na schválení', 'text-amber-300'],
+    rejected: ['Zamítnuto', 'text-red-400']
 };
 const LEAGUE_NAMES = { '1_Liga': 'CVFL 1. Liga', '2_Liga': 'CVFL 2. Liga' };
 
@@ -27,48 +27,57 @@ const nameKey = value => String(value || '').trim().toLowerCase();
 export function getMyClubs() {
     const name = nameKey(state.currentUser?.robloxUsername);
     if (!name) return [];
-    return trainersData
-        .filter(person => nameKey(person.robloxNick) === name)
-        .map(person => ({ team: teamsData.find(team => team.id === person.teamId), role: person.role }))
+    // Každý klub jen jednou, i když v něm má uživatel víc záznamů; majitel má přednost.
+    const roles = new Map();
+    for (const person of trainersData) {
+        if (nameKey(person.robloxNick) === name && roles.get(person.teamId) !== 'Owner') roles.set(person.teamId, person.role);
+    }
+    return [...roles]
+        .map(([teamId, role]) => ({ team: teamsData.find(team => team.id === teamId), role }))
         .filter(club => club.team);
 }
 
-// Záložku vidí jen ti, kdo nějaký klub vedou.
+// Záložku vidí každý přihlášený; kdo klub nevede, dozví se proč.
 export function updateClubNavigation() {
-    const visible = getMyClubs().length > 0;
+    const visible = Boolean(state.currentUser);
     for (const id of ['nav-club', 'bottom-nav-club']) {
         const item = document.getElementById(id);
         if (item) item.style.display = visible ? '' : 'none';
     }
 }
 
-const card = (icon, title, body, extra = '') => `
-    <section class="space-y-4 rounded-2xl border border-white/10 bg-[#0d0f13] p-5 ${extra}">
-        <h3 class="text-sm font-black uppercase tracking-wider text-gray-400"><i class="${icon} mr-2"></i>${title}</h3>
+// Stejný vzhled jako detail týmu na záložce Týmy.
+const section = (icon, title, body, extra = '') => `
+    <section class="min-w-0 space-y-3 ${extra}">
+        <h3 class="text-sm font-bold text-white"><i class="${icon} mr-2 text-[#aefb12]"></i>${title}</h3>
         ${body}
     </section>`;
 
 const input = (name, label, extra = '') => `
     <input data-field="${name}" value="${escapeHtml(form[name] ?? '')}" placeholder="${label}" aria-label="${label}" ${extra}
-        class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2.5 text-sm text-white">`;
+        class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-xs text-white">`;
 
 const button = (action, label, extra = '') => `
     <button type="button" data-action="${action}" ${busy ? 'disabled' : ''} ${extra}
-        class="rounded-lg bg-[#aefb12] px-4 py-2.5 text-sm font-black text-[#0d0f13] disabled:opacity-50">${label}</button>`;
+        class="rounded-lg bg-[#aefb12] px-4 py-2 text-xs font-black text-[#13236b] shadow hover:bg-opacity-90 disabled:opacity-50">${label}</button>`;
 
-const personLine = (person, action = '') => `
-    <li class="flex items-center gap-3 rounded-xl bg-white/5 p-3">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-gray-300"><i class="fa-solid fa-user"></i></span>
-        <span class="min-w-0 flex-1">
-            <span class="block truncate text-sm font-bold text-white">${escapeHtml(person.robloxNick)}</span>
-            <span class="block truncate text-xs text-gray-400"><i class="fa-brands fa-discord mr-1"></i>${escapeHtml(person.discordNick)}</span>
-        </span>
-        ${action}
-    </li>`;
-
-const list = (people, render, empty) => people.length
-    ? `<ul class="space-y-2">${people.map(render).join('')}</ul>`
-    : `<p class="text-sm text-gray-500">${empty}</p>`;
+const peopleTable = (people, empty, action) => `
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+            <thead class="bg-[#13236b] uppercase text-gray-400">
+                <tr><th class="p-2">Roblox Username</th><th class="p-2">Discord Username</th>${action ? '<th class="w-px p-2 text-center">Akce</th>' : ''}</tr>
+            </thead>
+            <tbody class="divide-y divide-[#1e307d]">
+                ${people.map(person => `
+                    <tr class="hover:bg-[#13236b]/60">
+                        <td class="p-2 font-bold text-gray-300">${escapeHtml(person.robloxNick)}</td>
+                        <td class="p-2 text-gray-400">${escapeHtml(person.discordNick)}</td>
+                        ${action ? `<td class="w-px whitespace-nowrap p-2 text-center">${action(person)}</td>` : ''}
+                    </tr>`).join('')}
+            </tbody>
+        </table>
+        ${people.length ? '' : `<p class="p-2 text-xs text-gray-400">${empty}</p>`}
+    </div>`;
 
 // Čekající a poslední zamítnuté žádosti klubu; schválený trenér je už v seznamu.
 function requestList(teamId) {
@@ -76,53 +85,78 @@ function requestList(teamId) {
     const shown = [...all.filter(request => request.status === 'pending'),
         ...all.filter(request => request.status === 'rejected').slice(-3)];
     if (!shown.length) return '';
-    return `<ul class="space-y-2">${shown.map(request => `
-        <li class="rounded-xl border border-white/10 p-3 text-xs">
+    return `<ul>${shown.map(request => `
+        <li class="border-b border-[#1e307d]/60 px-2 py-2 text-xs last:border-b-0">
             <div class="flex items-center justify-between gap-2">
                 <span class="min-w-0 truncate font-bold text-white">${escapeHtml(request.robloxNick)}</span>
-                <span class="shrink-0 rounded-full px-2 py-1 font-bold ${STATUS[request.status][1]}">${STATUS[request.status][0]}</span>
+                <span class="shrink-0 font-bold ${STATUS[request.status][1]}">${STATUS[request.status][0]}</span>
             </div>
             ${request.reason ? `<p class="mt-1 text-gray-400">Důvod: ${escapeHtml(request.reason)}</p>` : ''}
         </li>`).join('')}</ul>`;
 }
 
-function managersCard(teamId, people, isOwner) {
+function managersSection(teamId, people, isOwner) {
     const managers = people.filter(person => person.role === 'Manager');
-    const rows = list(managers, person => personLine(person, isOwner
-        ? `<button type="button" data-action="sack" data-id="${person.id}" ${busy ? 'disabled' : ''} class="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-bold text-red-400 hover:bg-red-500/10 disabled:opacity-50">Odvolat</button>`
-        : ''), 'Klub zatím nemá žádného trenéra.');
+    const rows = peopleTable(managers, 'Klub zatím nemá žádného trenéra.', isOwner && (person =>
+        `<button type="button" data-action="sack" data-id="${person.id}" ${busy ? 'disabled' : ''} class="rounded bg-[#13236b] px-2 py-1 font-bold text-red-400 hover:bg-[#1e307d] disabled:opacity-50">Odvolat</button>`));
     const waiting = state.managerRequests.filter(request => request.teamId === teamId && request.status === 'pending');
     let appoint = '';
     if (isOwner && managers.length + waiting.length < MAX_MANAGERS) {
         appoint = `
-            <div class="grid gap-2 border-t border-white/10 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                 ${input('robloxNick', 'Roblox username', 'maxlength="100"')}
                 ${input('discordNick', 'Discord username nebo ID', 'maxlength="100"')}
                 ${button('appoint', busy ? 'Ověřuji…' : 'Požádat')}
             </div>
             <p class="text-xs text-gray-500">Žádost schvaluje vedení ligy. Trenér musí být na CVFL Discordu, v Roblox skupině a mít na portálu propojený Roblox účet.</p>`;
     }
-    return card('fa-solid fa-clipboard-user', `Trenéři ${managers.length}/${MAX_MANAGERS}`, rows + requestList(teamId) + appoint);
+    return section('fa-solid fa-clipboard-user', `Trenéři (${managers.length}/${MAX_MANAGERS})`, rows + requestList(teamId) + appoint);
 }
 
-function discordCard(team, isOwner) {
+function discordSection(team, isOwner) {
     const link = /^https?:\/\//.test(team.discordServer || '') ? team.discordServer : '';
     const join = link
-        ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-lg bg-[#5865f2] px-4 py-2.5 text-sm font-black text-white no-underline hover:brightness-110"><i class="fa-brands fa-discord"></i> Otevřít Discord klubu</a>`
-        : '<p class="text-sm text-gray-500">Klub zatím nemá nastavený Discord server.</p>';
+        ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-lg bg-[#5865f2] px-4 py-2 text-xs font-black text-white no-underline hover:brightness-110"><i class="fa-brands fa-discord"></i> Otevřít Discord klubu</a>`
+        : '<p class="text-xs text-gray-400">Klub zatím nemá nastavený Discord server.</p>';
     const edit = isOwner ? `
-        <div class="grid gap-2 border-t border-white/10 pt-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div class="grid max-w-2xl gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
             ${input('link', 'https://discord.gg/…', 'maxlength="200" type="url"')}
             ${button('discord', 'Uložit')}
         </div>
         <p class="text-xs text-gray-500">Pozvánka se ukáže i v seznamu týmů na Discordu. Prázdné pole ji odstraní.</p>` : '';
-    return card('fa-brands fa-discord', 'Discord klubu', join + edit, 'lg:col-span-2');
+    return section('fa-brands fa-discord', 'Discord klubu', join + edit, 'xl:col-span-2');
+}
+
+// Text pro ty, kdo žádný klub nevedou.
+function emptyState() {
+    const name = nameKey(state.currentUser?.robloxUsername);
+    const player = name && playersData.find(item => !item.isArchived && nameKey(item.robloxNick) === name);
+    const team = player && teamsData.find(item => item.id === player.teamId);
+    const linkUrl = document.getElementById('account-roblox')?.href;
+    let title = 'Nejste součástí žádného klubu';
+    let text = 'Až vás vedení ligy zapíše jako majitele klubu nebo vám schválí funkci trenéra, uvidíte tady svůj klub.';
+    let action = '';
+    if (!name) {
+        title = 'Nemáte propojený Roblox účet';
+        text = 'Klub se pozná podle Roblox účtu. Propojte ho a pokud nějaký klub vedete, uvidíte ho tady.';
+        action = linkUrl ? `<a href="${escapeHtml(linkUrl)}" class="inline-block rounded-lg bg-[#aefb12] px-4 py-2 text-xs font-black text-[#13236b] no-underline shadow">Propojit Roblox účet</a>` : '';
+    } else if (team) {
+        title = `Hrajete za ${team.name}`;
+        text = 'Tuhle stránku ale spravují jen majitelé a trenéři klubu.';
+    }
+    return `
+        <div class="space-y-3 py-12 text-center">
+            <i class="fa-solid fa-shield-halved text-4xl text-gray-500"></i>
+            <h2 class="text-2xl font-black text-white">${escapeHtml(title)}</h2>
+            <p class="mx-auto max-w-md text-sm text-gray-400">${text}</p>
+            ${action}
+        </div>`;
 }
 
 function draw(panel) {
     const clubs = getMyClubs();
     if (!clubs.length) {
-        panel.innerHTML = '<p class="rounded-2xl border border-white/10 bg-[#0d0f13] p-5 text-sm text-gray-400">Nevedete žádný klub.</p>';
+        panel.innerHTML = emptyState();
         return;
     }
     const club = clubs.find(item => item.team.id === selectedTeamId) || clubs[0];
@@ -135,8 +169,6 @@ function draw(panel) {
     form.link ??= team.discordServer || '';
     const isOwner = club.role === 'Owner';
     const people = trainersData.filter(person => person.teamId === team.id);
-    const color = getTeamColor(team);
-    const logo = getTeamLogoMarkup(team, 'h-20 w-20') || '<i class="fa-solid fa-shield-halved text-4xl text-gray-300"></i>';
     const switcher = clubs.length > 1 ? `
         <div class="flex gap-2 overflow-x-auto pb-1">
             ${clubs.map(item => `<button type="button" data-action="team" data-id="${item.team.id}" class="shrink-0 rounded-full border px-4 py-2 text-xs font-bold ${item.team.id === team.id ? 'border-[#aefb12] text-[#aefb12]' : 'border-white/10 text-gray-300'}">${escapeHtml(item.team.name)}</button>`).join('')}
@@ -144,19 +176,15 @@ function draw(panel) {
 
     panel.innerHTML = `
         ${switcher}
-        <header class="flex flex-wrap items-center gap-5 overflow-hidden rounded-2xl border border-white/10 p-6" style="background:linear-gradient(120deg, ${color} 0%, ${color}99 45%, #0d0f13 100%)">
-            <span class="flex h-28 w-28 shrink-0 items-center justify-center rounded-2xl bg-black/40">${logo}</span>
-            <div class="min-w-0 flex-1">
-                <p class="text-xs font-black uppercase tracking-[0.2em] text-white/70">${LEAGUE_NAMES[team.league] || 'CVFL'}</p>
-                <h2 class="break-words text-3xl font-black text-white sm:text-5xl">${escapeHtml(team.name)}</h2>
-                <span class="mt-2 inline-block rounded-full bg-black/50 px-3 py-1 text-xs font-bold text-[#aefb12]">${isOwner ? 'Majitel klubu' : 'Trenér'}</span>
-            </div>
+        <header class="border-b border-[#1e307d] pb-4">
+            <h2 class="max-w-full overflow-hidden text-3xl font-black text-white sm:text-5xl">${getTeamNameMarkup(team, { logoClassName: 'h-14 w-14 sm:h-20 sm:w-20', className: 'gap-3' })}</h2>
+            <span class="mt-3 block text-xs font-bold uppercase ${team.league === '1_Liga' ? 'text-[#aefb12]' : 'text-blue-400'}">${LEAGUE_NAMES[team.league] || 'CVFL'} · ${isOwner ? 'Majitel klubu' : 'Trenér'}</span>
         </header>
         ${notice ? `<p role="alert" class="rounded-xl border p-4 text-sm font-bold ${notice.error ? 'border-red-500/50 bg-red-500/10 text-red-300' : 'border-amber-400/50 bg-amber-400/10 text-amber-200'}">${escapeHtml(notice.text)}</p>` : ''}
-        <div class="grid gap-4 lg:grid-cols-2">
-            ${card('fa-solid fa-user-tie', 'Majitelé', list(people.filter(person => person.role === 'Owner'), person => personLine(person), 'Klub zatím nemá majitele.'))}
-            ${managersCard(team.id, people, isOwner)}
-            ${discordCard(team, isOwner)}
+        <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            ${section('fa-solid fa-user-tie', 'Majitelé', peopleTable(people.filter(person => person.role === 'Owner'), 'Klub zatím nemá majitele.'))}
+            ${managersSection(team.id, people, isOwner)}
+            ${discordSection(team, isOwner)}
         </div>`;
 }
 

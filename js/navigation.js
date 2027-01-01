@@ -12,7 +12,7 @@ import { renderRefereesTab } from './referees.js';
 import { renderDisciplinary } from './disciplinary.js';
 import { renderAdmin } from './admin.js';
 import { renderOwners } from './owners.js';
-import { getMyClubs, renderClub, updateClubNavigation } from './club.js';
+import { renderClub, updateClubNavigation } from './club.js';
 
 const tabPaths = {
     dashboard: '/',
@@ -93,7 +93,7 @@ function getTabPath(tabId) {
 function canAccessTab(tabId) {
     const roles = state.availableRoles;
     if (tabId === 'matches') return roles.some(role => MATCHES_ROLES.includes(role));
-    if (tabId === 'club') return getMyClubs().length > 0;
+    if (tabId === 'club') return Boolean(state.currentUser);
     if (['dashboard', 'competitions', 'teams', 'career', 'honours', 'store'].includes(tabId)) return true;
     if (tabId === 'referees') {
         return isRozhodciSite()

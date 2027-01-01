@@ -496,7 +496,8 @@ export async function apiUpdateTeam(team) {
             ...(team.color !== undefined ? { color: team.color } : {}),
             ...(team.logo !== undefined ? { logo: team.logo } : {}),
             ...(team.discordEmoji !== undefined ? { discordEmoji: team.discordEmoji } : {}),
-            ...(team.discordRoleId !== undefined ? { discordRoleId: team.discordRoleId } : {})
+            ...(team.discordRoleId !== undefined ? { discordRoleId: team.discordRoleId } : {}),
+            ...(team.discordServer !== undefined ? { discordServer: team.discordServer || '' } : {})
         })
     });
 }
