@@ -225,11 +225,6 @@ export async function apiGetPlayerSyncStatus() {
     return result.data;
 }
 
-export async function apiGetRefereeSyncStatus() {
-    const result = await requestJSON('/admin/referee-sync-status');
-    return result.data;
-}
-
 export async function apiGetRobloxPlayerAvatar(playerId) {
     const result = await requestJSON(`/players/${encodeURIComponent(playerId)}/avatar`);
     return result.avatarUrl;
@@ -301,6 +296,7 @@ function applyStateData(data) {
     state.playerSyncEnabled = Boolean(data.playerSyncEnabled);
     state.roleCheck = data.roleCheck || null;
     state.managerRequests = data.managerRequests || [];
+    state.refereeRoleCheck = data.refereeRoleCheck || null;
     if (data.competitionVisibility && typeof data.competitionVisibility === 'object') {
         state.competitionVisibility = {
             nadstavba: Boolean(data.competitionVisibility.nadstavba),
@@ -677,6 +673,18 @@ export async function apiSetRefereeDelegate(refereeId, isDelegate) {
         body: JSON.stringify({ isDelegate })
     });
 }
+
+// Správa licencí; odpověď může nést upozornění na role, které se nepodařilo změnit.
+const refereeRequest = (path, method, body) => requestJSON(`/referees${path}`, {
+    method,
+    ...(body ? { body: JSON.stringify(body) } : {})
+});
+export const apiRegisterReferee = referee => refereeRequest('', 'POST', referee);
+export const apiChangeRefereeLicense = (id, license) => refereeRequest(`/${id}`, 'PUT', { license });
+export const apiRemoveReferee = id => refereeRequest(`/${id}`, 'DELETE');
+export const apiSuspendReferee = (id, suspension) => refereeRequest(`/${id}/suspension`, 'POST', suspension);
+export const apiUnsuspendReferee = id => refereeRequest(`/${id}/suspension`, 'DELETE');
+export const apiSyncRefereeRoles = id => refereeRequest(`/${id}/roles`, 'POST');
 
 /**
  * Přidá disciplinární trest do databáze

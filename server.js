@@ -13,6 +13,7 @@ const path = require('path');
 const { isDeepStrictEqual } = require('util');
 require('dotenv').config();
 const { createClubFeature, INVITE_PATTERN } = require('./lib/club-routes');
+const { createRefereeFeature } = require('./lib/referee-routes');
 
 const app = express();
 
@@ -25,19 +26,11 @@ const OWNER_DISCORD_ID = process.env.OWNER_DISCORD_ID || '928288966162141194';
 const PLAYER_BOT_API_URL = (process.env.PLAYER_BOT_API_URL || '').trim();
 const PLAYER_BOT_API_TOKEN = (process.env.PLAYER_BOT_API_TOKEN || '').trim();
 const PLAYER_BOT_SYNC_INTERVAL_MS = Number(process.env.PLAYER_BOT_SYNC_INTERVAL_MS || 60000);
-const REFEREE_BOT_API_URL = (process.env.REFEREE_BOT_API_URL || '').trim();
-const REFEREE_BOT_API_TOKEN = (process.env.REFEREE_BOT_API_TOKEN || '').trim();
-const REFEREE_BOT_SYNC_INTERVAL_MS = Number(process.env.REFEREE_BOT_SYNC_INTERVAL_MS || 60000);
 
 if (!Number.isInteger(PLAYER_BOT_SYNC_INTERVAL_MS) ||
     PLAYER_BOT_SYNC_INTERVAL_MS < 10000 || PLAYER_BOT_SYNC_INTERVAL_MS > 86400000) {
     throw new Error('PLAYER_BOT_SYNC_INTERVAL_MS musí být celé číslo mezi 10000 a 86400000.');
 }
-if (!Number.isInteger(REFEREE_BOT_SYNC_INTERVAL_MS) ||
-    REFEREE_BOT_SYNC_INTERVAL_MS < 10000 || REFEREE_BOT_SYNC_INTERVAL_MS > 86400000) {
-    throw new Error('REFEREE_BOT_SYNC_INTERVAL_MS musí být celé číslo mezi 10000 a 86400000.');
-}
-
 const playerSyncStatus = {
     enabled: Boolean(PLAYER_BOT_API_URL && PLAYER_BOT_API_TOKEN),
     lastAttemptAt: null,
@@ -47,21 +40,17 @@ const playerSyncStatus = {
     archivedPlayers: 0
 };
 let playerSyncInProgress = false;
-const refereeSyncStatus = {
-    enabled: Boolean(REFEREE_BOT_API_URL && REFEREE_BOT_API_TOKEN),
-    lastAttemptAt: null,
-    lastSuccessAt: null,
-    lastError: null,
-    syncedReferees: 0,
-    removedReferees: 0
-};
-let refereeSyncInProgress = false;
-let lastLoggedRefereeSyncError = null;
-
 const clubFeature = createClubFeature({
     dbGet: (...args) => dbGet(...args),
     dbRun: (...args) => dbRun(...args),
     withDatabaseTransaction: callback => withDatabaseTransaction(callback),
+    loadRows: key => loadRows(key),
+    normalizeDiscordUsername: value => normalizeDiscordUsername(value)
+});
+const refereeFeature = createRefereeFeature({
+    clubFeature,
+    dbGet: (...args) => dbGet(...args),
+    dbRun: (...args) => dbRun(...args),
     loadRows: key => loadRows(key),
     normalizeDiscordUsername: value => normalizeDiscordUsername(value)
 });
@@ -565,6 +554,11 @@ async function initPostgresDatabase() {
         await dbClient.query('ALTER TABLE teams ADD COLUMN IF NOT EXISTS discord_role_id TEXT');
         await dbClient.query('ALTER TABLE teams ADD COLUMN IF NOT EXISTS discord_server TEXT');
         await dbClient.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS discord_id TEXT');
+        await dbClient.query('ALTER TABLE referees ADD COLUMN IF NOT EXISTS suspended_until TEXT');
+        await dbClient.query('ALTER TABLE referees ADD COLUMN IF NOT EXISTS registered_by TEXT');
+        // Výchozí hodnota se nastaví až po přidání, aby starší záznamy nedostaly dnešní datum.
+        await dbClient.query('ALTER TABLE referees ADD COLUMN IF NOT EXISTS created_at TIMESTAMP');
+        await dbClient.query('ALTER TABLE referees ALTER COLUMN created_at SET DEFAULT CURRENT_TIMESTAMP');
         await dbClient.query(`
             CREATE TABLE IF NOT EXISTS stadiums (
                 id SERIAL PRIMARY KEY,
@@ -603,6 +597,7 @@ async function initPostgresDatabase() {
         scheduleAuditLogCleanup();
         startConfiguredSyncs();
         clubFeature.startRoleChecks();
+        refereeFeature.start();
         clubFeature.seedTeamDefaults().catch(error => console.error('Výchozí údaje týmů se nepodařilo doplnit:', error.message));
     } catch (err) {
         console.error('❌ Chyba při inicializaci Supabase databáze:', err.message);
@@ -663,6 +658,8 @@ function initSqliteDatabase() {
         allowSqliteTeamManagers();
         ensureDatabaseColumn('trainers', 'ownership_percent', 'REAL');
         ensureDatabaseColumn('referees', 'discord_id', 'TEXT');
+        ensureDatabaseColumn('referees', 'suspended_until', 'TEXT');
+        ensureDatabaseColumn('referees', 'registered_by', 'TEXT');
         ensureDatabaseColumn('teams', 'discord_emoji', 'TEXT');
         ensureDatabaseColumn('teams', 'discord_role_id', 'TEXT');
         ensureDatabaseColumn('teams', 'discord_server', 'TEXT');
@@ -675,6 +672,7 @@ function initSqliteDatabase() {
         scheduleAuditLogCleanup();
         startConfiguredSyncs();
         clubFeature.startRoleChecks();
+        refereeFeature.start();
         clubFeature.seedTeamDefaults().catch(error => console.error('Výchozí údaje týmů se nepodařilo doplnit:', error.message));
     } catch (migrationError) {
         console.error('❌ Nepodařilo se aktualizovat schéma SQLite databáze:', migrationError.message);
@@ -851,7 +849,6 @@ function createSyncGuard(tables) {
 }
 
 const checkPlayerSync = createSyncGuard(['players', 'teams']);
-const checkRefereeSync = createSyncGuard(['referees']);
 
 async function synchronizePlayersFromBot() {
     playerSyncStatus.lastAttemptAt = new Date().toISOString();
@@ -1028,290 +1025,6 @@ async function runPlayerSync() {
     }
 }
 
-function validateBotReferees(payload) {
-    if (!payload || payload.complete !== true || !Array.isArray(payload.referees)) {
-        throw new Error('Bot rozhodčích musí vrátit úplný snapshot ve tvaru { complete: true, referees: [...] }.');
-    }
-    const discordIds = new Set();
-    const robloxNames = new Set();
-
-    return payload.referees.map((row, index) => {
-        const discordId = typeof row.discord_id === 'string' ? row.discord_id.trim() : '';
-        const discordNick = normalizeDiscordUsername(row.discord_name);
-        const robloxNick = String(row.roblox_name ?? '').trim();
-        const licenseMatch = /^(?:Licence\s*)?([ABC])$/i.exec(String(row.license_type ?? '').trim());
-        const suspendedValue = Number(row.is_suspended);
-        if (!/^\d{17,20}$/.test(discordId) || !discordNick || !robloxNick || !licenseMatch ||
-            ![0, 1].includes(suspendedValue)) {
-            throw new Error(`Záznam rozhodčího č. ${index + 1} v databázi bota není platný.`);
-        }
-
-        const normalizedRobloxName = robloxNick.toLocaleLowerCase('cs-CZ');
-        if (discordIds.has(discordId) || robloxNames.has(normalizedRobloxName)) {
-            throw new Error(`Databáze bota obsahuje duplicitní účet rozhodčího: ${robloxNick}.`);
-        }
-        discordIds.add(discordId);
-        robloxNames.add(normalizedRobloxName);
-
-        return {
-            discordId,
-            discordNick,
-            robloxNick,
-            license: licenseMatch[1].toUpperCase(),
-            status: suspendedValue === 1 ? 'Suspended' : 'Active',
-            suspensionReason: String(row.suspension_reason ?? '').trim() || null
-        };
-    });
-}
-
-function createRefereeSyncPlan(referees, existingReferees) {
-    if (existingReferees.length > 0 && referees.length === 0) {
-        throw new Error('Prázdný seznam rozhodčích nebyl synchronizován, aby nedošlo k odebrání všech licencí.');
-    }
-
-    const byDiscordId = new Map(existingReferees
-        .filter(referee => referee.discord_id)
-        .map(referee => [referee.discord_id, referee]));
-    const byRobloxName = new Map(existingReferees.map(referee => [
-        referee.roblox_nick.toLocaleLowerCase('cs-CZ'),
-        referee
-    ]));
-    const activeIds = new Set();
-    const updates = referees.map(referee => {
-        const byDiscord = byDiscordId.get(referee.discordId);
-        const byRoblox = byRobloxName.get(referee.robloxNick.toLocaleLowerCase('cs-CZ'));
-        if (byDiscord && byRoblox && byDiscord.id !== byRoblox.id) {
-            throw new Error(`Discord ID a Roblox účet ${referee.robloxNick} patří v portálu různým záznamům.`);
-        }
-        const existing = byDiscord || byRoblox || null;
-        if (!existing) return { referee, id: null };
-        activeIds.add(existing.id);
-        return { referee, id: existing.id };
-    });
-    const removed = existingReferees.filter(referee => !activeIds.has(referee.id));
-    return { updates, removed };
-}
-
-async function applyRefereeSyncPlanPostgres(plan, transactionClient) {
-    for (const item of plan.updates) {
-        const referee = item.referee;
-        if (item.id) {
-            await dbRun(
-                `UPDATE referees SET
-                    roblox_nick = ?, discord_nick = ?, license = ?, status = ?,
-                    suspension_reason = ?, discord_id = ?, updated_at = CURRENT_TIMESTAMP
-                 WHERE id = ? AND (roblox_nick IS DISTINCT FROM ? OR discord_nick IS DISTINCT FROM ?
-                    OR license IS DISTINCT FROM ? OR status IS DISTINCT FROM ?
-                    OR suspension_reason IS DISTINCT FROM ? OR discord_id IS DISTINCT FROM ?)`,
-                [referee.robloxNick, referee.discordNick, referee.license, referee.status,
-                    referee.suspensionReason, referee.discordId, item.id,
-                    referee.robloxNick, referee.discordNick, referee.license, referee.status,
-                    referee.suspensionReason, referee.discordId],
-                transactionClient
-            );
-        } else {
-            await dbRun(
-                `INSERT INTO referees
-                    (roblox_nick, discord_nick, license, status, suspension_reason, discord_id, is_delegate)
-                 VALUES (?, ?, ?, ?, ?, ?, FALSE)`,
-                [referee.robloxNick, referee.discordNick, referee.license, referee.status,
-                    referee.suspensionReason, referee.discordId],
-                transactionClient
-            );
-        }
-    }
-
-    for (const referee of plan.removed) {
-        await dbRun('DELETE FROM referees WHERE id = ?', [referee.id], transactionClient);
-    }
-}
-
-function applyRefereeSyncPlanSqlite(referees) {
-    const run = (sql, params = []) => dbClient.prepare(sql).run(
-        params.map(value => typeof value === 'boolean' ? Number(value) : value)
-    );
-    const all = (sql, params = []) => dbClient.prepare(sql).all(params);
-    const transaction = dbClient.transaction(() => {
-        const plan = createRefereeSyncPlan(referees, all(
-            'SELECT id, discord_id, roblox_nick FROM referees'
-        ));
-
-        for (const item of plan.updates) {
-            const referee = item.referee;
-            if (item.id) {
-                run(
-                    `UPDATE referees SET
-                        roblox_nick = ?, discord_nick = ?, license = ?, status = ?,
-                        suspension_reason = ?, discord_id = ?, updated_at = CURRENT_TIMESTAMP
-                     WHERE id = ?`,
-                    [referee.robloxNick, referee.discordNick, referee.license, referee.status,
-                        referee.suspensionReason, referee.discordId, item.id]
-                );
-            } else {
-                run(
-                    `INSERT INTO referees
-                        (roblox_nick, discord_nick, license, status, suspension_reason, discord_id, is_delegate)
-                     VALUES (?, ?, ?, ?, ?, ?, FALSE)`,
-                    [referee.robloxNick, referee.discordNick, referee.license, referee.status,
-                        referee.suspensionReason, referee.discordId]
-                );
-            }
-        }
-
-        for (const referee of plan.removed) {
-            run('DELETE FROM referees WHERE id = ?', [referee.id]);
-        }
-
-        return { syncedReferees: plan.updates.length, removedReferees: plan.removed.length };
-    });
-    const result = transaction();
-    invalidateStateCache();
-    authVersion++;
-    return result;
-
-}
-
-async function synchronizeRefereesFromBot() {
-    refereeSyncStatus.lastAttemptAt = new Date().toISOString();
-    if (!REFEREE_BOT_API_URL || !REFEREE_BOT_API_TOKEN) {
-        throw new Error('Nastavte REFEREE_BOT_API_URL a REFEREE_BOT_API_TOKEN v prostředí backendu.');
-    }
-    if (!isDatabaseReady) throw new Error('Databáze portálu ještě není připravena.');
-
-    let apiUrl;
-    try {
-        apiUrl = new URL(REFEREE_BOT_API_URL);
-    } catch {
-        throw new Error('REFEREE_BOT_API_URL není platná URL.');
-    }
-    if (apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash) {
-        throw new Error('REFEREE_BOT_API_URL nesmí obsahovat přihlašovací údaje, query parametry ani fragment.');
-    }
-    if (!['http:', 'https:'].includes(apiUrl.protocol)) {
-        throw new Error('REFEREE_BOT_API_URL musí používat HTTP nebo HTTPS.');
-    }
-
-    let response;
-    try {
-        response = await fetch(apiUrl, {
-            headers: {
-                Accept: 'application/json',
-                Authorization: `Bearer ${REFEREE_BOT_API_TOKEN}`
-            },
-            redirect: 'manual',
-            signal: AbortSignal.timeout(15000)
-        });
-    } catch (error) {
-        const cause = error.cause;
-        const reason = cause?.code
-            ? `${cause.code}${cause.message ? `: ${cause.message}` : ''}`
-            : error.message;
-        throw new Error(
-            `Nepodařilo se připojit k API rozhodčích ${apiUrl.origin}${apiUrl.pathname}: ${reason}. ` +
-            'Ověřte, že je endpoint dostupný z backend hostingu, URL obsahuje správný port/cestu a služba přijímá HTTP(S) spojení.'
-        );
-    }
-    if ([301, 302, 303, 307, 308].includes(response.status)) {
-        const location = response.headers.get('location');
-        let redirectUrl;
-        try {
-            redirectUrl = location ? new URL(location, apiUrl) : null;
-        } catch {
-            redirectUrl = null;
-        }
-        if (!redirectUrl ||
-            apiUrl.protocol !== 'http:' ||
-            redirectUrl.protocol !== 'https:' ||
-            redirectUrl.hostname !== apiUrl.hostname ||
-            redirectUrl.port) {
-            throw new Error('API rozhodčích přesměrovalo na nepovolenou adresu. Je povoleno pouze přesměrování HTTP na HTTPS na stejném hostu.');
-        }
-        try {
-            response = await fetch(redirectUrl, {
-                headers: {
-                    Accept: 'application/json',
-                    Authorization: `Bearer ${REFEREE_BOT_API_TOKEN}`
-                },
-                redirect: 'error',
-                signal: AbortSignal.timeout(15000)
-            });
-        } catch (error) {
-            const cause = error.cause;
-            const reason = cause?.code
-                ? `${cause.code}${cause.message ? `: ${cause.message}` : ''}`
-                : error.message;
-            throw new Error(`Nepodařilo se připojit k HTTPS API rozhodčích ${redirectUrl.origin}${redirectUrl.pathname}: ${reason}.`);
-        }
-    }
-    if (!response.ok) throw new Error(`Bot rozhodčích vrátil HTTP ${response.status}.`);
-    if (!response.headers.get('content-type')?.includes('application/json')) {
-        throw new Error('Bot rozhodčích nevrátil JSON.');
-    }
-    const responseSize = Number(response.headers.get('content-length'));
-    if (Number.isFinite(responseSize) && responseSize > 2_000_000) {
-        throw new Error('Snapshot rozhodčích překročil limit 2 MB.');
-    }
-    const reader = response.body?.getReader();
-    if (!reader) throw new Error('Odpověď bota rozhodčích nemá čitelné tělo.');
-    const responseChunks = [];
-    let totalBytes = 0;
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        totalBytes += value.byteLength;
-        if (totalBytes > 2_000_000) {
-            await reader.cancel();
-            throw new Error('Snapshot rozhodčích překročil limit 2 MB.');
-        }
-        responseChunks.push(Buffer.from(value));
-    }
-    let payload;
-    try {
-        payload = JSON.parse(Buffer.concat(responseChunks).toString('utf8'));
-    } catch {
-        throw new Error('Bot rozhodčích vrátil neplatný JSON.');
-    }
-    const referees = validateBotReferees(payload);
-    const guard = checkRefereeSync(referees);
-    const result = guard.previous || (isPostgres
-        ? await withDatabaseTransaction(async transactionClient => {
-            const existingReferees = await dbAll(
-                'SELECT id, discord_id, roblox_nick FROM referees',
-                [],
-                transactionClient
-            );
-            const plan = createRefereeSyncPlan(referees, existingReferees);
-            await applyRefereeSyncPlanPostgres(plan, transactionClient);
-            return { syncedReferees: plan.updates.length, removedReferees: plan.removed.length };
-        })
-        : applyRefereeSyncPlanSqlite(referees));
-    if (!guard.previous) guard.remember(result);
-    refereeSyncStatus.lastSuccessAt = new Date().toISOString();
-    refereeSyncStatus.lastError = null;
-    refereeSyncStatus.syncedReferees = result.syncedReferees;
-    refereeSyncStatus.removedReferees = result.removedReferees;
-    return result;
-}
-
-async function runRefereeSync() {
-    if (refereeSyncInProgress) return null;
-    refereeSyncInProgress = true;
-    try {
-        const result = await synchronizeRefereesFromBot();
-        lastLoggedRefereeSyncError = null;
-        return result;
-    } catch (error) {
-        refereeSyncStatus.lastError = error.message;
-        if (lastLoggedRefereeSyncError !== error.message) {
-            console.error(`[CVFL Referee Sync] Synchronizace selhala: ${error.message}`);
-            lastLoggedRefereeSyncError = error.message;
-        }
-        throw error;
-    } finally {
-        refereeSyncInProgress = false;
-    }
-}
-
 function parseCookies(req) {
     return Object.fromEntries((req.headers.cookie || '').split(';').map(cookie => {
         const separator = cookie.indexOf('=');
@@ -1446,8 +1159,9 @@ function resolveRoles({ discordId, robloxUsername, assigned }, { teams, referees
     const name = robloxNameKey(robloxUsername);
     if (!name) return [];
     const roles = new Set(STAFF_ROLES.filter(role => assigned.includes(role)));
+    // Suspendovaný rozhodčí po dobu suspendace nemá ani roli na portálu.
     const referee = referees.find(row => robloxNameKey(row.roblox_nick) === name);
-    if (referee) {
+    if (referee && referee.status !== 'Suspended') {
         roles.add('Referee');
         if (referee.is_delegate) roles.add('Delegate');
     }
@@ -1934,6 +1648,7 @@ app.get('/api/match-summary/:id', requireAuthenticated, async (req, res) => {
 });
 
 clubFeature.registerBotRoutes(app);
+refereeFeature.registerBotRoutes(app);
 
 app.use('/api', requireAuthenticated);
 app.use('/api/teams', express.json({ limit: '2mb' }));
@@ -2008,13 +1723,22 @@ const AUDIT_ROUTES = [
     ['PUT', /^\/api\/club\/(\d+)\/discord$/, (body, [, id]) => [`Upraven Discord klubu „${teamName(id)}“`, auditText(body.link)]],
     ['POST', /^\/api\/stadiums$/, body => [`Přidán stadion „${auditText(body.name)}“`]],
     ['DELETE', /^\/api\/stadiums\/(\d+)$/, (body, [, id]) => [`Odebrán stadion (ID ${id})`]],
-    ['POST', /^\/api\/referees$/, body => [`Přidán rozhodčí „${auditText(body.robloxNick)}“`]],
-    ['PUT', /^\/api\/referees\/(\d+)$/, (body, [, id]) => typeof body.isDelegate === 'boolean'
-        ? [body.isDelegate
+    ['POST', /^\/api\/referees$/, body => [
+        `Udělena licence ${auditText(body.license, 1)} rozhodčímu „${auditText(body.robloxNick)}“`
+    ]],
+    ['PUT', /^\/api\/referees\/(\d+)$/, (body, [, id]) => {
+        if (body.license !== undefined) return [`Změněna licence rozhodčího „${refereeName(id)}“ na ${auditText(body.license, 1)}`];
+        return [body.isDelegate
             ? `Rozhodčí „${refereeName(id)}“ byl jmenován delegátem`
-            : `Rozhodčímu „${refereeName(id)}“ byla odebrána role delegáta`]
-        : [`Upraven profil rozhodčího „${refereeName(id)}“`]],
-    ['DELETE', /^\/api\/referees\/(\d+)$/, (body, [, id]) => [`Odebrán rozhodčí „${refereeName(id)}“`]],
+            : `Rozhodčímu „${refereeName(id)}“ byla odebrána role delegáta`];
+    }],
+    ['DELETE', /^\/api\/referees\/(\d+)$/, (body, [, id]) => [`Odebrána licence rozhodčího „${refereeName(id)}“`]],
+    ['POST', /^\/api\/referees\/(\d+)\/suspension$/, (body, [, id]) => [
+        `Suspendován rozhodčí „${refereeName(id)}“`,
+        body.reason ? `Důvod: ${auditText(body.reason, 500)}` : ''
+    ]],
+    ['DELETE', /^\/api\/referees\/(\d+)\/suspension$/, (body, [, id]) => [`Zrušena suspendace rozhodčího „${refereeName(id)}“`]],
+    ['POST', /^\/api\/referees\/(\d+)\/roles$/, (body, [, id]) => [`Doplněny role rozhodčího „${refereeName(id)}“`]],
     ['POST', /^\/api\/matches$/, body => [`Vytvořeno nové utkání${body.competition ? ` (${auditText(body.competition)})` : ''}`]],
     ['PUT', /^\/api\/matches\/(\d+)$/, (body, [, id]) => {
         const details = [];
@@ -2607,6 +2331,7 @@ const STATE_QUERIES = {
     trainersRaw: [['trainers'], () => dbAll('SELECT * FROM trainers ORDER BY id ASC')],
     refereesRaw: [['referees', 'discord_users'], () => dbAll(
         `SELECT referees.*,
+                (SELECT username FROM discord_users WHERE discord_users.discord_id = referees.registered_by) AS registered_by_name,
                 EXISTS (
                     SELECT 1 FROM discord_users
                     WHERE lower(discord_users.roblox_username) = lower(trim(referees.roblox_nick))
@@ -2832,6 +2557,7 @@ function toRefereeProfile(r, refereeMatchStats, viewerRobloxName) {
         license: r.license,
         status: r.status,
         suspensionReason: r.suspension_reason || '',
+        suspendedUntil: r.suspended_until || null,
         isDelegate: Boolean(r.is_delegate),
         isRegistered: Boolean(r.has_active_account),
         isCurrentUser: robloxNameKey(r.roblox_nick) === robloxNameKey(viewerRobloxName),
@@ -2931,7 +2657,12 @@ app.get('/api/state', async (req, res) => {
             isArchived: Boolean(p.is_archived)
         }));
 
-        const referees = refereesRaw.map(r => toRefereeProfile(r, refereeMatchStats, req.auth.robloxUsername));
+        const canManageReferees = req.auth.roles.some(role => ['Admin', 'Referee_Manager'].includes(role));
+        const referees = refereesRaw.map(r => ({
+            ...toRefereeProfile(r, refereeMatchStats, req.auth.robloxUsername),
+            // Kdo a kdy licenci udělil vidí jen vedení.
+            ...(canManageReferees ? { registeredBy: r.registered_by_name || null, registeredAt: r.created_at || null } : {})
+        }));
         const canViewRefereeDirectory = req.auth.roles.some(role =>
             ['Admin', 'Referee_Manager', 'DK', 'Delegate'].includes(role)
         );
@@ -3077,6 +2808,9 @@ app.get('/api/state', async (req, res) => {
                 ? JSON.parse(settings.get('role_check'))
                 : null,
             managerRequests: clubFeature.requestsFor(req.auth, settings, trainersRaw),
+            refereeRoleCheck: req.auth.roles.some(role => ['Admin', 'Referee_Manager', 'DK'].includes(role)) && settings.has('referee_role_check')
+                ? JSON.parse(settings.get('referee_role_check'))
+                : null,
             playerSyncEnabled: playerSyncStatus.enabled,
             maintenanceMode: settings.get('maintenance_mode') === '1',
             maintenanceNotice: settings.get('maintenance_notice') || '',
@@ -3407,38 +3141,7 @@ app.get('/api/referees', requireRoles('Admin', 'Referee_Manager', 'DK', 'Delegat
     }
 });
 
-app.post('/api/referees', requireRoles('Admin', 'Referee_Manager'), async (req, res) => {
-    res.status(409).json({
-        success: false,
-        error: 'Rozhodčí se registrují výhradně přes Discord bota.'
-    });
-});
-
-app.put('/api/referees/:id', requireRoles('Admin', 'Referee_Manager'), async (req, res) => {
-    try {
-        const id = req.params.id;
-        const { isDelegate } = req.body;
-        if (typeof isDelegate !== 'boolean') {
-            return res.status(400).json({ success: false, error: 'Pole isDelegate musí být boolean.' });
-        }
-        const existing = await dbGet('SELECT id FROM referees WHERE id = ?', [id]);
-        if (!existing) return res.status(404).json({ success: false, error: 'Profil rozhodčího nebyl nalezen.' });
-        await dbRun(
-            'UPDATE referees SET is_delegate = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-            [isDelegate, id]
-        );
-        res.json({ success: true, isDelegate });
-    } catch (err) {
-        res.status(500).json({ success: false, error: err.message });
-    }
-});
-
-app.delete('/api/referees/:id', requireRoles('Admin', 'Referee_Manager'), async (req, res) => {
-    res.status(409).json({
-        success: false,
-        error: 'Licence rozhodčích spravuje Discord bot.'
-    });
-});
+refereeFeature.registerRoutes(app, requireRoles);
 
 app.get('/api/matches', requireAnyRole, async (req, res) => {
     try {
@@ -4253,16 +3956,6 @@ app.get('/api/admin/player-sync-status', requireRoles('Admin'), (req, res) => {
     });
 });
 
-app.get('/api/admin/referee-sync-status', requireRoles('Admin'), (req, res) => {
-    res.json({
-        success: true,
-        data: {
-            ...refereeSyncStatus,
-            intervalMs: REFEREE_BOT_SYNC_INTERVAL_MS
-        }
-    });
-});
-
 app.use((error, req, res, next) => {
     if (error?.type !== 'entity.too.large') return next(error);
     res.status(413).json({ success: false, error: 'Požadavek je příliš velký.' });
@@ -4283,14 +3976,6 @@ function startConfiguredSyncs() {
         runPlayerSync().catch(() => {});
         const syncTimer = setInterval(() => runPlayerSync().catch(() => {}), PLAYER_BOT_SYNC_INTERVAL_MS);
         syncTimer.unref();
-    }
-
-    if (REFEREE_BOT_API_URL && REFEREE_BOT_API_TOKEN) {
-        runRefereeSync().catch(() => {});
-        const refereeSyncTimer = setInterval(() => runRefereeSync().catch(() => {}), REFEREE_BOT_SYNC_INTERVAL_MS);
-        refereeSyncTimer.unref();
-    } else {
-        console.warn('[CVFL Referee Sync] Synchronizace je vypnutá: nastavte REFEREE_BOT_API_URL a REFEREE_BOT_API_TOKEN.');
     }
 }
 

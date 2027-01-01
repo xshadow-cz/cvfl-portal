@@ -1,12 +1,14 @@
 """
-CVFL bot: správa capo (ultras). Majitele, trenéry, odkazy na Discord klubů a seznam týmů
-obsluhuje web https://portal.cvfl.cz. Týmy si bot načítá z webu.
+CVFL bot ligy: správa capo (ultras) a zobrazení licence rozhodčího (/check-license).
+Majitele, trenéry, odkazy na Discord klubů, seznam týmů a licence rozhodčích
+obsluhuje web https://portal.cvfl.cz. Týmy a licence si bot načítá z webu.
 
 Prostředí (.env): DISCORD_BOT_TOKEN, ROBLOX_API_KEY, SITE_BOT_TOKEN, volitelně SITE_URL.
 """
 import asyncio
 import os
 import sqlite3
+from datetime import datetime
 
 import aiohttp
 import discord
@@ -24,6 +26,14 @@ MANAGEMENT_ROLE_ID = 1492808039244496961
 CAPO_MANAGER_ROLE_ID = 1538940322758008852
 CLUB_CAPO_ROLE_ID = 1548346216939782174
 LOG_CHANNEL_ID = 1547349496718032956
+
+MAIN_GUILD_ID = 1447642641629184134
+REF_DEPT_GUILD_ID = 1493962643411570830
+# Kdo vidí u licence i důvod suspendace a registraci (vedení rozhodčích a ligy na obou serverech).
+REFEREE_STAFF_ROLE_IDS = {
+    MAIN_GUILD_ID: (1492808039244496961, 1449313230043349042),
+    REF_DEPT_GUILD_ID: (1493962643449450504, 1493962643449450505),
+}
 
 ROBLOX_GROUP_ID = 12047135
 TARGET_ROBLOX_CAPO_ROLE_ID = 843230020
@@ -237,6 +247,9 @@ async def remove_roles(guild, discord_id, roblox_name, discord_role_list, remove
 
 # --- 6. BOT ---
 def has_capo_management_privileges(interaction):
+    # Role capo existují jen na hlavním serveru.
+    if interaction.guild_id != MAIN_GUILD_ID:
+        return False
     if interaction.user.id == OWNER_ID:
         return True
     if interaction.guild:
@@ -394,6 +407,78 @@ async def sack_capo(interaction: discord.Interaction, discord_user: discord.Memb
         notes += f"\n⚠️ Seznam týmů se upraví později: {e}"
     await interaction.followup.send(f"✅ Capo {discord_user.mention} byl propuštěn.{notes}", ephemeral=True)
     await send_log_embed("Propuštění capo", discord_user, roblox_name, selected, interaction.user)
+
+
+def is_referee_staff(interaction):
+    if interaction.user.id == OWNER_ID:
+        return True
+    allowed = REFEREE_STAFF_ROLE_IDS.get(interaction.guild_id, ())
+    return any(role.id in allowed for role in getattr(interaction.user, "roles", []))
+
+
+async def roblox_avatar_url(roblox_name):
+    """Adresa avatara, nebo None; zpráva se pošle i bez obrázku."""
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+            user_id = await get_roblox_user_id(session, roblox_name)
+            if not user_id:
+                return None
+            url = "https://thumbnails.roblox.com/v1/users/avatar-headshot"
+            params = {"userIds": str(user_id), "size": "150x150", "format": "Png", "isCircular": "false"}
+            async with session.get(url, params=params) as response:
+                data = await response.json(content_type=None)
+                return data["data"][0].get("imageUrl") if response.status == 200 and data.get("data") else None
+    except Exception as e:
+        print(f"Chyba při načítání Roblox avataru: {e}")
+        return None
+
+
+def discord_time(value, style):
+    return f"<t:{int(datetime.fromisoformat(value.replace('Z', '+00:00')).timestamp())}:{style}>"
+
+
+@bot.tree.command(name="check-license", description="Zobrazí informace o licenci rozhodčího.")
+@app_commands.describe(discord_user="Discord mention rozhodčího")
+async def check_license(interaction: discord.Interaction, discord_user: discord.Member):
+    await interaction.response.defer()
+    try:
+        referee = (await site_request("GET", f"/referees/{discord_user.id}"))["referee"]
+    except BotError as e:
+        await interaction.followup.send(f"❌ {e}")
+        return
+    if not referee:
+        await interaction.followup.send(f"❌ Uživatel {discord_user.mention} nemá zapsanou žádnou licenci rozhodčího!")
+        return
+
+    suspended = referee["suspended"]
+    until = referee["suspendedUntil"]
+    end = f"{discord_time(until, 'R')} ({discord_time(until, 'F')})" if until else "Bez data konce"
+    staff = is_referee_staff(interaction)
+
+    lines = [
+        f"**Licence:** Licence {referee['license']}",
+        f"**Stav licence:** {'Suspendovaný' if suspended else 'Aktivní'}",
+    ]
+    if suspended:
+        if staff:
+            lines.append(f"**Důvod suspendace:** {discord.utils.escape_markdown(referee['suspensionReason'] or 'Neuveden')}")
+        lines.append(f"**Konec suspendace:** {end}")
+    if staff:
+        registrar = f"<@{referee['registeredBy']}>" if referee["registeredBy"] else "Neznámo"
+        created = discord_time(referee["createdAt"], "F") if referee["createdAt"] else "Neznámo"
+        lines += ["-----------------------------------------",
+                  f"**Registraci provedl:** {registrar}",
+                  f"**Datum registrace:** {created}"]
+
+    embed = discord.Embed(title=f"{discord_user.name} - {referee['robloxNick']}",
+                          description="\n".join(lines),
+                          color=0xFF0000 if suspended else 1254251)
+    avatar = await roblox_avatar_url(referee["robloxNick"])
+    if avatar:
+        embed.set_thumbnail(url=avatar)
+    if staff:
+        embed.set_footer(text="Staff Verze")
+    await interaction.followup.send(embed=embed)
 
 
 if __name__ == "__main__":

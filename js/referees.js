@@ -5,22 +5,19 @@
 import { state, refereesData, matchesData, refereeAssignmentsData, teamsData, hasRole } from './state.js';
 import { openModal, closeSpecificModal, showToast } from './ui.js';
 import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
-import { apiSetRefereeDelegate, apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRobloxRefereeAvatarByName, apiGetRefereeProfile } from './api.js';
+import { apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRobloxRefereeAvatarByName, apiGetRefereeProfile } from './api.js';
 import { isRozhodciSite } from './navigation.js';
 import { showPlayerPage, getCompetitionLinkMarkup } from './teams.js';
 import { normalizeCardEvents } from './card-stats.js';
+import { renderRefereeDirectory } from './referee-admin.js';
 
 function canManageReferees() {
     return isRozhodciSite() && hasRole('Admin', 'Referee_Manager');
 }
 
-function canSeeRefereeDirectory() {
-    return isRozhodciSite() && hasRole('Admin', 'Referee_Manager', 'DK');
-}
-
 export function renderRefereesTab() {
     renderDelegateAlerts();
-    renderRefereesMainTable();
+    renderRefereeDirectory();
     renderRefereeAssignments();
 }
 
@@ -93,48 +90,6 @@ export function dismissDelegateAlert(matchId) {
         showToast("Upozornění delegáta bylo označeno za vyřízené.");
         renderDelegateAlerts();
     }
-}
-
-export function renderRefereesMainTable() {
-    const body = document.getElementById('referees-main-table');
-    const directory = document.getElementById('referees-directory-panel');
-    const canSeeDirectory = canSeeRefereeDirectory();
-    const canManage = canManageReferees();
-    if (directory) directory.classList.toggle('hidden', !canSeeDirectory);
-    if (!body) return;
-    if (!canSeeDirectory) {
-        body.innerHTML = '';
-        return;
-    }
-
-    body.innerHTML = refereesData.map(r => `
-        <tr class="hover:bg-[#13236b]/60">
-            <td class="p-3 font-bold ${r.isRegistered ? 'text-gray-400' : 'text-red-400'}">
-                <button type="button" onclick="openRefereeCard(${r.id})" class="inline-flex max-w-full items-center gap-1.5 text-left hover:underline">
-                    <span class="truncate">${escapeTeamName(r.robloxNick)}</span>
-                </button>
-            </td>
-            <td class="p-3 font-sans text-gray-300">${escapeTeamName(r.discordNick)}</td>
-            <td class="p-3">${r.isRegistered
-                ? '<span class="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">Přihlášen</span>'
-                : '<span class="rounded bg-gray-800 px-2 py-0.5 text-[10px] font-bold text-gray-400">Nepřihlášen</span>'}</td>
-            <td class="p-3"><span class="px-2 py-0.5 rounded bg-[#aefb12] text-[#13236b] font-black uppercase text-[10px]">Licence ${r.license}</span></td>
-            <td class="p-3">
-                ${r.status === 'Suspended' ? 
-                    '<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-black uppercase text-[10px] border border-red-500/40"><i class="fa-solid fa-ban mr-1"></i> Suspendován</span>' : 
-                    '<span class="px-2 py-0.5 rounded bg-[#aefb12] text-[#13236b] font-black uppercase text-[10px]">Platná</span>'}
-            </td>
-            <td class="p-3">
-                <label class="inline-flex items-center gap-2 ${canManage ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}">
-                    <input type="checkbox" ${r.isDelegate ? 'checked' : ''} ${canManage ? '' : 'disabled'}
-                        onchange="toggleRefereeDelegate(${r.id}, this)"
-                        aria-label="Delegát utkání: ${escapeTeamName(r.robloxNick)}"
-                        class="h-4 w-4 accent-[#aefb12]">
-                    <span class="text-gray-300">Delegát</span>
-                </label>
-            </td>
-        </tr>
-    `).join('');
 }
 
 function getRefereeMatchHistory(referee) {
@@ -292,6 +247,7 @@ function renderRefereePage(referee) {
             <article class="rounded-xl border border-red-500/30 bg-red-500/10 p-3">
                 <span class="font-black text-red-200">Suspendovaný rozhodčí</span>
                 <p class="mt-1 text-gray-300">${escapeTeamName(referee.suspensionReason || 'Důvod nebyl uveden.')}</p>
+                <p class="mt-1 text-gray-400">${referee.suspendedUntil ? `Konec: ${new Date(referee.suspendedUntil).toLocaleString('cs-CZ')}` : 'Bez data konce.'}</p>
             </article>
         </section>` : ''}
 
@@ -625,33 +581,4 @@ export function selectRefereeForSlot(refName) {
 export function selectRefereeForSlotById(refereeId) {
     const referee = refereesData.find(item => item.id === Number(refereeId));
     if (referee) selectRefereeForSlot(referee.robloxNick);
-}
-
-export async function toggleRefereeDelegate(refereeId, checkbox) {
-    const referee = refereesData.find(item => Number(item.id) === Number(refereeId));
-    if (!canManageReferees()) {
-        checkbox.checked = Boolean(referee?.isDelegate);
-        showToast('Oprávnění delegáta může měnit pouze vedení ligy nebo vedení rozhodčích.', true);
-        return;
-    }
-    if (!referee) {
-        checkbox.checked = false;
-        showToast('Rozhodčí nebyl nalezen. Obnovte seznam a zkuste akci znovu.', true);
-        return;
-    }
-
-    const previousValue = Boolean(referee.isDelegate);
-    const nextValue = checkbox.checked;
-    checkbox.disabled = true;
-    try {
-        await apiSetRefereeDelegate(referee.id, nextValue);
-        referee.isDelegate = nextValue;
-        showToast(`Oprávnění delegáta pro ${referee.robloxNick} bylo ${nextValue ? 'zapnuto' : 'vypnuto'}.`);
-        if (referee.isCurrentUser) window.location.reload();
-    } catch (error) {
-        checkbox.checked = previousValue;
-        showToast(`Oprávnění delegáta se nepodařilo uložit: ${error.message}`, true);
-    } finally {
-        if (checkbox.isConnected) checkbox.disabled = false;
-    }
 }

@@ -68,6 +68,8 @@ CREATE TABLE IF NOT EXISTS referees (
     suspension_reason TEXT,
     is_delegate BOOLEAN DEFAULT 0,
     discord_id TEXT UNIQUE,
+    suspended_until TEXT,
+    registered_by TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

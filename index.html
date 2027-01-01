@@ -349,10 +349,36 @@
                 <div id="referee-assignments-list" class="space-y-3"></div>
             </div>
 
-            <div id="referees-directory-panel" class="hidden bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-4 shadow-xl">
-                <div class="flex justify-between items-center mb-3">
-                    <h3 class="font-bold text-sm text-white">Seznam Registrovaných Rozhodčích</h3>
-                </div>
+            <div id="referees-directory-panel" class="hidden bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-4 shadow-xl space-y-3 text-xs">
+                <h3 class="font-bold text-sm text-white">Seznam Registrovaných Rozhodčích</h3>
+                <form id="referee-register-form" class="hidden grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_auto]">
+                    <input name="robloxNick" required maxlength="100" placeholder="Roblox username" aria-label="Roblox username" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
+                    <input name="discordNick" required maxlength="100" placeholder="Discord username nebo ID" aria-label="Discord username nebo ID" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
+                    <select name="license" aria-label="Licence" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
+                        <option value="C">Licence C</option>
+                        <option value="B">Licence B</option>
+                        <option value="A">Licence A</option>
+                    </select>
+                    <button type="submit" class="rounded-lg bg-[#aefb12] px-4 py-2 font-black text-[#13236b] disabled:opacity-50"><i class="fa-solid fa-plus mr-1"></i> Udělit licenci</button>
+                </form>
+                <div id="referee-admin-notices" class="space-y-2"></div>
+                <form id="referee-suspend-form" class="hidden space-y-2 rounded-lg border border-red-500/40 bg-red-500/10 p-3">
+                    <p class="font-black text-red-200">Suspendace: <span data-name></span></p>
+                    <div class="grid gap-2 sm:grid-cols-[6rem_9rem_minmax(0,1fr)]">
+                        <input name="amount" type="number" min="1" max="10000" step="1" value="7" required aria-label="Délka" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
+                        <select name="unit" aria-label="Jednotka délky" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
+                            <option value="h">hodin</option>
+                            <option value="d" selected>dní</option>
+                            <option value="m">měsíců</option>
+                            <option value="perm">trvale</option>
+                        </select>
+                        <input name="reason" required maxlength="500" placeholder="Důvod suspendace" aria-label="Důvod suspendace" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="submit" class="rounded-lg bg-red-500 px-4 py-2 font-black text-white disabled:opacity-50">Suspendovat</button>
+                        <button type="button" data-cancel class="rounded-lg border border-[#1e307d] px-4 py-2 font-bold text-gray-300">Zrušit</button>
+                    </div>
+                </form>
                 <div class="overflow-x-auto">
                     <table class="w-full text-xs text-left">
                         <thead class="bg-[#13236b] text-gray-400 uppercase">
@@ -363,11 +389,13 @@
                                 <th class="p-3">Licence</th>
                                 <th class="p-3">Status Licence</th>
                                 <th class="p-3">Delegát</th>
+                                <th class="p-3" data-manage>Akce</th>
                             </tr>
                         </thead>
                         <tbody id="referees-main-table" class="divide-y divide-[#1e307d]"></tbody>
                     </table>
                 </div>
+                <p id="referee-check-time" class="text-gray-400"></p>
             </div>
         </section>
 
