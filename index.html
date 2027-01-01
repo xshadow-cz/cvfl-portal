@@ -432,7 +432,7 @@
         </section>
 
         <!-- ADMIN TAB -->
-        <section id="tab-admin" class="hidden space-y-10">
+        <section id="tab-admin" class="hidden space-y-5">
             <header class="admin-page-heading">
                 <p class="admin-eyebrow">CVFL / ADMINISTRACE</p>
                 <h1>Správa ligy</h1>
@@ -480,7 +480,7 @@
                                 <select id="create-match-away" class="w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white"></select>
                             </div>
                         </div>
-                        <button onclick="submitCreateMatch()" class="w-full py-2 bg-[#aefb12] hover:bg-opacity-90 text-[#13236b] font-black rounded-lg shadow-lg transition">
+                        <button onclick="submitCreateMatch()" class="admin-btn admin-btn-primary">
                             <i class="fa-solid fa-plus mr-1"></i> Vytvořit Utkání
                         </button>
                     </div>
@@ -498,7 +498,7 @@
                             <label class="block text-gray-400">Klub / Tým:
                                 <select id="admin-add-trainer-team" required class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-bold"></select>
                             </label>
-                            <button onclick="submitAdminAddTrainer()" class="w-full py-2 bg-amber-300 text-[#13236b] font-black rounded-lg shadow-lg"><i class="fa-solid fa-user-plus mr-1"></i> Přidat trenéra</button>
+                            <button onclick="submitAdminAddTrainer()" class="admin-btn admin-btn-primary w-full"><i class="fa-solid fa-user-plus mr-1"></i> Přidat trenéra</button>
                         </div>
                     </div>
 
@@ -506,12 +506,12 @@
                         <h3><i class="fa-solid fa-screwdriver-wrench"></i> Režim údržby</h3>
                         <label class="flex items-center justify-between gap-3 text-xs font-bold">
                             <span>Uzamknout portál pro ostatní role</span>
-                            <input type="checkbox" id="admin-maintenance-toggle" onchange="toggleMaintenance(this.checked)" class="accent-amber-400 w-5 h-5">
+                            <input type="checkbox" id="admin-maintenance-toggle" onchange="toggleMaintenance(this.checked)" class="admin-switch">
                         </label>
                         <label class="block text-xs text-gray-300" for="admin-maintenance-note">Poznámka zobrazená během údržby
                             <textarea id="admin-maintenance-note" maxlength="500" rows="3" placeholder="Například: Probíhá plánovaná aktualizace portálu." class="mt-1 w-full resize-y bg-[#13236b] border border-[#1e307d] rounded p-2 text-white"></textarea>
                         </label>
-                        <button type="button" onclick="saveMaintenanceNotice()" class="px-3 py-2 bg-amber-300 text-[#13236b] font-black rounded-lg text-xs"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit poznámku</button>
+                        <button type="button" onclick="saveMaintenanceNotice()" class="admin-btn admin-btn-primary"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit poznámku</button>
                 </div>
 
                 <!-- MOŽNOSTI ZOBRAZENÍ SEKCE SEKCÍ -->
@@ -520,22 +520,22 @@
                     <div class="space-y-3 text-xs">
                         <label class="admin-toggle-row flex justify-between items-center">
                             <span>Zobrazit Nadstavbu</span>
-                            <input type="checkbox" id="toggle-sec-nadstavba" onchange="toggleExtraSection('nadstavba', this.checked)" class="accent-[#aefb12] w-5 h-5">
+                            <input type="checkbox" id="toggle-sec-nadstavba" onchange="toggleExtraSection('nadstavba', this.checked)" class="admin-switch">
                         </label>
                         <label class="admin-toggle-row flex justify-between items-center">
                             <span>Zobrazit Baráž o 1. Ligu</span>
-                            <input type="checkbox" id="toggle-sec-baraz" onchange="toggleExtraSection('baraz', this.checked)" class="accent-[#aefb12] w-5 h-5">
+                            <input type="checkbox" id="toggle-sec-baraz" onchange="toggleExtraSection('baraz', this.checked)" class="admin-switch">
                         </label>
                         <label class="admin-toggle-row flex justify-between items-center">
                             <span>Zobrazit MOL Cup</span>
-                            <input type="checkbox" id="toggle-sec-molcup" onchange="toggleExtraSection('molcup', this.checked)" class="accent-[#aefb12] w-5 h-5">
+                            <input type="checkbox" id="toggle-sec-molcup" onchange="toggleExtraSection('molcup', this.checked)" class="admin-switch">
                         </label>
                     </div>
                 </div>
             </div>
 
             <section class="admin-section space-y-4 role-perm-admin">
-                <h2><i class="fa-solid fa-stadium"></i> Stadiony</h2>
+                <h2><i class="fa-solid fa-landmark"></i> Stadiony</h2>
                 <p class="text-xs text-gray-400">Přidejte stadion a vyberte obrázek ze složky assets/stadiums. Použije se jako pozadí nejbližšího utkání.</p>
                 <form onsubmit="submitAdminAddStadium(event)" class="grid grid-cols-1 gap-2">
                     <input id="admin-add-stadium-name" type="text" required maxlength="100" placeholder="Název stadionu" aria-label="Název stadionu" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">
@@ -543,14 +543,14 @@
                         <legend class="text-xs text-gray-300">Obrázek stadionu</legend>
                         <div id="admin-add-stadium-image" class="mt-1 grid max-h-64 grid-cols-2 gap-2 overflow-y-auto rounded border border-[#1e307d] bg-[#13236b] p-2 sm:grid-cols-4"></div>
                     </fieldset>
-                    <button type="submit" class="justify-self-start px-4 py-2 bg-[#aefb12] text-[#13236b] font-black rounded-lg"><i class="fa-solid fa-plus mr-1"></i> Uložit stadion</button>
+                    <button type="submit" class="admin-btn admin-btn-primary justify-self-start"><i class="fa-solid fa-plus mr-1"></i> Uložit stadion</button>
                 </form>
-                <div id="admin-stadiums-list" class="space-y-2"></div>
+                <div id="admin-stadiums-list" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
             </section>
 
             <section class="admin-section space-y-4">
                 <h2><i class="fa-solid fa-shield-halved"></i> Týmy a ligy</h2>
-                <form onsubmit="submitAdminAddTeam(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem_3rem_minmax(0,1fr)_auto] gap-2">
+                <form onsubmit="submitAdminAddTeam(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 items-end gap-3">
                     <input id="admin-add-team-name" type="text" required maxlength="100" placeholder="Celý oficiální název" aria-label="Celý oficiální název týmu" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">
                     <input id="admin-add-team-short-name" type="text" maxlength="40" placeholder="Krátký název (volitelné)" aria-label="Krátký název týmu" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">
                     <select id="admin-add-team-league" class="bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-bold">
@@ -563,7 +563,7 @@
                     <label class="text-xs text-gray-300">Logo týmu (čtvercový obrázek)
                         <input id="admin-add-team-logo" type="file" accept="image/*" class="mt-1 w-full bg-[#13236b] border border-[#1e307d] rounded p-1.5 text-white">
                     </label>
-                    <button type="submit" class="px-4 py-2 bg-[#aefb12] text-[#13236b] font-black rounded-lg"><i class="fa-solid fa-plus mr-1"></i> Přidat tým</button>
+                    <button type="submit" class="admin-btn admin-btn-primary"><i class="fa-solid fa-plus mr-1"></i> Přidat tým</button>
                 </form>
                 <div id="admin-teams-list" class="space-y-2"></div>
             </section>
@@ -574,11 +574,11 @@
                 <form id="admin-discord-user-form" onsubmit="saveDiscordUserRoles(event)" class="admin-subsection space-y-3">
                     <h3>Změnit role existujícího účtu</h3>
                     <input id="admin-discord-user-id" type="text" inputmode="numeric" pattern="[0-9]{17,20}" required oninput="invalidateDiscordUserLookup()" onkeydown="handleDiscordUserIdKeydown(event)" placeholder="Discord User ID (17–20 číslic)" class="w-full sm:max-w-md bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-mono">
-                    <button type="button" onclick="lookupDiscordUserRoles()" class="px-4 py-2 bg-[#1e307d] text-white font-bold rounded-lg"><i class="fa-solid fa-magnifying-glass mr-1"></i> Načíst účet a role</button>
+                    <button type="button" onclick="lookupDiscordUserRoles()" class="admin-btn admin-btn-secondary"><i class="fa-solid fa-magnifying-glass mr-1"></i> Načíst účet a role</button>
                     <p id="admin-discord-user-lookup-status" class="text-xs text-gray-400">Zadejte Discord ID a stiskněte Enter nebo načtěte účet.</p>
                     <div id="admin-discord-role-options" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
-                    <button type="submit" class="px-4 py-2 bg-[#5865f2] text-white font-black rounded-lg"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit role</button>
-                    <button id="admin-discord-user-delete" type="button" onclick="deleteDiscordUserFromDatabase()" class="hidden px-4 py-2 bg-[#f33332] text-white font-black rounded-lg"><i class="fa-solid fa-trash mr-1"></i> Smazat z databáze</button>
+                    <button type="submit" class="admin-btn admin-btn-primary"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit role</button>
+                    <button id="admin-discord-user-delete" type="button" onclick="deleteDiscordUserFromDatabase()" class="hidden admin-btn admin-btn-danger"><i class="fa-solid fa-trash mr-1"></i> Smazat z databáze</button>
                 </form>
                 <input id="admin-discord-user-search" type="search" oninput="filterDiscordUsers(this.value)" placeholder="Hledat podle jména, Discord ID nebo role..." class="w-full bg-[#13236b] border border-[#1e307d] rounded p-2 text-xs text-white">
                 <div id="admin-discord-user-list" class="space-y-2"></div>

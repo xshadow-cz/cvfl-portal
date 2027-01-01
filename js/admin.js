@@ -261,25 +261,25 @@ export function renderAdminStadiumsList() {
         return;
     }
     list.innerHTML = stadiumsData.map(stadium => `
-        <div class="admin-data-row flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex min-w-0 items-center gap-3">
-                ${stadium.hasImage
-                    ? `<img src="${escapeTeamName(getStadiumImageUrl(stadium))}" alt="" loading="lazy" decoding="async" class="h-16 w-24 shrink-0 rounded-lg object-cover">`
-                    : '<div class="h-16 w-24 shrink-0 rounded-lg border border-dashed border-[#1e307d]"></div>'}
+        <article class="admin-item overflow-hidden">
+            ${stadium.hasImage
+                ? `<img src="${escapeTeamName(getStadiumImageUrl(stadium))}" alt="" loading="lazy" decoding="async" class="h-32 w-full object-cover">`
+                : '<div class="flex h-32 w-full items-center justify-center bg-white/5 text-gray-600"><i class="fa-solid fa-image text-2xl"></i></div>'}
+            <div class="space-y-3 p-3">
                 <div class="min-w-0">
                     <p class="truncate font-bold text-white">${escapeTeamName(stadium.name)}</p>
-                    <p class="text-xs ${stadium.hasImage ? 'text-[#05fda3]' : 'text-amber-300'}">${stadium.hasImage ? escapeTeamName(stadium.imageFile) : 'Vyberte obrázek'}</p>
+                    <p class="truncate text-xs ${stadium.hasImage ? 'text-gray-500' : 'text-amber-300'}">${stadium.hasImage ? escapeTeamName(stadium.imageFile) : 'Vyberte obrázek'}</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="prepareStadiumImageUpload(${Number(stadium.id)})" class="admin-btn admin-btn-secondary flex-1">
+                        ${stadium.hasImage ? 'Změnit obrázek' : 'Vybrat obrázek'}
+                    </button>
+                    <button type="button" onclick="deleteAdminStadiumWithConfirm(${Number(stadium.id)})" class="admin-btn admin-btn-danger">
+                        Smazat
+                    </button>
                 </div>
             </div>
-            <div class="flex shrink-0 flex-wrap gap-2">
-                <button type="button" onclick="prepareStadiumImageUpload(${Number(stadium.id)})" class="rounded-lg border border-[#1e307d] px-3 py-2 text-xs font-bold text-white hover:bg-[#13236b]">
-                    ${stadium.hasImage ? 'Změnit obrázek' : 'Vybrat obrázek'}
-                </button>
-                <button type="button" onclick="deleteAdminStadiumWithConfirm(${Number(stadium.id)})" class="rounded-lg border border-red-500/40 px-3 py-2 text-xs font-bold text-red-300 hover:bg-red-500/15">
-                    Smazat
-                </button>
-            </div>
-        </div>
+        </article>
     `).join('');
 }
 
@@ -393,7 +393,7 @@ function renderDiscordUsers() {
         return;
     }
     list.innerHTML = filteredUsers.map(user => `
-        <div class="admin-data-row flex flex-col sm:flex-row justify-between gap-2 items-start sm:items-center text-xs">
+        <div class="admin-item flex flex-col sm:flex-row justify-between gap-3 items-start sm:items-center p-4 text-xs">
             <div>
                 <strong class="text-white">${escapeHtml(user.username)}</strong>
                 <span class="block font-mono text-gray-400">${escapeHtml(user.discordId)}</span>
@@ -401,12 +401,12 @@ function renderDiscordUsers() {
                 <span class="block text-gray-400">Roblox: ${user.hasRoblox ? 'propojen' : 'nepropojen'}</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                ${user.hasRoblox ? `<button type="button" onclick="unlinkDiscordUserRoblox('${escapeHtml(user.discordId)}')" class="px-3 py-1.5 bg-[#1e307d] text-white font-bold rounded">Odpojit Roblox</button>` : ''}
+                ${user.hasRoblox ? `<button type="button" onclick="unlinkDiscordUserRoblox('${escapeHtml(user.discordId)}')" class="admin-btn admin-btn-secondary">Odpojit Roblox</button>` : ''}
                 ${user.isOwner
                 ? '<span class="text-amber-300 font-bold">Vlastník — všechny role</span>'
                 : `
-                    <button type="button" onclick="editDiscordUserRoles('${escapeHtml(user.discordId)}')" class="px-3 py-1.5 bg-[#5865f2] text-white font-bold rounded">Změnit role</button>
-                    <button type="button" onclick="revokeDiscordUserAccess('${escapeHtml(user.discordId)}')" class="px-3 py-1.5 bg-[#f33332] text-white font-bold rounded">Odebrat přístup</button>`}
+                    <button type="button" onclick="editDiscordUserRoles('${escapeHtml(user.discordId)}')" class="admin-btn admin-btn-secondary">Změnit role</button>
+                    <button type="button" onclick="revokeDiscordUserAccess('${escapeHtml(user.discordId)}')" class="admin-btn admin-btn-danger">Odebrat přístup</button>`}
             </div>
         </div>
     `).join('');
@@ -641,23 +641,36 @@ export function renderAdminTeamsList() {
         return;
     }
 
+    const field = 'w-full min-w-0 bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white';
     list.innerHTML = teamsData.map(team => `
-        <div class="admin-data-row grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_minmax(12rem,1.3fr)_minmax(10rem,1fr)_3rem_minmax(10rem,1fr)_auto_auto] gap-2 items-center">
-            ${getTeamLogoMarkup(team, 'h-9 w-9')}
-            <div class="min-w-0 space-y-1">
-                <div class="max-w-full overflow-hidden text-xs">${getTeamProfileLinkMarkup(team, { logoClassName: 'h-4 w-4' })}</div>
-                <input id="admin-team-name-${team.id}" value="${escapeHtml(team.name)}" maxlength="100" aria-label="Celý oficiální název týmu" placeholder="Celý název" class="w-full min-w-0 bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white">
+        <article class="admin-item space-y-3 p-4" style="border-left:6px solid ${getTeamColor(team)}">
+            <div class="flex flex-wrap items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/5">${getTeamLogoMarkup(team, 'h-8 w-8') || '<i class="fa-solid fa-shield-halved text-gray-500"></i>'}</span>
+                <div class="min-w-[9rem] flex-1 overflow-hidden text-sm font-bold">${getTeamProfileLinkMarkup(team, { logoClassName: 'hidden' })}</div>
+                <button onclick="saveAdminTeam(${team.id})" class="admin-btn admin-btn-primary"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit</button>
+                <button onclick="deleteAdminTeam(${team.id})" class="admin-btn admin-btn-danger"><i class="fa-solid fa-trash-can mr-1"></i> Smazat</button>
             </div>
-            <input id="admin-team-short-name-${team.id}" value="${escapeHtml(getTeamShortName(team))}" maxlength="40" aria-label="Krátký název týmu" placeholder="Krátký název" class="w-full min-w-0 bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white">
-            <select id="admin-team-league-${team.id}" aria-label="Liga týmu" class="bg-[#0e1a4f] border border-[#1e307d] rounded p-2 text-white">
-                <option value="1_Liga" ${team.league === '1_Liga' ? 'selected' : ''}>CVFL 1. Liga</option>
-                <option value="2_Liga" ${team.league === '2_Liga' ? 'selected' : ''}>CVFL 2. Liga</option>
-            </select>
-            <input id="admin-team-color-${team.id}" type="color" value="${getTeamColor(team)}" aria-label="Barva týmu ${escapeHtml(team.name)}" class="h-10 w-full rounded border border-[#1e307d] bg-[#0e1a4f] p-1">
-            <input id="admin-team-logo-${team.id}" type="file" accept="image/*" aria-label="Nahrát čtvercové logo týmu" class="min-w-0 bg-[#0e1a4f] border border-[#1e307d] rounded p-1.5 text-xs text-white">
-            <button onclick="saveAdminTeam(${team.id})" class="px-3 py-2 bg-[#05fda3] text-[#13236b] font-bold rounded"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit</button>
-            <button onclick="deleteAdminTeam(${team.id})" class="px-3 py-2 bg-[#f33332] text-white font-bold rounded"><i class="fa-solid fa-trash-can mr-1"></i> Smazat</button>
-        </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_10rem_4rem_minmax(0,1fr)]">
+                <label class="admin-field">Celý název
+                    <input id="admin-team-name-${team.id}" value="${escapeHtml(team.name)}" maxlength="100" aria-label="Celý oficiální název týmu" placeholder="Celý název" class="${field}">
+                </label>
+                <label class="admin-field">Krátký název
+                    <input id="admin-team-short-name-${team.id}" value="${escapeHtml(getTeamShortName(team))}" maxlength="40" aria-label="Krátký název týmu" placeholder="Krátký název" class="${field}">
+                </label>
+                <label class="admin-field">Liga
+                    <select id="admin-team-league-${team.id}" aria-label="Liga týmu" class="${field}">
+                        <option value="1_Liga" ${team.league === '1_Liga' ? 'selected' : ''}>CVFL 1. Liga</option>
+                        <option value="2_Liga" ${team.league === '2_Liga' ? 'selected' : ''}>CVFL 2. Liga</option>
+                    </select>
+                </label>
+                <label class="admin-field">Barva
+                    <input id="admin-team-color-${team.id}" type="color" value="${getTeamColor(team)}" aria-label="Barva týmu ${escapeHtml(team.name)}" class="${field}">
+                </label>
+                <label class="admin-field">Nové logo
+                    <input id="admin-team-logo-${team.id}" type="file" accept="image/*" aria-label="Nahrát čtvercové logo týmu" class="${field}">
+                </label>
+            </div>
+        </article>
     `).join('');
 }
 
@@ -796,13 +809,13 @@ export function renderAdminMatchesDeleteList() {
         const roundText = getMatchRoundLabel(m);
 
         return `
-            <div class="admin-data-row flex flex-col gap-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+            <div class="admin-item flex flex-col gap-3 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
                 <div class="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span class="font-bold text-[#aefb12]">${m.competition} (${roundText})</span>
                     <span class="flex min-w-0 max-w-full items-center gap-2 overflow-hidden font-bold text-white"><span class="min-w-0 shrink">${home ? getTeamProfileLinkMarkup(home) : ''}</span><span class="shrink-0">vs</span><span class="min-w-0 shrink">${away ? getTeamProfileLinkMarkup(away) : ''}</span></span>
                     <span class="text-gray-400">${getMatchStatusLabel(m.status)}</span>
                 </div>
-                <button onclick="deleteMatchFromAdmin(${m.id})" class="w-full px-3 py-2 bg-[#f33332] hover:bg-red-600 text-white font-bold rounded shadow transition whitespace-nowrap sm:w-auto sm:py-1">
+                <button onclick="deleteMatchFromAdmin(${m.id})" class="admin-btn admin-btn-danger w-full whitespace-nowrap sm:w-auto">
                     <i class="fa-solid fa-trash-can mr-1"></i> Smazat Zápas
                 </button>
             </div>

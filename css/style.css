@@ -155,6 +155,232 @@
     }
 }
 
+/* Vzhled stránky Admin: sekce jako karty, jednotná tlačítka a přepínače. */
+#tab-admin .admin-page-heading {
+    padding-bottom: 0.5rem;
+}
+
+#tab-admin .admin-settings-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+#tab-admin .admin-setting,
+#tab-admin .admin-section {
+    min-width: 0;
+    border: 1px solid rgb(255 255 255 / 0.08);
+    border-radius: 1rem;
+    background: #0d0f13;
+}
+
+#tab-admin .admin-setting,
+#tab-admin .admin-section {
+    padding: 1.25rem;
+}
+
+#tab-admin .admin-setting h3,
+#tab-admin .admin-section > h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 850;
+}
+
+#tab-admin .admin-setting h3 i,
+#tab-admin .admin-section > h2 i {
+    display: inline-flex;
+    width: 2.1rem;
+    height: 2.1rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    border-radius: 0.6rem;
+    background: rgb(174 251 18 / 0.12);
+    color: #aefb12;
+    font-size: 0.9rem;
+}
+
+#tab-admin .admin-subsection {
+    border: 1px solid rgb(255 255 255 / 0.08);
+    border-radius: 0.75rem;
+    padding: 1rem;
+}
+
+#tab-admin .admin-subsection h3 {
+    color: #fff;
+}
+
+#tab-admin .admin-item {
+    min-width: 0;
+    border: 1px solid rgb(255 255 255 / 0.08);
+    border-radius: 0.75rem;
+    background: rgb(255 255 255 / 0.025);
+}
+
+#tab-admin .admin-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    color: #9ca3af;
+    font-size: 0.7rem;
+}
+
+#tab-admin input[type="color"] {
+    height: 2.65rem;
+    padding: 0.3rem;
+    cursor: pointer;
+}
+
+#tab-admin input[type="file"] {
+    padding: 0.35rem;
+    font-size: 0.7rem;
+}
+
+#tab-admin input[type="file"]::file-selector-button {
+    margin-right: 0.5rem;
+    padding: 0.35rem 0.6rem;
+    border: 0;
+    border-radius: 0.35rem;
+    background: rgb(255 255 255 / 0.1);
+    color: #fff;
+    cursor: pointer;
+}
+
+#tab-admin .admin-btn {
+    min-height: 2.35rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+#tab-admin .admin-btn-primary {
+    background: #aefb12;
+    color: #0d0f13;
+}
+
+#tab-admin .admin-btn-primary:hover {
+    background: #c2ff47;
+}
+
+#tab-admin .admin-btn-secondary {
+    border-color: rgb(255 255 255 / 0.16);
+    color: #fff;
+}
+
+#tab-admin .admin-btn-secondary:hover {
+    background: rgb(255 255 255 / 0.08);
+}
+
+#tab-admin .admin-btn-danger {
+    border-color: rgb(243 51 50 / 0.45);
+    color: #fca5a5;
+}
+
+#tab-admin .admin-btn-danger:hover {
+    background: #f33332;
+    color: #fff;
+}
+
+#tab-admin .admin-btn:focus-visible,
+#tab-admin .admin-switch:focus-visible {
+    outline: 2px solid #aefb12;
+    outline-offset: 2px;
+}
+
+#tab-admin .admin-create-match > .space-y-3 > button {
+    grid-column: 1 / -1;
+    justify-self: end;
+    min-width: 14rem;
+}
+
+#tab-admin .admin-toggle-row {
+    border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
+
+#tab-admin .admin-toggle-row:last-child {
+    border-bottom: 0;
+}
+
+#tab-admin .admin-switch {
+    position: relative;
+    width: 2.5rem;
+    height: 1.4rem;
+    flex-shrink: 0;
+    appearance: none;
+    border-radius: 999px;
+    background: #2a2e37;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+#tab-admin .admin-switch::after {
+    content: "";
+    position: absolute;
+    top: 0.2rem;
+    left: 0.2rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 999px;
+    background: #fff;
+    transition: transform 0.15s;
+}
+
+#tab-admin .admin-switch:checked {
+    background: #aefb12;
+}
+
+#tab-admin .admin-switch:checked::after {
+    background: #0d0f13;
+    transform: translateX(1.1rem);
+}
+
+#tab-admin .admin-switch:disabled {
+    cursor: wait;
+    opacity: 0.5;
+}
+
+#tab-admin .admin-role-option {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 0.6rem;
+    cursor: pointer;
+}
+
+#tab-admin .admin-role-option:has(input:checked) {
+    border-color: #aefb12;
+    background: rgb(174 251 18 / 0.08);
+    color: #fff;
+}
+
+@media (max-width: 1023px) {
+    #tab-admin .admin-settings-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 639px) {
+    #tab-admin .admin-settings-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #tab-admin .admin-setting,
+    #tab-admin .admin-section {
+        padding: 1rem;
+    }
+
+    #tab-admin .admin-create-match > .space-y-3 > button {
+        justify-self: stretch;
+        min-width: 0;
+    }
+}
+
 /* Na mobilu se celé rozhraní zmenší (všechny velikosti jsou v rem), aby text zůstal na jednom řádku jako na PC */
 @media (max-width: 639px) {
     :root.dark {
