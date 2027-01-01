@@ -14,6 +14,18 @@ const STATUS = {
 };
 const LEAGUE_NAMES = { '1_Liga': 'CVFL 1. Liga', '2_Liga': 'CVFL 2. Liga' };
 
+// Podstránky Mého klubu; vybraná je v adrese za #, aby vydržela obnovení stránky.
+const PAGES = [
+    ['funkcionari', 'Funkcionáři'],
+    ['discord', 'Discord server'],
+    ['dresy', 'Dresy'],
+    ['prestupy', 'Přestupy'],
+    ['kadr', 'Kádr'],
+    ['volni-hraci', 'Volní hráči']
+];
+const pageFromHash = () => PAGES.find(([id]) => `#${id}` === window.location.hash)?.[0];
+
+let page = pageFromHash() || PAGES[0][0];
 let selectedTeamId = null;
 let busy = false;
 // Výsledek poslední akce; zůstává na stránce, aby šel celý přečíst (chybějící role).
@@ -154,7 +166,7 @@ function discordCard(team, isOwner) {
             ${button('discord', 'Uložit')}
         </div>
         <p class="text-xs text-gray-500">Pozvánka se ukáže i v seznamu týmů na Discordu. Prázdné pole ji odstraní.</p>` : '';
-    return card('fa-brands fa-discord', 'Discord klubu', join + edit, 'lg:col-span-2');
+    return card('fa-brands fa-discord', 'Discord klubu', join + edit);
 }
 
 // Text pro ty, kdo žádný klub nevedou.
@@ -181,6 +193,18 @@ function emptyState() {
             <p class="mx-auto max-w-md text-sm text-gray-400">${text}</p>
             ${action}
         </div>`;
+}
+
+// Dresy, Přestupy, Kádr a Volní hráči jsou zatím prázdné.
+function pageContent(team, people, isOwner) {
+    if (page === 'funkcionari') {
+        return `
+        <div class="grid gap-4 lg:grid-cols-2">
+            ${card('fa-solid fa-user-tie', 'Majitelé', list(people.filter(person => person.role === 'Owner'), person => personLine(person), 'Klub zatím nemá majitele.'))}
+            ${managersCard(team.id, people, isOwner)}
+        </div>`;
+    }
+    return page === 'discord' ? discordCard(team, isOwner) : '';
 }
 
 function draw(panel) {
@@ -217,11 +241,10 @@ function draw(panel) {
             </div>
         </header>
         ${notice ? `<p role="alert" class="rounded-xl border p-4 text-sm font-bold ${notice.error ? 'border-red-500/50 bg-red-500/10 text-red-300' : 'border-amber-400/50 bg-amber-400/10 text-amber-200'}">${escapeHtml(notice.text)}</p>` : ''}
-        <div class="grid gap-4 lg:grid-cols-2">
-            ${card('fa-solid fa-user-tie', 'Majitelé', list(people.filter(person => person.role === 'Owner'), person => personLine(person), 'Klub zatím nemá majitele.'))}
-            ${managersCard(team.id, people, isOwner)}
-            ${discordCard(team, isOwner)}
-        </div>`;
+        <nav aria-label="Podstránky klubu" class="flex gap-6 overflow-x-auto border-b border-white/10">
+            ${PAGES.map(([id, label]) => `<button type="button" data-action="page" data-id="${id}" ${id === page ? 'aria-current="page"' : ''} class="fis-tab-btn ${id === page ? 'active' : 'text-gray-400 hover:text-white'} shrink-0 whitespace-nowrap py-3 text-sm font-bold">${label}</button>`).join('')}
+        </nav>
+        ${pageContent(team, people, isOwner)}`;
     panel.querySelectorAll('[data-avatar]').forEach(fillAvatar);
 }
 
@@ -264,7 +287,12 @@ function bind(panel) {
         if (!target) return;
         const { action, id } = target.dataset;
         const teamId = selectedTeamId;
-        if (action === 'team') {
+        if (action === 'page') {
+            page = id;
+            notice = null;
+            window.history.replaceState(window.history.state, '', `#${id}`);
+            draw(panel);
+        } else if (action === 'team') {
             selectedTeamId = Number(id);
             form = {};
             notice = null;
@@ -294,6 +322,7 @@ function bind(panel) {
 export function renderClub() {
     const panel = document.getElementById('club-content');
     if (!panel) return;
+    page = pageFromHash() || page;
     if (!panel.dataset.bound) {
         panel.dataset.bound = '1';
         bind(panel);
