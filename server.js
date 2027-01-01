@@ -100,8 +100,12 @@ app.use('/api', (req, res, next) => {
     res.status(403).json({ success: false, error: 'Požadavek z nepovoleného webu.' });
 });
 
-app.use(express.json({ limit: '15mb' }));
-app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+// Požadavky jsou malé. Větší smí poslat jen přihlášený uživatel při ukládání týmu (logo), viz za requireAuthenticated.
+const TEAM_SAVE_PATH = /^\/api\/teams(\/\d+)?\/?$/i;
+const parseSmallJson = express.json({ limit: '100kb' });
+app.use((req, res, next) => (
+    ['POST', 'PUT'].includes(req.method) && TEAM_SAVE_PATH.test(req.path) ? next() : parseSmallJson(req, res, next)
+));
 
 // Právní stránky mají adresu bez .html, stejně jako na Cloudflare Pages.
 app.get(['/privacy-policy.html', '/terms-of-service.html'], (req, res) => {
@@ -1932,6 +1936,7 @@ app.get('/api/match-summary/:id', requireAuthenticated, async (req, res) => {
 clubFeature.registerBotRoutes(app);
 
 app.use('/api', requireAuthenticated);
+app.use('/api/teams', express.json({ limit: '2mb' }));
 
 // Auditní zprávy: co se stalo lidskou řečí, kdo to udělal a jestli se to povedlo.
 const auditText = (value, max = 150) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -4230,6 +4235,11 @@ app.get('/api/admin/referee-sync-status', requireRoles('Admin'), (req, res) => {
             intervalMs: REFEREE_BOT_SYNC_INTERVAL_MS
         }
     });
+});
+
+app.use((error, req, res, next) => {
+    if (error?.type !== 'entity.too.large') return next(error);
+    res.status(413).json({ success: false, error: 'Požadavek je příliš velký.' });
 });
 
 app.use('/api', (req, res) => {
