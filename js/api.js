@@ -492,13 +492,15 @@ export async function apiUpdateTeam(team) {
             shortName: team.shortName,
             league: team.league,
             ...(team.color !== undefined ? { color: team.color } : {}),
-            ...(team.logo !== undefined ? { logo: team.logo } : {})
+            ...(team.logo !== undefined ? { logo: team.logo } : {}),
+            ...(team.discordEmoji !== undefined ? { discordEmoji: team.discordEmoji } : {}),
+            ...(team.discordRoleId !== undefined ? { discordRoleId: team.discordRoleId } : {})
         })
     });
 }
 
 export async function apiDeleteTeam(teamId) {
-    await requestJSON(`/teams/${teamId}`, { method: 'DELETE' });
+    return await requestJSON(`/teams/${teamId}`, { method: 'DELETE' });
 }
 
 export async function apiGetStadiumImages() {
@@ -518,10 +520,26 @@ export async function apiDeleteStadium(stadiumId) {
 }
 
 export async function apiSaveTeamManagement(teamId, management) {
-    await requestJSON(`/teams/${teamId}/management`, {
+    return await requestJSON(`/teams/${teamId}/management`, {
         method: 'PUT',
         body: JSON.stringify(management)
     });
+}
+
+export async function apiSyncTeamRoles(teamId) {
+    return await requestJSON(`/teams/${teamId}/management/roles`, { method: 'POST' });
+}
+
+export async function apiAppointManager(teamId, manager) {
+    return await requestJSON(`/club/${teamId}/managers`, { method: 'POST', body: JSON.stringify(manager) });
+}
+
+export async function apiSackManager(teamId, trainerId) {
+    return await requestJSON(`/club/${teamId}/managers/${trainerId}`, { method: 'DELETE' });
+}
+
+export async function apiSetClubDiscord(teamId, link) {
+    return await requestJSON(`/club/${teamId}/discord`, { method: 'PUT', body: JSON.stringify({ link }) });
 }
 
 export async function apiSetMaintenance(enabled, notice = state.maintenanceNotice) {

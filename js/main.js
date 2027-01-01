@@ -200,6 +200,7 @@ import {
 } from './admin.js';
 
 import { renderOwners } from './owners.js';
+import { renderClub, updateClubNavigation } from './club.js';
 
 import {
     loadInitialStateFromAPI,
@@ -596,6 +597,10 @@ function renderActiveSectionAfterSync() {
             break;
         case 'owners':
             renderOwners();
+            break;
+        case 'club':
+            updateClubNavigation();
+            renderClub();
             break;
         default:
             renderDashboard();

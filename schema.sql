@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS teams (
     gf INTEGER DEFAULT 0,
     ga INTEGER DEFAULT 0,
     logo TEXT,
+    discord_emoji TEXT,
+    discord_role_id TEXT,
+    discord_server TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -50,6 +53,7 @@ CREATE TABLE IF NOT EXISTS trainers (
     discord_nick TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'Manager' CHECK(role IN ('Owner', 'Manager')),
     ownership_percent REAL,
+    discord_id TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

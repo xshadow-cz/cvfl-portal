@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { isDeepStrictEqual } = require('util');
 require('dotenv').config();
+const { createClubFeature } = require('./lib/club-routes');
 
 const app = express();
 
@@ -56,6 +57,14 @@ const refereeSyncStatus = {
 };
 let refereeSyncInProgress = false;
 let lastLoggedRefereeSyncError = null;
+
+const clubFeature = createClubFeature({
+    dbGet: (...args) => dbGet(...args),
+    dbRun: (...args) => dbRun(...args),
+    withDatabaseTransaction: callback => withDatabaseTransaction(callback),
+    loadRows: key => loadRows(key),
+    normalizeDiscordUsername: value => normalizeDiscordUsername(value)
+});
 
 const allowedOrigins = [
     'https://portal.cvfl.cz',
@@ -112,7 +121,8 @@ app.use((req, res, next) => {
         databaseRelativePath !== '..' &&
         (requestedPath === databaseRelativePath || requestedPath.startsWith(`${databaseRelativePath}-`))
     );
-    if (isDatabaseFile || ['schema.sql', 'server.js'].includes(requestedPath)) {
+    if (isDatabaseFile || ['schema.sql', 'server.js'].includes(requestedPath) ||
+        /^(lib|bot)(\/|$)/i.test(requestedPath)) {
         return res.sendStatus(404);
     }
     next();
@@ -565,6 +575,10 @@ async function initPostgresDatabase() {
         await dbClient.query("ALTER TABLE teams ADD COLUMN IF NOT EXISTS short_name TEXT NOT NULL DEFAULT ''");
         await dbClient.query("ALTER TABLE teams ADD COLUMN IF NOT EXISTS color TEXT NOT NULL DEFAULT '#13236b'");
         await dbClient.query("UPDATE teams SET short_name = name WHERE trim(short_name) = ''");
+        await dbClient.query('ALTER TABLE teams ADD COLUMN IF NOT EXISTS discord_emoji TEXT');
+        await dbClient.query('ALTER TABLE teams ADD COLUMN IF NOT EXISTS discord_role_id TEXT');
+        await dbClient.query('ALTER TABLE teams ADD COLUMN IF NOT EXISTS discord_server TEXT');
+        await dbClient.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS discord_id TEXT');
         await dbClient.query(`
             CREATE TABLE IF NOT EXISTS stadiums (
                 id SERIAL PRIMARY KEY,
@@ -602,6 +616,7 @@ async function initPostgresDatabase() {
         isDatabaseReady = true;
         scheduleAuditLogCleanup();
         startConfiguredSyncs();
+        clubFeature.seedTeamDefaults().catch(error => console.error('Výchozí údaje týmů se nepodařilo doplnit:', error.message));
     } catch (err) {
         console.error('❌ Chyba při inicializaci Supabase databáze:', err.message);
     }
@@ -661,6 +676,10 @@ function initSqliteDatabase() {
         allowSqliteTeamManagers();
         ensureDatabaseColumn('trainers', 'ownership_percent', 'REAL');
         ensureDatabaseColumn('referees', 'discord_id', 'TEXT');
+        ensureDatabaseColumn('teams', 'discord_emoji', 'TEXT');
+        ensureDatabaseColumn('teams', 'discord_role_id', 'TEXT');
+        ensureDatabaseColumn('teams', 'discord_server', 'TEXT');
+        ensureDatabaseColumn('trainers', 'discord_id', 'TEXT');
         ensureDatabaseColumn('suspensions', 'match_id', 'INTEGER');
         dbClient.prepare('CREATE UNIQUE INDEX IF NOT EXISTS idx_referees_discord_id ON referees(discord_id)').run();
         
@@ -668,6 +687,7 @@ function initSqliteDatabase() {
         isDatabaseReady = true;
         scheduleAuditLogCleanup();
         startConfiguredSyncs();
+        clubFeature.seedTeamDefaults().catch(error => console.error('Výchozí údaje týmů se nepodařilo doplnit:', error.message));
     } catch (migrationError) {
         console.error('❌ Nepodařilo se aktualizovat schéma SQLite databáze:', migrationError.message);
     }
@@ -1925,6 +1945,8 @@ app.get('/api/match-summary/:id', requireAuthenticated, async (req, res) => {
     }
 });
 
+clubFeature.registerBotRoutes(app);
+
 app.use('/api', requireAuthenticated);
 
 // Auditní zprávy: co se stalo lidskou řečí, kdo to udělal a jestli se to povedlo.
@@ -1983,12 +2005,16 @@ const AUDIT_ROUTES = [
     ['PUT', /^\/api\/players\/(\d+)$/, (body, [, id]) => [`Upraven hráč „${auditText(body.robloxNick) || playerName(id)}“`]],
     ['DELETE', /^\/api\/players\/(\d+)$/, (body, [, id]) => [`Odebrán hráč „${playerName(id)}“`]],
     ['PUT', /^\/api\/teams\/(\d+)\/management$/, (body, [, teamId]) => [
-        `Upraveni majitelé a manažeři týmu (ID ${teamId})`,
+        `Upraveni majitelé a trenéři týmu „${teamName(teamId)}“`,
         auditText([
             ...(Array.isArray(body.owners) ? body.owners.map(o => `Majitel ${o?.robloxNick} (${o?.percent} %)`) : []),
-            ...(Array.isArray(body.managers) ? body.managers.map(m => `Manažer ${m?.robloxNick}`) : [])
+            ...(Array.isArray(body.managers) ? body.managers.map(m => `Trenér ${m?.robloxNick}`) : [])
         ].join(', '), 1000)
     ]],
+    ['POST', /^\/api\/teams\/(\d+)\/management\/roles$/, (body, [, id]) => [`Doplněny role vedení týmu „${teamName(id)}“`]],
+    ['POST', /^\/api\/club\/(\d+)\/managers$/, (body, [, id]) => [`Majitel jmenoval trenéra týmu „${teamName(id)}“`, `Trenér ${auditText(body.robloxNick)}`]],
+    ['DELETE', /^\/api\/club\/(\d+)\/managers\/(\d+)$/, (body, [, id]) => [`Majitel odvolal trenéra týmu „${teamName(id)}“`]],
+    ['PUT', /^\/api\/club\/(\d+)\/discord$/, (body, [, id]) => [`Upraven Discord klubu „${teamName(id)}“`, auditText(body.link)]],
     ['POST', /^\/api\/stadiums$/, body => [`Přidán stadion „${auditText(body.name)}“`]],
     ['DELETE', /^\/api\/stadiums\/(\d+)$/, (body, [, id]) => [`Odebrán stadion (ID ${id})`]],
     ['POST', /^\/api\/referees$/, body => [`Přidán rozhodčí „${auditText(body.robloxNick)}“`]],
@@ -2562,6 +2588,7 @@ app.delete('/api/admin/discord-users/:discordId', requireRoles('Admin'), async (
 const STATE_QUERIES = {
     teamsRaw: [['teams'], () => dbAll(
         `SELECT id, name, short_name, league, color, base_points, deducted_points, deduction_reason,
+                discord_emoji, discord_role_id, discord_server,
                 played, won, drawn, lost, gf, ga, updated_at, logo IS NOT NULL AS has_logo
          FROM teams ORDER BY id ASC`
     )],
@@ -2857,6 +2884,10 @@ app.get('/api/state', async (req, res) => {
             logo: null,
             logoVersion: t.has_logo ? imageVersion(t) : null,
             color: t.color || '#13236b',
+            discordServer: t.discord_server || null,
+            ...(req.auth.roles.includes('Admin')
+                ? { discordEmoji: t.discord_emoji || '', discordRoleId: t.discord_role_id || '' }
+                : {}),
             basePoints: t.base_points,
             deducted: t.deducted_points,
             deductionReason: t.deduction_reason || '',
@@ -3099,67 +3130,7 @@ app.put('/api/maintenance', requireRoles('Admin'), async (req, res) => {
     }
 });
 
-const MAX_TEAM_MANAGERS = 3;
-
-// Vrací upravený seznam osob, nebo text chyby.
-function parseTeamPeople(list, label) {
-    if (!Array.isArray(list) || list.length > 20) return `Neplatný seznam: ${label}.`;
-    const people = list.map(person => ({
-        robloxNick: typeof person?.robloxNick === 'string' ? person.robloxNick.trim() : '',
-        discordNick: normalizeDiscordUsername(person?.discordNick),
-        percent: person?.percent
-    }));
-    if (people.some(p => !p.robloxNick || !p.discordNick || p.robloxNick.length > 100 || p.discordNick.length > 100)) {
-        return `Vyplňte Roblox i Discord username (${label}).`;
-    }
-    if (new Set(people.map(p => robloxNameKey(p.robloxNick))).size !== people.length) {
-        return `Stejná osoba je v seznamu dvakrát (${label}).`;
-    }
-    return people;
-}
-
-// Nahradí majitele a manažery týmu najednou, aby součet podílů vždy platil.
-app.put('/api/teams/:id/management', requireRoles('Admin'), async (req, res) => {
-    try {
-        const teamId = Number(req.params.id);
-        const owners = parseTeamPeople(req.body?.owners, 'majitelé');
-        const managers = parseTeamPeople(req.body?.managers, 'manažeři');
-        const invalid = [owners, managers].find(result => typeof result === 'string');
-        if (invalid) return res.status(400).json({ success: false, error: invalid });
-        if (managers.length > MAX_TEAM_MANAGERS) {
-            return res.status(400).json({ success: false, error: `Tým může mít nejvýše ${MAX_TEAM_MANAGERS} manažery.` });
-        }
-        // Počítá se v setinách procenta, aby součet nekazilo zaokrouhlování.
-        const shares = owners.map(owner => Math.round(Number(owner.percent) * 100));
-        if (shares.some((share, i) => !(share > 0) || Math.abs(share - Number(owners[i].percent) * 100) > 1e-6)) {
-            return res.status(400).json({ success: false, error: 'Podíl musí být kladné číslo nejvýše se dvěma desetinnými místy.' });
-        }
-        if (owners.length && shares.reduce((sum, share) => sum + share, 0) !== 10000) {
-            return res.status(400).json({ success: false, error: 'Podíly majitelů musí dát dohromady přesně 100 %.' });
-        }
-        if (!(await loadRows('teamsRaw')).some(team => team.id === teamId)) {
-            return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });
-        }
-        const rows = [
-            ...owners.map((owner, i) => [teamId, owner.robloxNick, owner.discordNick, 'Owner', shares[i] / 100]),
-            ...managers.map(manager => [teamId, manager.robloxNick, manager.discordNick, 'Manager', null])
-        ];
-        await withDatabaseTransaction(async transactionClient => {
-            await dbRun("DELETE FROM trainers WHERE team_id = ? AND role IN ('Owner', 'Manager')", [teamId], transactionClient);
-            for (const row of rows) {
-                await dbRun(
-                    'INSERT INTO trainers (team_id, roblox_nick, discord_nick, role, ownership_percent) VALUES (?, ?, ?, ?, ?)',
-                    row,
-                    transactionClient
-                );
-            }
-        });
-        res.json({ success: true });
-    } catch (err) {
-        console.error('Majitele a manažery se nepodařilo uložit:', err);
-        res.status(500).json({ success: false, error: 'Majitele a manažery se nepodařilo uložit.' });
-    }
-});
+clubFeature.registerRoutes(app, requireRoles);
 
 app.get('/api/stadium-images', requireRoles('Admin'), (req, res) => {
     try {
@@ -3247,6 +3218,7 @@ app.post('/api/teams', requireRoles('Admin'), async (req, res) => {
             'INSERT INTO teams (name, short_name, league, logo, color) VALUES (?, ?, ?, ?, ?)',
             [name, finalShortName, league, logo.value, color.toUpperCase()]
         );
+        await clubFeature.seedTeamDefaults();
         res.status(201).json({ success: true, id: result.lastID });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -3257,6 +3229,7 @@ app.put('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
     try {
         const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
         const existingTeam = await dbGet('SELECT short_name, color FROM teams WHERE id = ?', [req.params.id]);
+        const { discordEmoji, discordRoleId } = req.body;
         if (!existingTeam) return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });
         const shortName = req.body.shortName === undefined
             ? (existingTeam?.short_name || name)
@@ -3268,6 +3241,12 @@ app.put('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
         }
         if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) {
             return res.status(400).json({ success: false, error: 'Barva týmu musí být platná hexadecimální barva.' });
+        }
+        if (discordEmoji !== undefined && !/^(<a?:\w{2,32}:\d{17,20}>)?$/.test(String(discordEmoji).trim())) {
+            return res.status(400).json({ success: false, error: 'Emoji zadejte ve tvaru <:nazev:ID> (v Discordu napište \\:nazev:).' });
+        }
+        if (discordRoleId !== undefined && !/^(\d{17,20})?$/.test(String(discordRoleId).trim())) {
+            return res.status(400).json({ success: false, error: 'Discord role týmu je číselné ID (17–20 číslic).' });
         }
         let result;
         if (req.body.logo !== undefined) {
@@ -3286,6 +3265,11 @@ app.put('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
         }
         if (!result.changes) return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });
         if (req.body.logo !== undefined) teamLogoCache.delete(Number(req.params.id));
+        // Prázdný text (ne NULL) znamená záměrně smazáno, aby se nedoplnila výchozí hodnota.
+        for (const [column, value] of [['discord_emoji', discordEmoji], ['discord_role_id', discordRoleId]]) {
+            if (value !== undefined) await dbRun(`UPDATE teams SET ${column} = ? WHERE id = ?`, [String(value).trim(), req.params.id]);
+        }
+        clubFeature.scheduleTeamsChannelUpdate();
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -3302,10 +3286,14 @@ app.delete('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
         if (Number(matches.count) > 0) {
             return res.status(409).json({ success: false, error: 'Tým nelze smazat, dokud má naplánované nebo odehrané zápasy.' });
         }
+        const team = (await loadRows('teamsRaw')).find(row => row.id === Number(teamId));
+        const staff = (await loadRows('trainersRaw')).filter(row => row.team_id === Number(teamId));
         await dbRun('UPDATE players SET team_id = NULL WHERE team_id = ?', [teamId]);
         const result = await dbRun('DELETE FROM teams WHERE id = ?', [teamId]);
         if (!result.changes) return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });
-        res.json({ success: true });
+        const warnings = team ? await clubFeature.revokeRows(staff, team) : [];
+        clubFeature.scheduleTeamsChannelUpdate();
+        res.json({ success: true, warnings });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }

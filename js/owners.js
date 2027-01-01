@@ -1,15 +1,17 @@
 /**
- * CVFL Portál - Administrace: majitelé a manažeři týmů
+ * CVFL Portál - Administrace: majitelé a trenéři týmů
  */
 
 import { teamsData, trainersData } from './state.js';
 import { showToast } from './ui.js';
 import { getTeamColor, getTeamLogoMarkup } from './team-logo.js';
-import { apiSaveTeamManagement, loadInitialStateFromAPI } from './api.js';
+import { apiSaveTeamManagement, apiSyncTeamRoles, loadInitialStateFromAPI } from './api.js';
 
 const MAX_MANAGERS = 3;
 // Rozepsané úpravy podle týmu, aby je nepřepsalo obnovení dat.
 const drafts = new Map();
+// Výsledek poslední akce podle týmu; zůstává na kartě, aby šel celý přečíst (chybějící role).
+const notices = new Map();
 const LEAGUES = [['1_Liga', 'CVFL 1. Liga'], ['2_Liga', 'CVFL 2. Liga']];
 // Barvy dílů v pruhu s podíly majitelů.
 const SHARE_COLORS = ['#aefb12', '#38bdf8', '#fbbf24', '#f472b6', '#a78bfa', '#34d399'];
@@ -70,7 +72,7 @@ function personRow(list, person, index) {
         <div class="grid items-center gap-2 ${owner ? 'grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_4.5rem_auto]' : 'grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto]'}">
             ${marker}
             ${input('robloxNick', 'Roblox username', 'maxlength="100"')}
-            ${input('discordNick', 'Discord username', 'maxlength="100"')}
+            ${input('discordNick', 'Discord username nebo ID', 'maxlength="100"')}
             ${owner ? input('percent', '%', 'type="number" min="0.01" max="100" step="0.01" inputmode="decimal"') : ''}
             <button type="button" data-action="remove" data-list="${list}" data-index="${index}" aria-label="Odebrat" class="px-2 py-2 text-gray-500 hover:text-red-400"><i class="fa-solid fa-trash"></i></button>
         </div>`;
@@ -89,11 +91,13 @@ function teamCard(team) {
                 <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-black/40">${logo}</span>
                 <div class="min-w-0 flex-1">
                     <h3 class="truncate text-base font-black" style="color:inherit">${escapeHtml(team.name)}</h3>
-                    <p data-counts class="opacity-80">majitelé: ${draft.owners.length} · manažeři: ${draft.managers.length}/${MAX_MANAGERS}</p>
+                    <p data-counts class="opacity-80">majitelé: ${draft.owners.length} · trenéři: ${draft.managers.length}/${MAX_MANAGERS}</p>
                 </div>
                 <span data-dirty class="rounded-full bg-black/60 px-2 py-1 font-bold text-amber-300 ${dirty ? '' : 'hidden'}">Neuloženo</span>
+                <button type="button" data-action="roles" title="Přidělí chybějící role na Discordu a Robloxu zapsaným lidem" class="rounded-lg bg-black/40 px-4 py-2 font-bold text-white disabled:opacity-50"><i class="fa-solid fa-user-check mr-1"></i> Doplnit role</button>
                 <button type="button" data-action="save" ${dirty ? '' : 'disabled'} class="rounded-lg bg-[#0d0f13] px-4 py-2 font-black text-[#aefb12] disabled:opacity-50"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit</button>
             </header>
+            ${notices.has(team.id) ? `<p role="alert" class="border-b border-white/10 p-4 font-bold ${notices.get(team.id).error ? 'bg-red-500/10 text-red-300' : 'bg-amber-400/10 text-amber-200'}">${escapeHtml(notices.get(team.id).text)}</p>` : ''}
             <div class="grid gap-6 p-4 xl:grid-cols-2">
                 <section class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -105,9 +109,9 @@ function teamCard(team) {
                     ${addButton('owners', 'Přidat majitele')}
                 </section>
                 <section class="space-y-2">
-                    <h4 class="font-black uppercase tracking-wider text-gray-400">Manažeři</h4>
+                    <h4 class="font-black uppercase tracking-wider text-gray-400">Trenéři</h4>
                     ${draft.managers.map((person, index) => personRow('managers', person, index)).join('')}
-                    ${draft.managers.length < MAX_MANAGERS ? addButton('managers', 'Přidat manažera') : ''}
+                    ${draft.managers.length < MAX_MANAGERS ? addButton('managers', 'Přidat trenéra') : ''}
                 </section>
             </div>
         </article>`;
@@ -146,18 +150,35 @@ async function saveTeam(panel, teamId, button) {
         return;
     }
     button.disabled = true;
+    notices.delete(teamId);
     try {
-        await apiSaveTeamManagement(teamId, {
+        const { warnings = [] } = await apiSaveTeamManagement(teamId, {
             owners: draft.owners.map(owner => ({ ...owner, percent: Number(owner.percent) })),
             managers: draft.managers.map(({ robloxNick, discordNick }) => ({ robloxNick, discordNick }))
         });
-        showToast('Majitelé a manažeři byli uloženi.');
+        showToast('Majitelé a trenéři byli uloženi.');
+        if (warnings.length) notices.set(teamId, { text: warnings.join(' ') });
         if (await loadInitialStateFromAPI()) drafts.delete(teamId);
         draw(panel);
     } catch (error) {
-        showToast(`Uložení se nezdařilo: ${error.message}`, true);
-        button.disabled = false;
+        notices.set(teamId, { text: error.message, error: true });
+        showToast('Uložení se nezdařilo, podrobnosti jsou na kartě týmu.', true);
+        draw(panel);
     }
+}
+
+async function syncRoles(panel, teamId, button) {
+    button.disabled = true;
+    notices.delete(teamId);
+    try {
+        const { warnings = [] } = await apiSyncTeamRoles(teamId);
+        if (warnings.length) notices.set(teamId, { text: warnings.join(' '), error: true });
+        else showToast('Všichni zapsaní mají všechny role.');
+        await loadInitialStateFromAPI();
+    } catch (error) {
+        notices.set(teamId, { text: error.message, error: true });
+    }
+    draw(panel);
 }
 
 function bind(panel) {
@@ -183,6 +204,10 @@ function bind(panel) {
         const { action, list, index } = button.dataset;
         if (action === 'save') {
             saveTeam(panel, teamId, button);
+            return;
+        }
+        if (action === 'roles') {
+            syncRoles(panel, teamId, button);
             return;
         }
         const draft = editDraft(teamId);

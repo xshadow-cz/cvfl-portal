@@ -1,0 +1,207 @@
+/**
+ * CVFL Portál - Můj klub: pro majitele a trenéry. Trenéry a Discord klubu spravuje jen majitel.
+ */
+
+import { state, teamsData, trainersData } from './state.js';
+import { openConfirmModal, showToast } from './ui.js';
+import { getTeamColor, getTeamLogoMarkup, escapeTeamName as escapeHtml } from './team-logo.js';
+import { apiAppointManager, apiSackManager, apiSetClubDiscord, loadInitialStateFromAPI } from './api.js';
+
+const MAX_MANAGERS = 3;
+const LEAGUE_NAMES = { '1_Liga': 'CVFL 1. Liga', '2_Liga': 'CVFL 2. Liga' };
+
+let selectedTeamId = null;
+let busy = false;
+// Výsledek poslední akce; zůstává na stránce, aby šel celý přečíst (chybějící role).
+let notice = null;
+// Rozepsané hodnoty formulářů, aby je nepřepsalo obnovení dat.
+let form = {};
+
+const nameKey = value => String(value || '').trim().toLowerCase();
+
+// Kluby, kde je přihlášený uživatel majitelem nebo trenérem (podle propojeného Roblox účtu).
+export function getMyClubs() {
+    const name = nameKey(state.currentUser?.robloxUsername);
+    if (!name) return [];
+    return trainersData
+        .filter(person => nameKey(person.robloxNick) === name)
+        .map(person => ({ team: teamsData.find(team => team.id === person.teamId), role: person.role }))
+        .filter(club => club.team);
+}
+
+// Záložku vidí jen ti, kdo nějaký klub vedou.
+export function updateClubNavigation() {
+    const visible = getMyClubs().length > 0;
+    for (const id of ['nav-club', 'bottom-nav-club']) {
+        const item = document.getElementById(id);
+        if (item) item.style.display = visible ? '' : 'none';
+    }
+}
+
+const card = (icon, title, body, extra = '') => `
+    <section class="space-y-4 rounded-2xl border border-white/10 bg-[#0d0f13] p-5 ${extra}">
+        <h3 class="text-sm font-black uppercase tracking-wider text-gray-400"><i class="${icon} mr-2"></i>${title}</h3>
+        ${body}
+    </section>`;
+
+const input = (name, label, extra = '') => `
+    <input data-field="${name}" value="${escapeHtml(form[name] ?? '')}" placeholder="${label}" aria-label="${label}" ${extra}
+        class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2.5 text-sm text-white">`;
+
+const button = (action, label, extra = '') => `
+    <button type="button" data-action="${action}" ${busy ? 'disabled' : ''} ${extra}
+        class="rounded-lg bg-[#aefb12] px-4 py-2.5 text-sm font-black text-[#0d0f13] disabled:opacity-50">${label}</button>`;
+
+const personLine = (person, action = '') => `
+    <li class="flex items-center gap-3 rounded-xl bg-white/5 p-3">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-gray-300"><i class="fa-solid fa-user"></i></span>
+        <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-bold text-white">${escapeHtml(person.robloxNick)}</span>
+            <span class="block truncate text-xs text-gray-400"><i class="fa-brands fa-discord mr-1"></i>${escapeHtml(person.discordNick)}</span>
+        </span>
+        ${action}
+    </li>`;
+
+const list = (people, render, empty) => people.length
+    ? `<ul class="space-y-2">${people.map(render).join('')}</ul>`
+    : `<p class="text-sm text-gray-500">${empty}</p>`;
+
+function managersCard(people, isOwner) {
+    const managers = people.filter(person => person.role === 'Manager');
+    const rows = list(managers, person => personLine(person, isOwner
+        ? `<button type="button" data-action="sack" data-id="${person.id}" ${busy ? 'disabled' : ''} class="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-bold text-red-400 hover:bg-red-500/10 disabled:opacity-50">Odvolat</button>`
+        : ''), 'Klub zatím nemá žádného trenéra.');
+    let appoint = '';
+    if (isOwner && managers.length < MAX_MANAGERS) {
+        appoint = `
+            <div class="grid gap-2 border-t border-white/10 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                ${input('robloxNick', 'Roblox username', 'maxlength="100"')}
+                ${input('discordNick', 'Discord username nebo ID', 'maxlength="100"')}
+                ${button('appoint', busy ? 'Ověřuji role…' : 'Jmenovat')}
+            </div>
+            <p class="text-xs text-gray-500">Trenér musí být na CVFL Discordu a v Roblox skupině. Bez všech rolí se jmenování neuloží.</p>`;
+    }
+    return card('fa-solid fa-clipboard-user', `Trenéři ${managers.length}/${MAX_MANAGERS}`, rows + appoint);
+}
+
+function discordCard(team, isOwner) {
+    const link = /^https?:\/\//.test(team.discordServer || '') ? team.discordServer : '';
+    const join = link
+        ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-lg bg-[#5865f2] px-4 py-2.5 text-sm font-black text-white no-underline hover:brightness-110"><i class="fa-brands fa-discord"></i> Otevřít Discord klubu</a>`
+        : '<p class="text-sm text-gray-500">Klub zatím nemá nastavený Discord server.</p>';
+    const edit = isOwner ? `
+        <div class="grid gap-2 border-t border-white/10 pt-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+            ${input('link', 'https://discord.gg/…', 'maxlength="200" type="url"')}
+            ${button('discord', 'Uložit')}
+        </div>
+        <p class="text-xs text-gray-500">Pozvánka se ukáže i v seznamu týmů na Discordu. Prázdné pole ji odstraní.</p>` : '';
+    return card('fa-brands fa-discord', 'Discord klubu', join + edit, 'lg:col-span-2');
+}
+
+function draw(panel) {
+    const clubs = getMyClubs();
+    if (!clubs.length) {
+        panel.innerHTML = '<p class="rounded-2xl border border-white/10 bg-[#0d0f13] p-5 text-sm text-gray-400">Nevedete žádný klub.</p>';
+        return;
+    }
+    const club = clubs.find(item => item.team.id === selectedTeamId) || clubs[0];
+    const { team } = club;
+    if (team.id !== selectedTeamId) {
+        selectedTeamId = team.id;
+        form = {};
+        notice = null;
+    }
+    form.link ??= team.discordServer || '';
+    const isOwner = club.role === 'Owner';
+    const people = trainersData.filter(person => person.teamId === team.id);
+    const color = getTeamColor(team);
+    const logo = getTeamLogoMarkup(team, 'h-20 w-20') || '<i class="fa-solid fa-shield-halved text-4xl text-gray-300"></i>';
+    const switcher = clubs.length > 1 ? `
+        <div class="flex gap-2 overflow-x-auto pb-1">
+            ${clubs.map(item => `<button type="button" data-action="team" data-id="${item.team.id}" class="shrink-0 rounded-full border px-4 py-2 text-xs font-bold ${item.team.id === team.id ? 'border-[#aefb12] text-[#aefb12]' : 'border-white/10 text-gray-300'}">${escapeHtml(item.team.name)}</button>`).join('')}
+        </div>` : '';
+
+    panel.innerHTML = `
+        ${switcher}
+        <header class="flex flex-wrap items-center gap-5 overflow-hidden rounded-2xl border border-white/10 p-6" style="background:linear-gradient(120deg, ${color} 0%, ${color}99 45%, #0d0f13 100%)">
+            <span class="flex h-28 w-28 shrink-0 items-center justify-center rounded-2xl bg-black/40">${logo}</span>
+            <div class="min-w-0 flex-1">
+                <p class="text-xs font-black uppercase tracking-[0.2em] text-white/70">${LEAGUE_NAMES[team.league] || 'CVFL'}</p>
+                <h2 class="break-words text-3xl font-black text-white sm:text-5xl">${escapeHtml(team.name)}</h2>
+                <span class="mt-2 inline-block rounded-full bg-black/50 px-3 py-1 text-xs font-bold text-[#aefb12]">${isOwner ? 'Majitel klubu' : 'Trenér'}</span>
+            </div>
+        </header>
+        ${notice ? `<p role="alert" class="rounded-xl border p-4 text-sm font-bold ${notice.error ? 'border-red-500/50 bg-red-500/10 text-red-300' : 'border-amber-400/50 bg-amber-400/10 text-amber-200'}">${escapeHtml(notice.text)}</p>` : ''}
+        <div class="grid gap-4 lg:grid-cols-2">
+            ${card('fa-solid fa-user-tie', 'Majitelé', list(people.filter(person => person.role === 'Owner'), person => personLine(person), 'Klub zatím nemá majitele.'))}
+            ${managersCard(people, isOwner)}
+            ${discordCard(team, isOwner)}
+        </div>`;
+}
+
+async function run(panel, action, successMessage, onSuccess) {
+    if (busy) return;
+    busy = true;
+    notice = null;
+    draw(panel);
+    try {
+        const warnings = (await action())?.warnings || [];
+        onSuccess?.();
+        await loadInitialStateFromAPI();
+        if (warnings.length) notice = { text: warnings.join(' ') };
+        showToast(successMessage);
+    } catch (error) {
+        notice = { text: error.message, error: true };
+    }
+    busy = false;
+    draw(panel);
+}
+
+function bind(panel) {
+    panel.addEventListener('input', event => {
+        const { field } = event.target.dataset;
+        if (field) form[field] = event.target.value;
+    });
+    panel.addEventListener('click', event => {
+        const target = event.target.closest('button[data-action]');
+        if (!target) return;
+        const { action, id } = target.dataset;
+        const teamId = selectedTeamId;
+        if (action === 'team') {
+            selectedTeamId = Number(id);
+            form = {};
+            notice = null;
+            draw(panel);
+        } else if (action === 'appoint') {
+            const robloxNick = (form.robloxNick || '').trim();
+            const discordNick = (form.discordNick || '').trim();
+            if (!robloxNick || !discordNick) {
+                showToast('Vyplňte Roblox i Discord username.', true);
+                return;
+            }
+            run(panel, () => apiAppointManager(teamId, { robloxNick, discordNick }), 'Trenér byl jmenován a dostal všechny role.', () => {
+                delete form.robloxNick;
+                delete form.discordNick;
+            });
+        } else if (action === 'sack') {
+            const person = trainersData.find(item => item.id === Number(id));
+            if (!person) return;
+            openConfirmModal('Odvolat trenéra?', `${person.robloxNick} přijde o funkci i o role na Discordu a Robloxu.`,
+                () => run(panel, () => apiSackManager(teamId, person.id), 'Trenér byl odvolán.'), false);
+        } else if (action === 'discord') {
+            run(panel, () => apiSetClubDiscord(teamId, (form.link || '').trim()), 'Discord klubu byl uložen.');
+        }
+    });
+}
+
+export function renderClub() {
+    const panel = document.getElementById('club-content');
+    if (!panel) return;
+    if (!panel.dataset.bound) {
+        panel.dataset.bound = '1';
+        bind(panel);
+    } else if (panel.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') {
+        return; // Nepřekreslovat pole, do kterého se zrovna píše.
+    }
+    draw(panel);
+}

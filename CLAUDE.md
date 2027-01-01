@@ -62,6 +62,12 @@ Test login without Discord: run `npm start` and open `http://localhost:3000/api/
 - Roles: `Admin`, `Referee_Manager`, `DK` (disciplinary committee), `Delegate`, `Referee`, `Team_Manager_<teamId>`. `OWNER_DISCORD_ID` has all of them. Everyone else has no role until they link a Roblox account (`resolveRoles` in `server.js`): only `Admin`, `Referee_Manager` and `DK` are assigned by hand (`discord_user_roles`); `Referee`/`Delegate` come from `referees` and `Team_Manager_<teamId>` from `trainers` (Owner, Manager), matched case-insensitively by Roblox username. There are no invitations. Owners (with `ownership_percent`, summing to 100) and managers (max 3) are replaced together via `PUT /api/teams/:id/management` (the Majitelé tab, `/majitele`, on `admin.cvfl.cz`); There is no role switching: permissions of all assigned roles add up (`hasRole` / `canEditTeam` in `js/state.js`). Frontend permission checks are cosmetic; enforce them in `server.js` (`requireRoles`, `requireMatchEditor`).
 - A middleware sends every mutating `/api` request to the Discord audit webhook (`AUDIT_WEBHOOK_URL`, batched in `queueAuditEntry`); nothing is stored in the database or shown on the site. Add new routes to `AUDIT_ROUTES` (Czech sentence per route) so their messages are readable; unknown routes fall back to a generic line. Without the env var the audit is silently off (a warning is logged at startup). The disciplinary log (`POST /api/audit-logs`) goes to its own webhook (`DK_AUDIT_WEBHOOK_URL`, falls back to `AUDIT_WEBHOOK_URL` when unset).
 
+### Clubs, Discord and Roblox roles
+
+- Owners and managers (`trainers`, called "trenér" in messages) are managed in `lib/club-routes.js`; `lib/discord-clubs.js` talks to Discord and Roblox. A person is stored only after every role is verified (`grant`), otherwise the added roles are removed. Without `DISCORD_BOT_TOKEN` and `ROBLOX_API_KEY` nobody can be appointed.
+- The Můj klub tab (`js/club.js`) is visible to owners and managers; only the club's owner can appoint or sack managers and edit the Discord invite.
+- The site edits the Discord teams channel, but only after the bot has sent its capo list (`site_settings.bot_capos`).
+- `bot/bot.py` runs on Wispbyte (not on Render) and only handles capos. It reads teams from `/api/bot/*` with `SITE_BOT_TOKEN`.
 ### Discord bot sync
 
 Players and referees can be imported from external bot APIs on a timer; the bot is then authoritative for those fields and the portal rejects edits to them. The contract is in `BOT_INTEGRATION.md`.

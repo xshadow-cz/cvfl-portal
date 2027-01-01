@@ -640,6 +640,12 @@ export function renderAdminTeamsList() {
                 <label class="admin-field">Nové logo
                     <input id="admin-team-logo-${team.id}" type="file" accept="image/*" aria-label="Nahrát čtvercové logo týmu" class="${field}">
                 </label>
+                <label class="admin-field">Discord emoji
+                    <input id="admin-team-emoji-${team.id}" value="${escapeHtml(team.discordEmoji || '')}" maxlength="64" placeholder="<:nazev:123…>" aria-label="Discord emoji týmu" class="${field}">
+                </label>
+                <label class="admin-field">ID Discord role týmu
+                    <input id="admin-team-role-${team.id}" value="${escapeHtml(team.discordRoleId || '')}" maxlength="20" inputmode="numeric" placeholder="17–20 číslic" aria-label="ID Discord role týmu" class="${field}">
+                </label>
             </div>
         </article>
     `).join('');
@@ -691,6 +697,8 @@ export async function saveAdminTeam(teamId) {
     const shortName = shortNameInput.value.trim();
     const league = leagueInput.value;
     const color = colorInput.value;
+    const discordEmoji = document.getElementById(`admin-team-emoji-${teamId}`).value.trim();
+    const discordRoleId = document.getElementById(`admin-team-role-${teamId}`).value.trim();
     if (!team || !name || !shortName) {
         showToast('Zadejte celý i krátký název týmu.', true);
         return;
@@ -698,7 +706,9 @@ export async function saveAdminTeam(teamId) {
 
     try {
         const logo = await readSquareTeamLogo(document.getElementById(`admin-team-logo-${teamId}`));
-        await apiUpdateTeam({ id: teamId, name, shortName, league, color, ...(logo !== undefined ? { logo } : {}) });
+        await apiUpdateTeam({ id: teamId, name, shortName, league, color, discordEmoji, discordRoleId, ...(logo !== undefined ? { logo } : {}) });
+        team.discordEmoji = discordEmoji;
+        team.discordRoleId = discordRoleId;
         team.name = name;
         team.shortName = shortName;
         team.league = league;
@@ -717,7 +727,7 @@ export function deleteAdminTeam(teamId) {
 
     openConfirmModal('Smazat tým?', `Opravdu chcete smazat tým ${team.name}? Jeho hráči zůstanou v databázi jako nepřiřazení. Týmy se zápasy smazat nelze.`, async () => {
         try {
-            await apiDeleteTeam(teamId);
+            const { warnings = [] } = await apiDeleteTeam(teamId);
             const index = teamsData.findIndex(item => item.id === teamId);
             if (index !== -1) teamsData.splice(index, 1);
             playersData.forEach(player => {
@@ -731,6 +741,7 @@ export function deleteAdminTeam(teamId) {
             if (state.activeTeamId === teamId) state.activeTeamId = teamsData[0]?.id ?? null;
             refreshTeamDataViews();
             showToast(`Tým ${team.name} byl smazán.`);
+            if (warnings.length) window.alert(warnings.join('\n'));
         } catch (error) {
             showToast(`Tým se nepodařilo smazat: ${error.message}`, true);
         }

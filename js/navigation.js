@@ -12,6 +12,7 @@ import { renderRefereesTab } from './referees.js';
 import { renderDisciplinary } from './disciplinary.js';
 import { renderAdmin } from './admin.js';
 import { renderOwners } from './owners.js';
+import { getMyClubs, renderClub, updateClubNavigation } from './club.js';
 
 const tabPaths = {
     dashboard: '/',
@@ -92,7 +93,8 @@ function getTabPath(tabId) {
 function canAccessTab(tabId) {
     const roles = state.availableRoles;
     if (tabId === 'matches') return roles.some(role => MATCHES_ROLES.includes(role));
-    if (['dashboard', 'competitions', 'teams', 'club', 'career', 'honours', 'store'].includes(tabId)) return true;
+    if (tabId === 'club') return getMyClubs().length > 0;
+    if (['dashboard', 'competitions', 'teams', 'career', 'honours', 'store'].includes(tabId)) return true;
     if (tabId === 'referees') {
         return isRozhodciSite()
             ? roles.some(role => REFEREE_MANAGEMENT_ROLES.includes(role))
@@ -139,6 +141,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
 
     if (!canAccessTab(tabId)) {
         const sectionNames = {
+            club: 'Můj klub',
             referees: 'Delegace',
             disciplinary: 'Disciplinárka',
             admin: 'Administrace',
@@ -226,6 +229,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     }
     if (tabId === 'matches') { onCompetitionFilterChange(); renderMatches(); }
     if (tabId === 'teams') renderTeams();
+    if (tabId === 'club') renderClub();
     if (tabId === 'referees') renderRefereesTab();
     if (tabId === 'disciplinary') renderDisciplinary();
     if (tabId === 'admin') renderAdmin();
@@ -238,6 +242,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
 // Na webu administrace zůstávají jen záložky Admin, Týmy a Majitelé.
 // Na webu rozhodčích skryje záložky, ke kterým účet nemá přístup, a přejmenuje Delegace na Vedení.
 export function setupSectionNavigation() {
+    updateClubNavigation();
     if (isAdminSite()) {
         ['nav-competitions', 'bottom-nav-competitions', 'nav-matches', 'bottom-nav-matches',
             'nav-referees', 'bottom-nav-referees', 'bottom-nav-dashboard',
