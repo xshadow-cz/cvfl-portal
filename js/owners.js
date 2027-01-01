@@ -4,12 +4,15 @@
 
 import { teamsData, trainersData } from './state.js';
 import { showToast } from './ui.js';
+import { getTeamColor, getTeamLogoMarkup } from './team-logo.js';
 import { apiSaveTeamManagement, loadInitialStateFromAPI } from './api.js';
 
 const MAX_MANAGERS = 3;
 // Rozepsané úpravy podle týmu, aby je nepřepsalo obnovení dat.
 const drafts = new Map();
-const openTeams = new Set();
+const LEAGUES = [['1_Liga', 'CVFL 1. Liga'], ['2_Liga', 'CVFL 2. Liga']];
+// Barvy dílů v pruhu s podíly majitelů.
+const SHARE_COLORS = ['#aefb12', '#38bdf8', '#fbbf24', '#f472b6', '#a78bfa', '#34d399'];
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -28,7 +31,7 @@ const teamDraft = teamId => drafts.get(teamId) || savedTeam(teamId);
 const totalShare = owners => owners.reduce((sum, owner) => sum + Math.round((Number(owner.percent) || 0) * 100), 0) / 100;
 
 function shareStatus(owners) {
-    if (!owners.length) return { text: 'Bez majitele', color: 'text-gray-400' };
+    if (!owners.length) return { text: 'Bez majitele', color: 'text-gray-500' };
     const total = totalShare(owners);
     return {
         text: `Součet podílů: ${total.toLocaleString('cs-CZ')} %`,
@@ -36,45 +39,87 @@ function shareStatus(owners) {
     };
 }
 
+const shareBar = owners => owners.map((owner, index) => {
+    const width = Math.min(Math.max(Number(owner.percent) || 0, 0), 100);
+    return `<span style="width:${width}%;background:${SHARE_COLORS[index % SHARE_COLORS.length]}"></span>`;
+}).join('');
+
+// Rozepsaná verze, která se liší od uložené.
+function isDirty(teamId) {
+    const text = team => JSON.stringify([team.owners, team.managers].map(list =>
+        list.map(person => [person.robloxNick, person.discordNick, String(person.percent ?? '')])));
+    return drafts.has(teamId) && text(drafts.get(teamId)) !== text(savedTeam(teamId));
+}
+
 function personRow(list, person, index) {
     const input = (field, placeholder, extra = '') => `
         <input data-list="${list}" data-index="${index}" data-field="${field}" value="${escapeHtml(person[field])}"
             placeholder="${placeholder}" aria-label="${placeholder}" ${extra}
-            class="min-w-0 bg-[#13236b] border border-[#1e307d] rounded p-2 text-white">`;
+            class="w-full min-w-0 bg-[#13236b] border border-[#1e307d] rounded-lg p-2 text-white">`;
+    const owner = list === 'owners';
+    const marker = owner
+        ? `<span class="h-2.5 w-2.5 rounded-full" style="background:${SHARE_COLORS[index % SHARE_COLORS.length]}"></span>`
+        : '<i class="fa-solid fa-user w-2.5 text-center text-gray-500"></i>';
     return `
-        <div class="grid gap-2 ${list === 'owners' ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem_auto]' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]'}">
+        <div class="grid items-center gap-2 ${owner ? 'grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_4.5rem_auto]' : 'grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto]'}">
+            ${marker}
             ${input('robloxNick', 'Roblox username', 'maxlength="100"')}
             ${input('discordNick', 'Discord username', 'maxlength="100"')}
-            ${list === 'owners' ? input('percent', '%', 'type="number" min="0.01" max="100" step="0.01" inputmode="decimal"') : ''}
-            <button type="button" data-action="remove" data-list="${list}" data-index="${index}" aria-label="Odebrat" class="px-3 text-red-400"><i class="fa-solid fa-trash"></i></button>
+            ${owner ? input('percent', '%', 'type="number" min="0.01" max="100" step="0.01" inputmode="decimal"') : ''}
+            <button type="button" data-action="remove" data-list="${list}" data-index="${index}" aria-label="Odebrat" class="px-2 py-2 text-gray-500 hover:text-red-400"><i class="fa-solid fa-trash"></i></button>
         </div>`;
 }
 
-function teamBlock(team) {
+function teamCard(team) {
     const draft = teamDraft(team.id);
     const status = shareStatus(draft.owners);
-    const button = (action, list, label) => `<button type="button" data-action="${action}" data-list="${list}" class="px-3 py-1.5 bg-[#1e307d] text-white font-bold rounded"><i class="fa-solid fa-plus mr-1"></i> ${label}</button>`;
+    const dirty = isDirty(team.id);
+    const color = getTeamColor(team);
+    const addButton = (list, label) => `<button type="button" data-action="add" data-list="${list}" class="w-full rounded-lg border border-dashed border-gray-600 py-2 font-bold text-gray-300 hover:border-[#aefb12] hover:text-[#aefb12]"><i class="fa-solid fa-plus mr-1"></i> ${label}</button>`;
+    const logo = getTeamLogoMarkup(team, 'h-12 w-12') || '<i class="fa-solid fa-shield-halved text-2xl text-gray-400"></i>';
     return `
-        <details class="admin-data-row text-xs" data-team="${team.id}" ${openTeams.has(team.id) ? 'open' : ''}>
-            <summary class="cursor-pointer">
-                <strong class="text-white text-sm">${escapeHtml(team.name)}</strong>
-                <span class="ml-2 text-gray-400">majitelé: ${draft.owners.length} · manažeři: ${draft.managers.length}/${MAX_MANAGERS}${drafts.has(team.id) ? ' · neuloženo' : ''}</span>
-            </summary>
-            <div class="space-y-4 pt-3">
-                <div class="space-y-2">
-                    <h3 class="font-bold text-white">Majitelé</h3>
+        <article class="overflow-hidden rounded-2xl border border-white/10 bg-[#0d0f13] text-xs" data-team="${team.id}">
+            <header class="flex flex-wrap items-center gap-3 border-b border-white/10 p-4" style="background:linear-gradient(100deg, ${color}99, ${color}14 70%)">
+                <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-black/40">${logo}</span>
+                <div class="min-w-0 flex-1">
+                    <h3 class="truncate text-base font-black text-white">${escapeHtml(team.name)}</h3>
+                    <p data-counts class="text-gray-300">majitelé: ${draft.owners.length} · manažeři: ${draft.managers.length}/${MAX_MANAGERS}</p>
+                </div>
+                <span data-dirty class="rounded-full bg-amber-400/20 px-2 py-1 font-bold text-amber-300 ${dirty ? '' : 'hidden'}">Neuloženo</span>
+                <button type="button" data-action="save" ${dirty ? '' : 'disabled'} class="rounded-lg bg-[#aefb12] px-4 py-2 font-black text-[#13236b] disabled:opacity-30"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit</button>
+            </header>
+            <div class="grid gap-6 p-4 xl:grid-cols-2">
+                <section class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="font-black uppercase tracking-wider text-gray-400">Majitelé</h4>
+                        <span data-share class="font-bold ${status.color}">${status.text}</span>
+                    </div>
+                    <div data-bar class="flex h-2 gap-px overflow-hidden rounded-full bg-white/10">${shareBar(draft.owners)}</div>
                     ${draft.owners.map((person, index) => personRow('owners', person, index)).join('')}
-                    <p data-share class="font-bold ${status.color}">${status.text}</p>
-                    ${button('add', 'owners', 'Přidat majitele')}
-                </div>
-                <div class="space-y-2">
-                    <h3 class="font-bold text-white">Manažeři</h3>
+                    ${addButton('owners', 'Přidat majitele')}
+                </section>
+                <section class="space-y-2">
+                    <h4 class="font-black uppercase tracking-wider text-gray-400">Manažeři</h4>
                     ${draft.managers.map((person, index) => personRow('managers', person, index)).join('')}
-                    ${draft.managers.length < MAX_MANAGERS ? button('add', 'managers', 'Přidat manažera') : ''}
-                </div>
-                <button type="button" data-action="save" class="px-4 py-2 bg-[#aefb12] text-[#13236b] font-black rounded-lg"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit tým</button>
+                    ${draft.managers.length < MAX_MANAGERS ? addButton('managers', 'Přidat manažera') : ''}
+                </section>
             </div>
-        </details>`;
+        </article>`;
+}
+
+// Týmy po ligách, uvnitř podle názvu.
+function teamList() {
+    const sorted = [...teamsData].sort((a, b) => a.name.localeCompare(b.name, 'cs'));
+    const known = LEAGUES.map(([league]) => league);
+    const groups = [
+        ...LEAGUES.map(([league, label]) => [label, sorted.filter(team => team.league === league)]),
+        ['Ostatní týmy', sorted.filter(team => !known.includes(team.league))]
+    ];
+    return groups.filter(([, teams]) => teams.length).map(([label, teams]) => `
+        <div class="space-y-3">
+            <h2>${label}</h2>
+            ${teams.map(teamCard).join('')}
+        </div>`).join('');
 }
 
 function editDraft(teamId) {
@@ -84,7 +129,7 @@ function editDraft(teamId) {
 
 function draw(panel) {
     panel.innerHTML = teamsData.length
-        ? [...teamsData].sort((a, b) => a.name.localeCompare(b.name, 'cs')).map(teamBlock).join('')
+        ? teamList()
         : '<p class="text-xs text-gray-400">Zatím nejsou žádné týmy.</p>';
 }
 
@@ -110,11 +155,6 @@ async function saveTeam(panel, teamId, button) {
 }
 
 function bind(panel) {
-    panel.addEventListener('toggle', event => {
-        const teamId = Number(event.target.dataset.team);
-        if (event.target.open) openTeams.add(teamId);
-        else openTeams.delete(teamId);
-    }, true);
     panel.addEventListener('input', event => {
         const { list, index, field } = event.target.dataset;
         if (!field) return;
@@ -125,6 +165,10 @@ function bind(panel) {
         const label = block.querySelector('[data-share]');
         label.textContent = status.text;
         label.className = `font-bold ${status.color}`;
+        block.querySelector('[data-bar]').innerHTML = shareBar(draft.owners);
+        const dirty = isDirty(Number(block.dataset.team));
+        block.querySelector('[data-dirty]').classList.toggle('hidden', !dirty);
+        block.querySelector('[data-action="save"]').disabled = !dirty;
     });
     panel.addEventListener('click', event => {
         const button = event.target.closest('button[data-action]');
