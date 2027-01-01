@@ -389,6 +389,8 @@
 }
 
 html.dark {
+    /* Místo pro posuvník je vyhrazené vždy, aby stránka neuskakovala do strany. */
+    scrollbar-gutter: stable;
     color-scheme: dark;
     font-size: 20px;
     background: #050608;
