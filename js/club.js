@@ -4,6 +4,7 @@
 
 import { state, teamsData, playersData, trainersData } from './state.js';
 import { openConfirmModal, showToast } from './ui.js';
+import { getCompetitionLogoMarkup } from './competitions.js';
 import { getTeamColor, getTeamLogoMarkup, escapeTeamName as escapeHtml } from './team-logo.js';
 import { apiAppointManager, apiSackManager, apiSetClubDiscord, apiGetRobloxAvatarByName, loadInitialStateFromAPI } from './api.js';
 
@@ -235,7 +236,7 @@ function draw(panel) {
         <header class="flex flex-wrap items-center gap-5 overflow-hidden rounded-2xl p-6" style="background:linear-gradient(120deg, ${color} 0%, ${color}99 45%, #0d0f13 100%)">
             <span class="flex h-28 w-28 shrink-0 items-center justify-center rounded-2xl bg-black/40">${logo}</span>
             <div class="flex min-h-28 min-w-0 flex-1 flex-col justify-between py-2">
-                <p class="text-sm font-black uppercase leading-none tracking-[0.12em] ${team.league === '2_Liga' ? 'text-[#05fda3]' : 'text-[#aefb12]'}">${LEAGUE_NAMES[team.league] || 'CVFL'}</p>
+                <p class="flex items-center gap-2 text-sm font-black uppercase leading-none tracking-[0.12em] ${team.league === '2_Liga' ? 'text-[#05fda3]' : 'text-[#aefb12]'}">${getCompetitionLogoMarkup(LEAGUE_NAMES[team.league], '-my-1 h-6 w-6')}${LEAGUE_NAMES[team.league] || 'CVFL'}</p>
                 <h2 class="break-words text-4xl font-black leading-none text-white sm:text-6xl">${escapeHtml(team.name)}</h2>
                 <span class="text-lg font-bold leading-none text-gray-300">${isOwner ? 'Majitel klubu' : 'Trenér'}</span>
             </div>
