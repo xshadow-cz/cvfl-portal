@@ -118,6 +118,14 @@ app.use((req, res, next) => {
     next();
 });
 
+// Právní stránky mají adresu bez .html, stejně jako na Cloudflare Pages.
+app.get(['/privacy-policy.html', '/terms-of-service.html'], (req, res) => {
+    res.redirect(308, req.url.replace('.html', ''));
+});
+app.get(['/privacy-policy', '/terms-of-service'], (req, res) => {
+    res.sendFile(path.join(__dirname, `${req.path.replace(/\/+$/, '')}.html`));
+});
+
 app.use(express.static(__dirname, { dotfiles: 'deny' }));
 
 app.get([
@@ -2425,7 +2433,8 @@ app.get('/api/account/roblox/callback', async (req, res) => {
         }
         await dbRun('UPDATE discord_users SET roblox_id = ?, roblox_username = ? WHERE discord_id = ?',
             [robloxId, robloxUsername, discordId]);
-        queueAuditEntry({ title: `Propojen Roblox účet „${auditText(robloxUsername)}“`, actor: username });
+        // Údaje z Roblox OAuth se nesmí posílat na Discord, proto bez jména Roblox účtu.
+        queueAuditEntry({ title: 'Propojen Roblox účet', actor: username });
         res.redirect(robloxResultUrl('linked', pending.returnTo));
     } catch (err) {
         console.error('Propojení s Robloxem selhalo:', err.message);

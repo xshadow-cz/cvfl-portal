@@ -1,0 +1,40 @@
+/* Právní stránky (ochrana osobních údajů, podmínky používání) */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body { margin: 0; color: #c3c7d1; font-size: .95rem; line-height: 1.65; }
+a { color: #fff; text-underline-offset: .2em; }
+a:hover { color: #aefb12; }
+a:focus-visible { outline: 2px solid #aefb12; outline-offset: 3px; }
+code { color: #aefb12; overflow-wrap: anywhere; }
+strong { color: #fff; }
+.legal-page { max-width: 62rem; margin: 0 auto; padding: 1.75rem 1.25rem 3rem; }
+.legal-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.legal-top img { display: block; width: 8rem; height: auto; }
+.legal-languages { display: flex; gap: .25rem; padding: .25rem; border: 1px solid #262a35; border-radius: .6rem; }
+.legal-languages a { padding: .35rem .8rem; border-radius: .4rem; font-size: .8rem; font-weight: 700; color: #c3c7d1; text-decoration: none; }
+.legal-languages a[aria-current] { background: #aefb12; color: #13236b; }
+.legal-intro { margin: 2.5rem 0; padding-bottom: 2rem; border-bottom: 1px solid #262a35; }
+.legal-intro h1 { margin: 0 0 .5rem; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.15; font-weight: 900; color: #fff; }
+.legal-intro p { max-width: 38rem; margin: .4rem 0; }
+.legal-date, .legal-footer { color: #9096a3; font-size: .85rem; }
+.legal-body { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 3.5rem; }
+.legal-contents { position: sticky; top: 1.5rem; align-self: start; display: grid; gap: .6rem; font-size: .85rem; line-height: 1.4; }
+.legal-contents a { color: #9096a3; text-decoration: none; }
+.legal-contents a:hover { color: #aefb12; }
+.legal-body section { margin-bottom: 2.75rem; scroll-margin-top: 1.5rem; }
+.legal-body h2 { margin: 0 0 .75rem; font-size: 1.25rem; line-height: 1.3; font-weight: 700; color: #fff; }
+.legal-body p { margin: .75rem 0; }
+.legal-body ul { margin: .75rem 0; padding-left: 1.2rem; }
+.legal-body li { margin: .35rem 0; }
+.legal-body dl { margin: 1rem 0; border-top: 1px solid #262a35; }
+.legal-body dl div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1.25rem; padding: .75rem 0; border-bottom: 1px solid #262a35; }
+.legal-body dt { color: #fff; font-weight: 500; overflow-wrap: anywhere; }
+.legal-body dd { margin: 0; }
+.legal-footer { padding-top: 1.25rem; border-top: 1px solid #262a35; }
+.legal-footer nav { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+@media (max-width: 760px) {
+    .legal-body { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+    .legal-contents { position: static; }
+    .legal-body dl div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+}

@@ -1,49 +1,368 @@
 <!doctype html>
-<html lang="cs" class="dark">
+<html lang="cs">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#050608">
     <title>Zásady ochrany osobních údajů | CVFL Portal</title>
     <link rel="icon" type="image/svg+xml" href="/assets/cvfl-favicon.svg">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/legal.css">
 </head>
-<body class="min-h-screen bg-[#050608] text-gray-100">
-    <header class="border-b border-[#1e307d] bg-[#0e1a4f]">
-        <div class="mx-auto flex max-w-5xl items-center gap-3 px-5 py-4">
-            <img src="/assets/cvfl-portal-logo.webp" alt="CVFL Portál" class="h-auto w-32 object-contain">
+<body>
+    <main class="legal-page">
+        <div class="legal-top">
+            <a href="/"><img src="/assets/cvfl-portal-logo.webp" alt="CVFL Portál"></a>
+            <nav class="legal-languages" aria-label="Jazyk / Language">
+                <a href="/privacy-policy" lang="cs" hreflang="cs" aria-current="true">Čeština</a>
+                <a href="/privacy-policy?lang=en" lang="en" hreflang="en">English</a>
+            </nav>
         </div>
-    </header>
-    <main class="mx-auto max-w-5xl px-5 py-12">
-        <article class="rounded-2xl border border-[#1e307d] bg-[#0e1a4f] p-6 shadow-2xl sm:p-10">
-            <a href="/" class="mb-8 inline-flex items-center gap-2 text-sm font-bold text-[#aefb12] hover:underline"><i class="fa-solid fa-arrow-left"></i> Zpět do portálu</a>
-            <h1 class="border-b border-[#aefb12]/30 pb-5 text-2xl font-black text-white sm:text-3xl">Zásady ochrany osobních údajů</h1>
-            <div class="mt-6 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm leading-6 text-amber-100">
-                <strong class="block text-amber-300">Pracovní šablona – před zveřejněním doplňte</strong>
-                Nahraďte níže uvedené pokyny přesnými informacemi o skutečném zpracování údajů. Nic zde není předvyplněno
-                jako právní tvrzení. Před zveřejněním obsah ověřte, zejména pokud jde o osobní údaje a přihlášení přes Discord.
+        <article lang="cs">
+            <header class="legal-intro">
+                <h1>Zásady ochrany osobních údajů</h1>
+                <p>Jaké údaje o vás CVFL Portál uchovává, proč a jak požádáte o jejich opravu nebo výmaz.</p>
+                <p class="legal-date">Účinné od 1. ledna 2027</p>
+            </header>
+            <div class="legal-body">
+                <nav class="legal-contents" aria-label="Obsah">
+                    <a href="#strucne">Ve zkratce</a>
+                    <a href="#spravce">Kdo za údaje odpovídá</a>
+                    <a href="#udaje">Co o vás portál uchovává</a>
+                    <a href="#boti">Co přebíráme z Discord botů</a>
+                    <a href="#roblox">Propojení s Robloxem</a>
+                    <a href="#neukladame">Co nikdy neukládáme</a>
+                    <a href="#pravni-zaklad">Proč údaje smíme používat</a>
+                    <a href="#kdo-vidi">Kdo údaje vidí</a>
+                    <a href="#doba">Jak dlouho je uchováváme</a>
+                    <a href="#prava">Vaše práva</a>
+                    <a href="#cookies">Cookies a úložiště prohlížeče</a>
+                    <a href="#zabezpeceni">Zabezpečení</a>
+                    <a href="#vek">Věk</a>
+                    <a href="#kontakt">Kontakt a změny</a>
+                </nav>
+                <div>
+                    <section id="strucne">
+                        <h2>Ve zkratce</h2>
+                        <ul>
+                            <li>Uchováváme jen to, co potřebujeme k vedení ligy: kdo jste na Discordu a Robloxu a vaše záznamy v lize.</li>
+                            <li>Nevidíme vaše hesla, údaje neprodáváme a nezobrazujeme reklamu.</li>
+                            <li>Údaje nepoužíváme ke sledování ani k trénování umělé inteligence.</li>
+                            <li>O kopii, opravu nebo výmaz údajů požádáte na <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a>.</li>
+                        </ul>
+                    </section>
+                    <section id="spravce">
+                        <h2>Kdo za údaje odpovídá</h2>
+                        <p>Správcem údajů je vedení Czech Virtual Football League (CVFL). Kontaktní e-mail je <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a>.</p>
+                        <p>Zásady platí pro portal.cvfl.cz, admin.cvfl.cz, komise.cvfl.cz, rozhodci.cvfl.cz a api.portal.cvfl.cz včetně propojení s účtem Roblox.</p>
+                    </section>
+                    <section id="udaje">
+                        <h2>Co o vás portál uchovává</h2>
+                        <dl>
+                            <div><dt>Účet Discord</dt><dd>ID, zobrazované jméno a označení avataru kvůli přihlášení a role, které určují, co smíte v portálu dělat. Žádáme jen o oprávnění <code>identify</code>.</dd></div>
+                            <div><dt>Účet Roblox</dt><dd>ID a uživatelské jméno účtu, který dobrovolně propojíte.</dd></div>
+                            <div><dt>Hráči</dt><dd>Jméno a ID na Discordu a Robloxu, tým, zápasy, góly, asistence, čistá konta, ocenění hráče zápasu, karty, tresty s důvodem a zákaz přestupu.</dd></div>
+                            <div><dt>Rozhodčí a delegáti</dt><dd>Jméno a ID na Discordu, jméno na Robloxu, licence, stav, důvod pozastavení, nominace a statistiky z utkání.</dd></div>
+                            <div><dt>Trenéři a členové týmů</dt><dd>Jméno na Discordu a Robloxu a funkce v týmu.</dd></div>
+                            <div><dt>Zápasy a disciplinární řízení</dt><dd>Sestavy, události, výsledky, zapisovatel, hodnocení delegáta, vyjádření a rozhodnutí disciplinární komise.</dd></div>
+                            <div><dt>Záznamy o činnosti</dt><dd>Kdo a kdy se přihlásil, odhlásil, propojil účet nebo něco změnil a s jakým výsledkem. Popis změny může obsahovat jméno či ID dotčené osoby a důvod trestu.</dd></div>
+                            <div><dt>Technické údaje</dt><dd>IP adresu, čas a údaje o prohlížeči zpracovávají poskytovatelé hostingu. Do databáze portálu IP adresy neukládáme.</dd></div>
+                        </dl>
+                    </section>
+                    <section id="boti">
+                        <h2>Co přebíráme z Discord botů</h2>
+                        <dl>
+                            <div><dt>Bot hráčů</dt><dd>Jméno a ID na Discordu a Robloxu, aktuální tým a konec případného zákazu přestupu.</dd></div>
+                            <div><dt>Bot rozhodčích</dt><dd>Jméno a ID na Discordu, jméno na Robloxu, licence a případné pozastavení.</dd></div>
+                        </dl>
+                        <p>Portál si tyto seznamy pravidelně aktualizuje. Zprávy, stav ani aktivitu na Discordu od botů nedostává. Statistiky vznikají ze zápisů o utkání.</p>
+                    </section>
+                    <section id="roblox">
+                        <h2>Propojení s Robloxem</h2>
+                        <p>Propojení je dobrovolné a portál funguje i bez něj. Spustíte ho v menu účtu a potvrdíte přímo na stránkách Robloxu.</p>
+                        <dl>
+                            <div><dt>O co žádáme</dt><dd>Jen o oprávnění <code>openid</code> a <code>profile</code>. Roblox nám tím zpřístupní ID, uživatelské jméno a další základní údaje veřejného profilu, například zobrazované jméno, odkaz na profil a obrázek.</dd></div>
+                            <div><dt>Co uložíme</dt><dd>Jen ID a uživatelské jméno. Ostatní údaje z odpovědi neukládáme.</dd></div>
+                            <div><dt>K čemu to slouží</dt><dd>K potvrzení, že vám účet patří, a k jeho zobrazení ve vašem menu. Ostatním uživatelům se propojení na portálu nezobrazuje.</dd></div>
+                            <div><dt>Odvolání přístupu</dt><dd>V nastavení účtu Roblox mezi připojenými aplikacemi. Tím zabráníte dalšímu přístupu, ale již uložené údaje se samy nesmažou.</dd></div>
+                            <div><dt>Výmaz</dt><dd>Napište na <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a>. Údaje smažeme i tehdy, když nás Roblox upozorní na žádost o výmaz vašeho účtu.</dd></div>
+                        </dl>
+                        <p>Údaje získané tímto propojením neprodáváme, nepronajímáme, nepoužíváme k reklamě ani profilování a neposíláme je na Discord ani jiné sociální sítě. Vaším jménem na Robloxu nic neděláme.</p>
+                    </section>
+                    <section id="neukladame">
+                        <h2>Co nikdy neukládáme</h2>
+                        <ul>
+                            <li>Heslo k Discordu, Robloxu ani e-mailu. Přihlašujete se přímo na stránkách Discordu a Robloxu.</li>
+                            <li>Přístupové a obnovovací tokeny Discordu a Robloxu. Přístupový token použijeme jednou k načtení profilu.</li>
+                            <li>Platební údaje. Portál žádné platby nezpracovává.</li>
+                            <li>Z Robloxu nezískáváme e-mail, přátele, zprávy, inventář, Robux ani historii hraní.</li>
+                        </ul>
+                    </section>
+                    <section id="pravni-zaklad">
+                        <h2>Proč údaje smíme používat</h2>
+                        <dl>
+                            <div><dt>Účet a přihlášení</dt><dd>Poskytnutí služby, o kterou žádáte (čl. 6 odst. 1 písm. b) GDPR). Bez údajů z Discordu se nelze přihlásit.</dd></div>
+                            <div><dt>Vedení ligy</dt><dd>Oprávněný zájem na pořádání soutěží, vedení statistik a historie a na disciplinárním řízení (čl. 6 odst. 1 písm. f) GDPR).</dd></div>
+                            <div><dt>Záznamy a zabezpečení</dt><dd>Oprávněný zájem na ochraně portálu a dohledatelnosti změn (čl. 6 odst. 1 písm. f) GDPR).</dd></div>
+                            <div><dt>Propojení s Robloxem</dt><dd>Váš souhlas, který můžete kdykoli odvolat (čl. 6 odst. 1 písm. a) GDPR).</dd></div>
+                        </dl>
+                        <p>O trestech nerozhoduje portál automaticky. Role rozhodčího a delegáta vyplývají z registrace v lize.</p>
+                    </section>
+                    <section id="kdo-vidi">
+                        <h2>Kdo údaje vidí</h2>
+                        <dl>
+                            <div><dt>Přihlášení uživatelé</dt><dd>Hráče včetně jmen na Discordu a Robloxu a Roblox ID, trenéry, týmy, zápasy, sestavy, nominace, statistiky, tresty s důvody a zákazy přestupů. Přihlásit se může kdokoli s účtem Discord.</dd></div>
+                            <div><dt>Uživatelé s rolí v lize</dt><dd>Navíc Discord ID hráčů, profily rozhodčích a interní údaje k zápasům, například hodnocení delegáta a vyjádření.</dd></div>
+                            <div><dt>Administrátoři</dt><dd>Navíc seznam účtů portálu s Discord ID, jménem a rolemi.</dd></div>
+                        </dl>
+                        <p>Údaje neprodáváme. Sdílíme je jen se službami, na kterých portál běží, nebo když to vyžaduje zákon:</p>
+                        <dl>
+                            <div><dt>Discord</dt><dd>Přihlášení, registrace přes boty a záznamy o činnosti v interních kanálech ligy.</dd></div>
+                            <div><dt>Roblox</dt><dd>Propojení účtu a avatary. Roblox od nás dostane jméno nebo ID hráče či rozhodčího a obrázek si váš prohlížeč stáhne přímo od něj.</dd></div>
+                            <div><dt>Render</dt><dd>Provoz serveru.</dd></div>
+                            <div><dt>Supabase</dt><dd>Databáze.</dd></div>
+                            <div><dt>Cloudflare</dt><dd>Doručování webu a ochrana provozu.</dd></div>
+                            <div><dt>Wispbyte</dt><dd>Hosting Discord botů CVFL.</dd></div>
+                            <div><dt>Tailwind CSS a cdnjs</dt><dd>Soubory pro vzhled portálu, které si prohlížeč stahuje přímo od nich. Uvidí přitom vaši IP adresu.</dd></div>
+                        </dl>
+                        <p>Někteří poskytovatelé mohou údaje zpracovávat mimo Evropský hospodářský prostor, zejména v USA. Předání se pak opírá o záruky podle GDPR, například rozhodnutí o odpovídající ochraně nebo standardní smluvní doložky.</p>
+                    </section>
+                    <section id="doba">
+                        <h2>Jak dlouho je uchováváme</h2>
+                        <dl>
+                            <div><dt>Přihlášení</dt><dd>30 dní od posledního prodloužení nebo do odhlášení.</dd></div>
+                            <div><dt>Účet a role</dt><dd>Do výmazu účtu.</dd></div>
+                            <div><dt>Propojení s Robloxem</dt><dd>Do výmazu na vaši žádost, výmazu účtu nebo nahrazení jiným účtem Roblox.</dd></div>
+                            <div><dt>Hráči, zápasy a tresty</dt><dd>Bez pevného konce, protože tvoří historii ligy. Hráče, kteří z ligy odejdou, archivujeme. O výmaz můžete požádat.</dd></div>
+                            <div><dt>Rozhodčí</dt><dd>Po dobu registrace. Jméno v zápisech utkání zůstává součástí historie.</dd></div>
+                            <div><dt>Záznamy o činnosti na Discordu</dt><dd>Dokud jsou potřeba k dohledu nad změnami a řešení sporů. Nemažou se automaticky.</dd></div>
+                            <div><dt>Technické záznamy a zálohy</dt><dd>Podle lhůt poskytovatelů. Smazaný údaj může v případné záloze zůstat do jejího vypršení.</dd></div>
+                        </dl>
+                    </section>
+                    <section id="prava">
+                        <h2>Vaše práva</h2>
+                        <ul>
+                            <li>Získat kopii údajů, které o vás máme, i v přenositelné podobě.</li>
+                            <li>Nechat opravit nesprávné údaje.</li>
+                            <li>Požádat o výmaz jednotlivých údajů nebo celého účtu.</li>
+                            <li>Požádat o omezení zpracování nebo proti němu vznést námitku.</li>
+                            <li>Kdykoli odvolat souhlas. Dřívější zpracování tím zůstává v pořádku.</li>
+                        </ul>
+                        <p>Napište na <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a> a uveďte, čeho se žádost týká. Můžeme vás požádat o potvrzení z účtu Discord, abychom ověřili, že je váš. Heslo nikdy neposílejte. Odpovíme nejpozději do jednoho měsíce. Ve složitých případech lze lhůtu podle GDPR prodloužit a dáme vám o tom vědět. Pokud některý údaj musíme nebo smíme ponechat, vysvětlíme proč.</p>
+                        <p>Stížnost můžete podat u <a href="https://uoou.gov.cz" target="_blank" rel="noopener noreferrer">Úřadu pro ochranu osobních údajů</a>, Pplk. Sochora 27, 170 00 Praha 7.</p>
+                    </section>
+                    <section id="cookies">
+                        <h2>Cookies a úložiště prohlížeče</h2>
+                        <dl>
+                            <div><dt>cvfl_session_v2</dt><dd>Cookie, která vás udržuje přihlášené. Platí 30 dní a při používání se prodlužuje.</dd></div>
+                            <div><dt>cvfl_oauth_state_v2</dt><dd>Cookie, která chrání přihlášení přes Discord. Platí nejvýše 10 minut.</dd></div>
+                            <div><dt>cvfl_session_info, cvfl_state_v1</dt><dd>Místní kopie údajů o účtu a dat portálu pro rychlejší načtení. Smaže se při odhlášení.</dd></div>
+                        </dl>
+                        <p>Reklamní, analytické ani sledovací cookies nepoužíváme. Cloudflare může nastavit cookies kvůli bezpečnosti. Discord a Roblox používají na svých stránkách vlastní.</p>
+                    </section>
+                    <section id="zabezpeceni">
+                        <h2>Zabezpečení</h2>
+                        <p>Přenos je šifrovaný přes HTTPS. Přihlašovací cookie není přístupná skriptům stránky a v databázi je jen její otisk. Propojení s Robloxem chrání PKCE a jednorázový ověřovací kód. Přístup k interním údajům omezují role.</p>
+                    </section>
+                    <section id="vek">
+                        <h2>Věk</h2>
+                        <p>Portál je určen lidem od 13 let a stejný věk vyžaduje Roblox pro propojení účtu. Pokud je vám méně než 15 let, propojte účet Roblox jen se souhlasem rodiče nebo zákonného zástupce. Pokud nám údaje poskytlo mladší dítě, napište na <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a> a smažeme je.</p>
+                    </section>
+                    <section id="kontakt">
+                        <h2>Kontakt a změny</h2>
+                        <p>Pište na <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a> nebo vedení ligy na <a href="https://discord.gg/94XwuZqdng" target="_blank" rel="noopener noreferrer">Discord serveru CVFL</a>.</p>
+                        <p>Při změně upravíme tuto stránku i datum nahoře a podstatné změny oznámíme na Discordu. Pokud bychom chtěli od Robloxu více údajů, požádáme vás o nový souhlas. Při rozporu jazykových verzí platí česká.</p>
+                    </section>
+                </div>
             </div>
-            <div class="mt-8 space-y-6 text-sm leading-7 text-gray-300">
-                <section>
-                    <h2 class="text-lg font-bold text-white">1. Správce a kontakt</h2>
-                    <p class="mt-2 rounded-lg border border-dashed border-[#1e307d] p-4 text-gray-400">[DOPLŇTE identitu správce osobních údajů a kontaktní údaje.]</p>
-                </section>
-                <section>
-                    <h2 class="text-lg font-bold text-white">2. Jaké údaje a za jakým účelem zpracováváme</h2>
-                    <p class="mt-2 rounded-lg border border-dashed border-[#1e307d] p-4 text-gray-400">[DOPLŇTE skutečně zpracovávané údaje (např. Discord ID/jméno, herní jméno, týmové a zápasové záznamy) a konkrétní účely.]</p>
-                </section>
-                <section>
-                    <h2 class="text-lg font-bold text-white">3. Právní základ, doba uchování a příjemci</h2>
-                    <p class="mt-2 rounded-lg border border-dashed border-[#1e307d] p-4 text-gray-400">[DOPLŇTE právní základy, dobu uchování a případné příjemce či zpracovatele, včetně hostingu a Discordu.]</p>
-                </section>
-                <section>
-                    <h2 class="text-lg font-bold text-white">4. Práva subjektů údajů a datum účinnosti</h2>
-                    <p class="mt-2 rounded-lg border border-dashed border-[#1e307d] p-4 text-gray-400">[DOPLŇTE informace o právech osob, způsobu jejich uplatnění, případné možnosti podat stížnost a datum účinnosti.]</p>
-                </section>
+            <footer class="legal-footer">
+                <nav aria-label="Odkazy">
+                    <a href="/privacy-policy">Zásady ochrany osobních údajů</a>
+                    <a href="/terms-of-service">Podmínky používání</a>
+                    <a href="/">Zpět do portálu</a>
+                </nav>
+                <p>Provozuje Czech Virtual Football League. Bez spojení se společnostmi Roblox Corporation a Discord Inc.</p>
+            </footer>
+        </article>
+        <article lang="en" hidden>
+            <header class="legal-intro">
+                <h1>Privacy policy</h1>
+                <p>What the CVFL Portal keeps about you, why, and how to have it corrected or deleted.</p>
+                <p class="legal-date">Effective from 1 January 2027</p>
+            </header>
+            <div class="legal-body">
+                <nav class="legal-contents" aria-label="Contents">
+                    <a href="#in-short">In short</a>
+                    <a href="#controller">Who is responsible</a>
+                    <a href="#data">What the portal keeps about you</a>
+                    <a href="#bots">What comes from the Discord bots</a>
+                    <a href="#roblox-en">Connecting Roblox</a>
+                    <a href="#never-stored">What is never stored</a>
+                    <a href="#legal-basis">Why we may use the data</a>
+                    <a href="#who-sees">Who can see it</a>
+                    <a href="#retention">How long we keep it</a>
+                    <a href="#rights">Your rights</a>
+                    <a href="#cookies-en">Cookies and browser storage</a>
+                    <a href="#security">Security</a>
+                    <a href="#age">Age</a>
+                    <a href="#contact">Contact and changes</a>
+                </nav>
+                <div>
+                    <section id="in-short">
+                        <h2>In short</h2>
+                        <ul>
+                            <li>We keep only what we need to run the league: who you are on Discord and Roblox, and your league records.</li>
+                            <li>We never see your passwords, we do not sell data and we show no advertising.</li>
+                            <li>We do not use your data for tracking or to train artificial intelligence.</li>
+                            <li>To get a copy of your data or have it corrected or deleted, write to <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a>.</li>
+                        </ul>
+                    </section>
+                    <section id="controller">
+                        <h2>Who is responsible</h2>
+                        <p>The data controller is the management of the Czech Virtual Football League (CVFL). The contact email is <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a>.</p>
+                        <p>This policy covers portal.cvfl.cz, admin.cvfl.cz, komise.cvfl.cz, rozhodci.cvfl.cz and api.portal.cvfl.cz, including the Roblox account connection.</p>
+                    </section>
+                    <section id="data">
+                        <h2>What the portal keeps about you</h2>
+                        <dl>
+                            <div><dt>Discord account</dt><dd>Your ID, display name and avatar identifier, to sign you in, and your roles, which decide what you may do in the portal. We request only the <code>identify</code> permission.</dd></div>
+                            <div><dt>Roblox account</dt><dd>The ID and username of the account you choose to connect.</dd></div>
+                            <div><dt>Players</dt><dd>Discord and Roblox name and ID, team, appearances, goals, assists, clean sheets, player of the match awards, cards, sanctions with reasons and any transfer ban.</dd></div>
+                            <div><dt>Referees and delegates</dt><dd>Discord name and ID, Roblox name, licence, status, reason for suspension, nominations and match statistics.</dd></div>
+                            <div><dt>Coaches and team staff</dt><dd>Discord and Roblox name and position in the team.</dd></div>
+                            <div><dt>Matches and disciplinary proceedings</dt><dd>Line-ups, events, results, match recorder, delegate reviews, statements and disciplinary committee decisions.</dd></div>
+                            <div><dt>Activity records</dt><dd>Who signed in, signed out, connected an account or changed something, when, and with what result. The description of a change may include the name or ID of the person concerned and the reason for a sanction.</dd></div>
+                            <div><dt>Technical data</dt><dd>Our hosting providers process IP addresses, times and browser information. We do not store IP addresses in the portal database.</dd></div>
+                        </dl>
+                    </section>
+                    <section id="bots">
+                        <h2>What comes from the Discord bots</h2>
+                        <dl>
+                            <div><dt>Player bot</dt><dd>Discord and Roblox name and ID, current team and the end date of any transfer ban.</dd></div>
+                            <div><dt>Referee bot</dt><dd>Discord name and ID, Roblox name, licence and any suspension.</dd></div>
+                        </dl>
+                        <p>The portal updates these lists regularly. The bots do not send it Discord messages, status or activity. Statistics come from match reports.</p>
+                    </section>
+                    <section id="roblox-en">
+                        <h2>Connecting Roblox</h2>
+                        <p>The connection is optional and the portal works without it. You start it in the account menu and approve it on the Roblox website.</p>
+                        <dl>
+                            <div><dt>What we request</dt><dd>Only the <code>openid</code> and <code>profile</code> permissions. They give us access to your ID, username and other basic public profile information, such as display name, profile link and picture.</dd></div>
+                            <div><dt>What we store</dt><dd>Only your ID and username. We do not store the other data in the response.</dd></div>
+                            <div><dt>What it is for</dt><dd>To confirm that the account is yours and show it in your own menu. The portal does not show the connection to other users.</dd></div>
+                            <div><dt>Revoking access</dt><dd>Use the connected apps section of your Roblox account settings. This prevents further access but does not by itself delete the data already stored.</dd></div>
+                            <div><dt>Deletion</dt><dd>Write to <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a>. We also delete the data if Roblox notifies us of an erasure request for your account.</dd></div>
+                        </dl>
+                        <p>We do not sell or rent data obtained through this connection, use it for advertising or profiling, or send it to Discord or other social networks. We do nothing on Roblox on your behalf.</p>
+                    </section>
+                    <section id="never-stored">
+                        <h2>What is never stored</h2>
+                        <ul>
+                            <li>Your Discord, Roblox or email password. You sign in on the Discord and Roblox websites.</li>
+                            <li>Discord and Roblox access and refresh tokens. We use the access token once to load your profile.</li>
+                            <li>Payment details. The portal does not process payments.</li>
+                            <li>We do not receive your email, friends, messages, inventory, Robux or play history from Roblox.</li>
+                        </ul>
+                    </section>
+                    <section id="legal-basis">
+                        <h2>Why we may use the data</h2>
+                        <dl>
+                            <div><dt>Account and sign-in</dt><dd>Providing the service you request (Article 6(1)(b) GDPR). You cannot sign in without the Discord data.</dd></div>
+                            <div><dt>Running the league</dt><dd>Our legitimate interest in organising competitions, keeping statistics and history, and handling disciplinary proceedings (Article 6(1)(f) GDPR).</dd></div>
+                            <div><dt>Records and security</dt><dd>Our legitimate interest in protecting the portal and tracing changes (Article 6(1)(f) GDPR).</dd></div>
+                            <div><dt>Roblox connection</dt><dd>Your consent, which you can withdraw at any time (Article 6(1)(a) GDPR).</dd></div>
+                        </dl>
+                        <p>The portal does not decide sanctions automatically. Referee and delegate roles follow from league registration.</p>
+                    </section>
+                    <section id="who-sees">
+                        <h2>Who can see it</h2>
+                        <dl>
+                            <div><dt>Signed-in users</dt><dd>Players, including Discord and Roblox names and Roblox IDs, coaches, teams, matches, line-ups, nominations, statistics, sanctions with reasons and transfer bans. Anyone with a Discord account can sign in.</dd></div>
+                            <div><dt>Users with a league role</dt><dd>Also players’ Discord IDs, referee profiles and internal match data, such as delegate reviews and statements.</dd></div>
+                            <div><dt>Administrators</dt><dd>Also the list of portal accounts with Discord IDs, names and roles.</dd></div>
+                        </dl>
+                        <p>We do not sell your data. We share it only with the services the portal runs on, or when the law requires it:</p>
+                        <dl>
+                            <div><dt>Discord</dt><dd>Sign-in, registration through bots and activity records in internal league channels.</dd></div>
+                            <div><dt>Roblox</dt><dd>Account connection and avatars. We send Roblox the name or ID of a player or referee, and your browser downloads the picture directly from Roblox.</dd></div>
+                            <div><dt>Render</dt><dd>Server hosting.</dd></div>
+                            <div><dt>Supabase</dt><dd>Database.</dd></div>
+                            <div><dt>Cloudflare</dt><dd>Website delivery and traffic protection.</dd></div>
+                            <div><dt>Wispbyte</dt><dd>Hosting of the CVFL Discord bots.</dd></div>
+                            <div><dt>Tailwind CSS and cdnjs</dt><dd>Portal styling files that your browser downloads directly from them. They see your IP address when it does.</dd></div>
+                        </dl>
+                        <p>Some providers may process data outside the European Economic Area, particularly in the United States. Such transfers rely on GDPR safeguards, such as an adequacy decision or standard contractual clauses.</p>
+                    </section>
+                    <section id="retention">
+                        <h2>How long we keep it</h2>
+                        <dl>
+                            <div><dt>Sign-in</dt><dd>30 days from the last extension, or until you sign out.</dd></div>
+                            <div><dt>Account and roles</dt><dd>Until the account is deleted.</dd></div>
+                            <div><dt>Roblox connection</dt><dd>Until it is deleted at your request, your account is deleted or you connect a different Roblox account.</dd></div>
+                            <div><dt>Players, matches and sanctions</dt><dd>No fixed end date, because they are the league’s history. We archive players who leave. You can request deletion.</dd></div>
+                            <div><dt>Referees</dt><dd>While registered. Names in match reports remain part of the history.</dd></div>
+                            <div><dt>Activity records on Discord</dt><dd>For as long as they are needed to oversee changes and resolve disputes. They are not deleted automatically.</dd></div>
+                            <div><dt>Technical logs and backups</dt><dd>According to the providers’ retention periods. Deleted data can stay in any backup until it expires.</dd></div>
+                        </dl>
+                    </section>
+                    <section id="rights">
+                        <h2>Your rights</h2>
+                        <ul>
+                            <li>Get a copy of the data we hold about you, including in a portable format.</li>
+                            <li>Have incorrect data corrected.</li>
+                            <li>Request deletion of specific data or your whole account.</li>
+                            <li>Request restriction of processing or object to it.</li>
+                            <li>Withdraw consent at any time. This does not affect earlier processing.</li>
+                        </ul>
+                        <p>Write to <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a> and say what your request concerns. We may ask you to confirm it from your Discord account to check that the account is yours. Never send a password. We will reply within one month. The GDPR allows an extension in complex cases, and we will tell you if one applies. If we must or may keep some data, we will explain why.</p>
+                        <p>You can lodge a complaint with the Czech <a href="https://uoou.gov.cz" target="_blank" rel="noopener noreferrer">Office for Personal Data Protection</a>, Pplk. Sochora 27, 170 00 Prague 7, or with the authority in your country.</p>
+                    </section>
+                    <section id="cookies-en">
+                        <h2>Cookies and browser storage</h2>
+                        <dl>
+                            <div><dt>cvfl_session_v2</dt><dd>A cookie that keeps you signed in. It lasts 30 days and is extended as you use the portal.</dd></div>
+                            <div><dt>cvfl_oauth_state_v2</dt><dd>A cookie that protects Discord sign-in. It lasts up to 10 minutes.</dd></div>
+                            <div><dt>cvfl_session_info, cvfl_state_v1</dt><dd>A local copy of your account information and portal data for faster loading. It is deleted when you sign out.</dd></div>
+                        </dl>
+                        <p>We use no advertising, analytics or tracking cookies. Cloudflare may set cookies for security. Discord and Roblox use their own cookies on their websites.</p>
+                    </section>
+                    <section id="security">
+                        <h2>Security</h2>
+                        <p>Data is encrypted in transit with HTTPS. Page scripts cannot access the sign-in cookie, and the database holds only its hash. PKCE and a one-time verification code protect the Roblox connection. Roles restrict access to internal data.</p>
+                    </section>
+                    <section id="age">
+                        <h2>Age</h2>
+                        <p>The portal is for people aged 13 and over, and Roblox requires the same age to connect an account. If you are under 15, connect your Roblox account only with the consent of a parent or legal guardian. If a younger child has given us data, write to <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a> and we will delete it.</p>
+                    </section>
+                    <section id="contact">
+                        <h2>Contact and changes</h2>
+                        <p>Write to <a href="mailto:contact@cvfl.cz">contact@cvfl.cz</a> or to the league management on the <a href="https://discord.gg/94XwuZqdng" target="_blank" rel="noopener noreferrer">CVFL Discord server</a>.</p>
+                        <p>When this policy changes, we update this page and the date at the top, and announce significant changes on Discord. If we wanted more data from Roblox, we would ask for your consent again. If the language versions differ, the Czech version prevails.</p>
+                    </section>
+                </div>
             </div>
+            <footer class="legal-footer">
+                <nav aria-label="Links">
+                    <a href="/privacy-policy?lang=en">Privacy policy</a>
+                    <a href="/terms-of-service?lang=en">Terms of use</a>
+                    <a href="/">Back to the portal</a>
+                </nav>
+                <p>Run by the Czech Virtual Football League. Not affiliated with Roblox Corporation or Discord Inc.</p>
+            </footer>
         </article>
     </main>
+    <script>
+        // Jazyk určuje adresa (?lang=en), takže lze odkázat přímo na anglickou verzi. Výchozí je čeština.
+        if (new URLSearchParams(location.search).get('lang') === 'en') {
+            document.documentElement.lang = 'en';
+            document.title = 'Privacy policy | CVFL Portal';
+            document.querySelectorAll('article').forEach(article => { article.hidden = article.lang !== 'en'; });
+            document.querySelectorAll('.legal-languages a').forEach(link => {
+                if (link.lang === 'en') link.setAttribute('aria-current', 'true');
+                else link.removeAttribute('aria-current');
+            });
+            if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+        }
+    </script>
 </body>
 </html>
