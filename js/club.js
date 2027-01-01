@@ -210,10 +210,10 @@ function draw(panel) {
         ${switcher}
         <header class="flex flex-wrap items-center gap-5 overflow-hidden rounded-2xl p-6" style="background:linear-gradient(120deg, ${color} 0%, ${color}99 45%, #0d0f13 100%)">
             <span class="flex h-28 w-28 shrink-0 items-center justify-center rounded-2xl bg-black/40">${logo}</span>
-            <div class="flex min-h-28 min-w-0 flex-1 flex-col justify-between">
-                <p class="relative -top-px text-xs font-black uppercase leading-none tracking-[0.2em] ${team.league === '2_Liga' ? 'text-[#05fda3]' : 'text-[#aefb12]'}">${LEAGUE_NAMES[team.league] || 'CVFL'}</p>
+            <div class="flex min-h-28 min-w-0 flex-1 flex-col justify-between py-2">
+                <p class="text-lg font-black uppercase leading-none tracking-[0.12em] ${team.league === '2_Liga' ? 'text-[#05fda3]' : 'text-[#aefb12]'}">${LEAGUE_NAMES[team.league] || 'CVFL'}</p>
                 <h2 class="break-words text-3xl font-black leading-none text-white sm:text-5xl">${escapeHtml(team.name)}</h2>
-                <span class="relative top-0.5 text-xs font-bold leading-none text-white">${isOwner ? 'Majitel klubu' : 'Trenér'}</span>
+                <span class="text-lg font-bold leading-none text-white">${isOwner ? 'Majitel klubu' : 'Trenér'}</span>
             </div>
         </header>
         ${notice ? `<p role="alert" class="rounded-xl border p-4 text-sm font-bold ${notice.error ? 'border-red-500/50 bg-red-500/10 text-red-300' : 'border-amber-400/50 bg-amber-400/10 text-amber-200'}">${escapeHtml(notice.text)}</p>` : ''}
