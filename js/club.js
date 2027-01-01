@@ -18,14 +18,14 @@ const LEAGUE_NAMES = { '1_Liga': 'CVFL 1. Liga', '2_Liga': 'CVFL 2. Liga' };
 // Podstránky Mého klubu; vybraná je v adrese za #, aby vydržela obnovení stránky.
 const PAGES = [
     ['funkcionari', 'Funkcionáři'],
-    ['discord', 'Discord server'],
-    ['dresy', 'Dresy'],
-    ['prestupy', 'Přestupy'],
     ['kadr', 'Kádr'],
+    ['zapasy', 'Zápasy'],
+    ['prestupy', 'Přestupy'],
+    ['prestupovy-trh', 'Přestupový trh'],
     ['volni-hraci', 'Volní hráči'],
     ['finance', 'Finance'],
-    ['zapasy', 'Zápasy'],
-    ['prestupovy-trh', 'Přestupový trh']
+    ['dresy', 'Dresy'],
+    ['discord', 'Discord server']
 ];
 const pageFromHash = () => PAGES.find(([id]) => `#${id}` === window.location.hash)?.[0];
 
