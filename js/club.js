@@ -22,7 +22,10 @@ const PAGES = [
     ['dresy', 'Dresy'],
     ['prestupy', 'Přestupy'],
     ['kadr', 'Kádr'],
-    ['volni-hraci', 'Volní hráči']
+    ['volni-hraci', 'Volní hráči'],
+    ['finance', 'Finance'],
+    ['zapasy', 'Zápasy'],
+    ['prestupovy-trh', 'Přestupový trh']
 ];
 const pageFromHash = () => PAGES.find(([id]) => `#${id}` === window.location.hash)?.[0];
 
@@ -196,7 +199,7 @@ function emptyState() {
         </div>`;
 }
 
-// Dresy, Přestupy, Kádr a Volní hráči jsou zatím prázdné.
+// Obsah mají zatím jen Funkcionáři a Discord server, ostatní podstránky jsou prázdné.
 function pageContent(team, people, isOwner) {
     if (page === 'funkcionari') {
         return `
