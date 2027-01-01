@@ -2,7 +2,7 @@
  * CVFL Portál - Administrace: majitelé a trenéři týmů
  */
 
-import { teamsData, trainersData } from './state.js';
+import { state, teamsData, trainersData } from './state.js';
 import { showToast } from './ui.js';
 import { getTeamColor, getTeamLogoMarkup } from './team-logo.js';
 import { apiSaveTeamManagement, apiSyncTeamRoles, loadInitialStateFromAPI } from './api.js';
@@ -78,6 +78,30 @@ function personRow(list, person, index) {
         </div>`;
 }
 
+// Co denní kontrola našla u lidí, kteří v týmu pořád jsou.
+function roleProblems(teamId) {
+    return (state.roleCheck?.problems || []).filter(problem => problem.teamId === teamId &&
+        trainersData.some(person => person.teamId === teamId && person.role === problem.role &&
+            person.robloxNick === problem.robloxNick));
+}
+
+function problemBox(teamId) {
+    const problems = roleProblems(teamId);
+    if (!problems.length) return '';
+    return `
+        <div class="space-y-1 border-b border-white/10 bg-amber-400/10 p-4 text-amber-200">
+            <p class="font-black"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Kontrola rolí našla problém</p>
+            ${problems.map(problem => `<p><b>${escapeHtml(problem.robloxNick)}</b>: ${escapeHtml(problem.issues.join(', '))}</p>`).join('')}
+        </div>`;
+}
+
+function checkedText() {
+    const checkedAt = Date.parse(state.roleCheck?.checkedAt || '');
+    return checkedAt
+        ? `Poslední denní kontrola rolí: ${new Date(checkedAt).toLocaleString('cs-CZ')}`
+        : 'Denní kontrola rolí zatím neproběhla.';
+}
+
 function teamCard(team) {
     const draft = teamDraft(team.id);
     const status = shareStatus(draft.owners);
@@ -97,6 +121,7 @@ function teamCard(team) {
                 <button type="button" data-action="roles" title="Přidělí chybějící role na Discordu a Robloxu zapsaným lidem" class="rounded-lg bg-black/40 px-4 py-2 font-bold text-white disabled:opacity-50"><i class="fa-solid fa-user-check mr-1"></i> Doplnit role</button>
                 <button type="button" data-action="save" ${dirty ? '' : 'disabled'} class="rounded-lg bg-[#0d0f13] px-4 py-2 font-black text-[#aefb12] disabled:opacity-50"><i class="fa-solid fa-floppy-disk mr-1"></i> Uložit</button>
             </header>
+            ${problemBox(team.id)}
             ${notices.has(team.id) ? `<p role="alert" class="border-b border-white/10 p-4 font-bold ${notices.get(team.id).error ? 'bg-red-500/10 text-red-300' : 'bg-amber-400/10 text-amber-200'}">${escapeHtml(notices.get(team.id).text)}</p>` : ''}
             <div class="grid gap-6 p-4 xl:grid-cols-2">
                 <section class="space-y-2">
@@ -139,7 +164,7 @@ function editDraft(teamId) {
 
 function draw(panel) {
     panel.innerHTML = teamsData.length
-        ? teamList()
+        ? `<p class="text-xs text-gray-400">${checkedText()}</p>${teamList()}`
         : '<p class="text-xs text-gray-400">Zatím nejsou žádné týmy.</p>';
 }
 

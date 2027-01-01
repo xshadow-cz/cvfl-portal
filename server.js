@@ -616,6 +616,7 @@ async function initPostgresDatabase() {
         isDatabaseReady = true;
         scheduleAuditLogCleanup();
         startConfiguredSyncs();
+        clubFeature.startRoleChecks();
         clubFeature.seedTeamDefaults().catch(error => console.error('Výchozí údaje týmů se nepodařilo doplnit:', error.message));
     } catch (err) {
         console.error('❌ Chyba při inicializaci Supabase databáze:', err.message);
@@ -687,6 +688,7 @@ function initSqliteDatabase() {
         isDatabaseReady = true;
         scheduleAuditLogCleanup();
         startConfiguredSyncs();
+        clubFeature.startRoleChecks();
         clubFeature.seedTeamDefaults().catch(error => console.error('Výchozí údaje týmů se nepodařilo doplnit:', error.message));
     } catch (migrationError) {
         console.error('❌ Nepodařilo se aktualizovat schéma SQLite databáze:', migrationError.message);
@@ -3062,6 +3064,10 @@ app.get('/api/state', async (req, res) => {
             })),
             suspensions,
             pointsDeductions,
+            // Výsledek denní kontroly rolí, jen pro administraci.
+            roleCheck: req.auth.roles.includes('Admin') && settings.has('role_check')
+                ? JSON.parse(settings.get('role_check'))
+                : null,
             playerSyncEnabled: playerSyncStatus.enabled,
             maintenanceMode: settings.get('maintenance_mode') === '1',
             maintenanceNotice: settings.get('maintenance_notice') || '',

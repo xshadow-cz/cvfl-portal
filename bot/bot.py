@@ -210,13 +210,17 @@ async def discord_role_ids(guild, user_id):
     return {role.id for role in member.roles}
 
 
-async def grant_capo_roles(guild, member, roblox_name, team_role_id):
+async def grant_capo_roles(guild, member, roblox_name):
     """Přidělí a ověří všechny role. Když některá chybí, přidané zase odebere a vyhodí BotError."""
-    discord_roles = {CLUB_CAPO_ROLE_ID: "Discord role capo", team_role_id: "Discord týmová role"}
+    # Týmovou roli bot capo nepřidává ani neodebírá.
+    discord_roles = {CLUB_CAPO_ROLE_ID: "Discord role capo"}
     async with aiohttp.ClientSession() as session:
         user_id = await get_roblox_user_id(session, roblox_name)
         if not user_id:
             raise BotError(f"Roblox účet **{discord.utils.escape_markdown(roblox_name)}** nenalezen!")
+        # Web ověří, že Roblox účet patří tomuto Discord uživateli.
+        await site_request("POST", "/verify-link",
+                           {"discordId": str(member.id), "robloxUserId": str(user_id), "robloxNick": roblox_name})
         before_discord = await discord_role_ids(guild, member.id)
         before_roblox = await roblox_membership(session, user_id)
         added_discord = [role_id for role_id in discord_roles if role_id not in before_discord]
@@ -377,8 +381,6 @@ async def appoint_capo(interaction: discord.Interaction, discord_user: discord.M
             selected = next((t for t in teams if str(t["id"]) == team), None)
             if not selected:
                 raise BotError("Tým nenalezen. Vyberte ho z nabídky.")
-            if not selected["discordRoleId"]:
-                raise BotError("Tým nemá na webu nastavenou Discord roli (Administrace → Týmy a ligy).")
             for other in teams:
                 for person in other["people"]:
                     if person["discordId"] == str(discord_user.id) or person["robloxNick"].casefold() == roblox_name.casefold():
@@ -390,7 +392,7 @@ async def appoint_capo(interaction: discord.Interaction, discord_user: discord.M
             if sum(1 for capo in capos if capo[3] == selected["id"]) >= MAX_CAPOS_PER_TEAM:
                 raise BotError(f"Tým již má maximální počet capo ({MAX_CAPOS_PER_TEAM})!")
 
-            undo = await grant_capo_roles(interaction.guild, discord_user, roblox_name, int(selected["discordRoleId"]))
+            undo = await grant_capo_roles(interaction.guild, discord_user, roblox_name)
             try:
                 conn = db()
                 conn.execute("INSERT INTO capos (discord_id, discord_name, roblox_name, team_id) VALUES (?, ?, ?, ?)",
@@ -445,10 +447,7 @@ async def sack_capo(interaction: discord.Interaction, discord_user: discord.Memb
             selected = next((t for t in await fetch_teams() if t["id"] == team_id), None)
         except BotError:
             selected = next((t for t in team_cache if t["id"] == team_id), None)
-        roles = [CLUB_CAPO_ROLE_ID]
-        if selected and selected["discordRoleId"]:
-            roles.append(int(selected["discordRoleId"]))
-        failed = await remove_roles(interaction.guild, discord_user.id, roblox_name, roles, True)
+        failed = await remove_roles(interaction.guild, discord_user.id, roblox_name, [CLUB_CAPO_ROLE_ID], True)
 
     notes = f"\n⚠️ Ručně odeberte: {', '.join(failed)}." if failed else ""
     try:

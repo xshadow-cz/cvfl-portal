@@ -13,6 +13,7 @@ export const state = {
     maintenanceMode: false,
     maintenanceNotice: '',
     playerSyncEnabled: false,
+    roleCheck: null,
     refereeCount: 0,
     competitionVisibility: {
         nadstavba: false,

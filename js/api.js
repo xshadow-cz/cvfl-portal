@@ -294,6 +294,7 @@ function applyStateData(data) {
     state.isMaintenanceMode = state.maintenanceMode;
     state.maintenanceNotice = data.maintenanceNotice || '';
     state.playerSyncEnabled = Boolean(data.playerSyncEnabled);
+    state.roleCheck = data.roleCheck || null;
     if (data.competitionVisibility && typeof data.competitionVisibility === 'object') {
         state.competitionVisibility = {
             nadstavba: Boolean(data.competitionVisibility.nadstavba),

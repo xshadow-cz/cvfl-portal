@@ -64,7 +64,7 @@ Test login without Discord: run `npm start` and open `http://localhost:3000/api/
 
 ### Clubs, Discord and Roblox roles
 
-- Owners and managers (`trainers`, called "trenér" in messages) are managed in `lib/club-routes.js`; `lib/discord-clubs.js` talks to Discord and Roblox. A person is stored only after every role is verified (`grant`), otherwise the added roles are removed. Without `DISCORD_BOT_TOKEN` and `ROBLOX_API_KEY` nobody can be appointed.
+- Owners and managers (`trainers`, called "trenér" in messages) are managed in `lib/club-routes.js`; `lib/discord-clubs.js` talks to Discord and Roblox. A person is stored only after every role is verified (`grant`), otherwise the added roles are removed. Their Roblox account must be the one linked on the portal to their Discord account. Only owners get and lose the team's Discord role; managers and capos keep whatever they have. Once a day `checkRoles` flags lost roles or memberships (log channel and the Majitelé tab). Without `DISCORD_BOT_TOKEN` and `ROBLOX_API_KEY` nobody can be appointed.
 - The Můj klub tab (`js/club.js`) is visible to owners and managers; only the club's owner can appoint or sack managers and edit the Discord invite.
 - The site edits the Discord teams channel, but only after the bot has sent its capo list (`site_settings.bot_capos`).
 - `bot/bot.py` runs on Wispbyte (not on Render) and only handles capos. It reads teams from `/api/bot/*` with `SITE_BOT_TOKEN`.
