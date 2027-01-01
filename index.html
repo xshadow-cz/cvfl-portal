@@ -574,7 +574,7 @@
 
             <section class="admin-section space-y-4 role-perm-admin">
                 <h2><i class="fa-brands fa-discord"></i> Discord účty a přístupy</h2>
-                <p class="text-xs text-gray-400">Přihlásit přes Discord se může kdokoliv. Nový účet nemá žádnou roli, dokud mu ji nepřidělíte.</p>
+                <p class="text-xs text-gray-400">Role fungují jen s propojeným Roblox účtem. Rozhodčí a delegáti se řídí registrací rozhodčích, vedoucí mužstev realizačními týmy (majitel a trenér). Ručně se přidělují jen role vedení.</p>
                 <form id="admin-discord-user-form" onsubmit="saveDiscordUserRoles(event)" class="admin-subsection space-y-3">
                     <h3>Změnit role existujícího účtu</h3>
                     <input id="admin-discord-user-id" type="text" inputmode="numeric" pattern="[0-9]{17,20}" required oninput="invalidateDiscordUserLookup()" onkeydown="handleDiscordUserIdKeydown(event)" placeholder="Discord User ID (17–20 číslic)" class="w-full sm:max-w-md bg-[#13236b] border border-[#1e307d] rounded p-2 text-white font-mono">

@@ -5,7 +5,6 @@
 import { state, teamsData, playersData, trainersData, refereesData, matchesData, stadiumsData, suspensionsData, hasRole } from './state.js';
 import { showToast, openConfirmModal } from './ui.js';
 import { logDKAction } from './disciplinary.js';
-import { renderAccountButton } from './account-menu.js';
 import { renderMatches } from './matches.js';
 import { renderDashboard } from './dashboard.js';
 import { renderCompetitions, switchCompTab, getPlayoffGroupStartingTeams, COMPETITION_SECTION_TABS } from './competitions.js';
@@ -341,13 +340,11 @@ export async function renderDiscordRoleManagement() {
     const list = document.getElementById('admin-discord-user-list');
     if (!options || !list) return;
 
+    // Rozhodčí, delegáti a vedoucí mužstev vyplývají z propojeného Roblox účtu.
     const roles = [
         ['Admin', 'Vedení Ligy'],
         ['Referee_Manager', 'Vedení Rozhodčích'],
-        ['DK', 'Disciplinární Komise'],
-        ['Delegate', 'Delegát Utkání'],
-        ['Referee', 'Rozhodčí'],
-        ...teamsData.map(team => [`Team_Manager_${team.id}`, `Vedoucí Mužstva — ${escapeTeamName(getTeamShortName(team))}`])
+        ['DK', 'Disciplinární Komise']
     ];
     options.innerHTML = roles
         .map(([role, label]) => `
@@ -366,12 +363,28 @@ export async function renderDiscordRoleManagement() {
     }
 }
 
+function roleLabel(role) {
+    if (role.startsWith('Team_Manager_')) {
+        const team = teamsData.find(item => `Team_Manager_${item.id}` === role);
+        return `Vedoucí Mužstva — ${team ? getTeamShortName(team) : role.slice('Team_Manager_'.length)}`;
+    }
+    return { Admin: 'Vedení Ligy', Referee_Manager: 'Vedení Rozhodčích', DK: 'Disciplinární Komise', Delegate: 'Delegát Utkání', Referee: 'Rozhodčí' }[role] || role;
+}
+
+// Aktivní role a ručně přidělené, které čekají na propojení Roblox účtu.
+function describeRoles(user) {
+    const waiting = (user.assignedRoles || []).filter(role => !user.roles.includes(role));
+    const parts = [user.roles.map(roleLabel).join(', ') || 'Bez aktivních rolí'];
+    if (waiting.length) parts.push(`čeká na propojení Robloxu: ${waiting.map(roleLabel).join(', ')}`);
+    return parts.join(' · ');
+}
+
 function renderDiscordUsers() {
     const list = document.getElementById('admin-discord-user-list');
     if (!list) return;
     const search = document.getElementById('admin-discord-user-search')?.value.trim().toLocaleLowerCase('cs') || '';
     const filteredUsers = discordUserAccounts.filter(user =>
-        `${user.username} ${user.discordId} ${user.roles.join(' ')}`.toLocaleLowerCase('cs').includes(search)
+        `${user.username} ${user.discordId} ${user.roles.map(roleLabel).join(' ')} ${user.roles.join(' ')}`.toLocaleLowerCase('cs').includes(search)
     );
     if (filteredUsers.length === 0) {
         list.innerHTML = discordUserAccounts.length
@@ -384,7 +397,7 @@ function renderDiscordUsers() {
             <div>
                 <strong class="text-white">${escapeHtml(user.username)}</strong>
                 <span class="block font-mono text-gray-400">${escapeHtml(user.discordId)}</span>
-                <span class="block text-gray-300">${user.roles.length ? user.roles.map(escapeHtml).join(', ') : 'Bez přidělených rolí'}</span>
+                <span class="block text-gray-300">${escapeHtml(describeRoles(user))}</span>
                 <span class="block text-gray-400">Roblox: ${user.hasRoblox ? 'propojen' : 'nepropojen'}</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -406,22 +419,13 @@ export function filterDiscordUsers() {
 function displayDiscordUserRoles(user) {
     loadedDiscordUserId = user.discordId;
     document.getElementById('admin-discord-user-id').value = user.discordId;
-    const roles = new Set(user.roles);
+    const roles = new Set(user.isOwner ? user.roles : user.assignedRoles);
     document.querySelectorAll('[data-role-field="edit"]').forEach(input => {
-        const registrationRole = ['Delegate', 'Referee'].includes(input.dataset.discordRole);
         input.checked = roles.has(input.dataset.discordRole);
-        input.disabled = registrationRole;
-        if (registrationRole) {
-            input.title = 'Role rozhodčího a delegáta se řídí registrací rozhodčího.';
-        } else {
-            input.removeAttribute('title');
-        }
     });
     const status = document.getElementById('admin-discord-user-lookup-status');
-    const roleLabels = Array.from(document.querySelectorAll('[data-role-field="edit"]:checked'))
-        .map(input => input.closest('label')?.querySelector('span')?.textContent.trim() || input.dataset.discordRole);
     if (status) {
-        status.textContent = `Načten účet ${user.username} (${user.discordId}). Přidělené role: ${roleLabels.join(', ') || 'žádné'}. Role rozhodčího a delegáta se řídí registrací.`;
+        status.textContent = `Načten účet ${user.username} (${user.discordId}). Role: ${describeRoles(user)}.`;
     }
     document.getElementById('admin-discord-user-delete')?.classList.toggle('hidden', user.isOwner);
 }
@@ -429,8 +433,6 @@ function displayDiscordUserRoles(user) {
 function clearDiscordUserRoles() {
     document.querySelectorAll('[data-role-field="edit"]').forEach(input => {
         input.checked = false;
-        input.disabled = false;
-        input.removeAttribute('title');
     });
 }
 
@@ -547,15 +549,16 @@ export function revokeDiscordUserAccess(discordId) {
 export function unlinkDiscordUserRoblox(discordId) {
     const user = discordUserAccounts.find(account => account.discordId === discordId);
     if (!user?.hasRoblox) return;
-    openConfirmModal('Odpojit Roblox účet?', `Opravdu chcete účtu ${user.username} (${discordId}) odpojit Roblox? Uložené Roblox ID a jméno se smažou.`, async () => {
+    openConfirmModal('Odpojit Roblox účet?', `Opravdu chcete účtu ${user.username} (${discordId}) odpojit Roblox? Uložené Roblox ID a jméno se smažou a účet přijde o všechny role.`, async () => {
         try {
             await apiUnlinkDiscordUserRoblox(discordId);
-            user.hasRoblox = false;
+            // Vlastní role se odpojením mění, proto se portál načte znovu.
             if (state.currentUser?.discordId === discordId) {
-                state.currentUser.robloxUsername = null;
-                state.currentUser.robloxAvatarUrl = null;
-                renderAccountButton();
+                window.location.reload();
+                return;
             }
+            user.hasRoblox = false;
+            user.roles = user.isOwner ? user.roles : [];
             renderDiscordUsers();
             showToast(`Roblox účet uživatele ${user.username} byl odpojen.`);
         } catch (error) {

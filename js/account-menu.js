@@ -5,7 +5,7 @@
 import { state } from './state.js';
 import { switchTab, isSectionSite } from './navigation.js';
 import { showToast, openConfirmModal } from './ui.js';
-import { getApiOrigin, apiUnlinkRoblox, storeCachedSession } from './api.js';
+import { getApiOrigin, apiUnlinkRoblox } from './api.js';
 
 const byId = id => document.getElementById(id);
 
@@ -39,15 +39,11 @@ function renderRobloxAccount() {
 }
 
 function unlinkRoblox() {
-    openConfirmModal('Odpojit Roblox účet?', 'Z portálu se smaže Roblox ID, jméno a avatar propojeného účtu. Účet můžete kdykoli propojit znovu.', async () => {
+    openConfirmModal('Odpojit Roblox účet?', 'Z portálu se smaže Roblox ID, jméno a avatar propojeného účtu. Přijdete o všechny role, dokud účet nepropojíte znovu.', async () => {
         try {
             await apiUnlinkRoblox();
-            state.currentUser.robloxUsername = null;
-            state.currentUser.robloxAvatarUrl = null;
-            storeCachedSession(state.currentUser, state.availableRoles);
-            renderAccountButton();
-            renderRobloxAccount();
-            showToast('Roblox účet byl odpojen.');
+            // Role se řídí propojeným účtem, proto se portál načte znovu.
+            window.location.reload();
         } catch (error) {
             showToast(`Roblox účet se nepodařilo odpojit: ${error.message}`, true);
         }

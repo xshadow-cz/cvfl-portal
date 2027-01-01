@@ -153,15 +153,13 @@ Delegate access; match records retain their historical text.
    inserts the Discord ID and names in `game.db`.
 2. The bot exposes that row in its complete HTTP snapshot. The portal imports
    it on its next sync (normally within 60 seconds).
-3. The user opens the portal and selects “Přihlásit přes Discord”. OAuth
-   authenticates the exact Discord account ID; the portal finds that ID in the
-   synchronized referee table.
-4. Anyone can sign in with Discord. The portal creates the account and session,
-   and grants the Referee role when the ID is in the referee table. The Delegate
-   role is included only when the portal checkbox is enabled.
-5. On later visits, the existing secure session cookie is reused until logout or
-   expiry. If the Discord ID does not match the bot record, the user has no role
-   until an Admin assigns one.
+3. The user opens the portal, selects “Přihlásit přes Discord” (anyone can sign
+   in) and links their Roblox account in the account menu.
+4. The Referee role applies when the linked Roblox username matches
+   `roblox_name` of a synchronized referee (case-insensitive). The Delegate role
+   is included only when the portal checkbox is enabled.
+5. Without a linked Roblox account the user has no role, including roles an
+   Admin assigned by hand.
 
 The OAuth callback, state-cookie validation and session-cookie logic are
 unchanged by referee synchronization.

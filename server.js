@@ -262,13 +262,13 @@ const DELETE_CASCADES = {
     players: ['suspensions', 'suspension_served_matches'],
     matches: ['suspension_served_matches'],
     suspensions: ['suspension_served_matches'],
-    discord_users: ['discord_user_roles', 'discord_invites']
+    discord_users: ['discord_user_roles']
 };
 const teamLogoCache = new Map();
 
 // Přihlášení a role: bez cache by každý požadavek stál 5 dotazů do databáze.
 const AUTH_CACHE_TTL_MS = 5 * 60 * 1000;
-const TABLES_AFFECTING_AUTH = new Set(['discord_users', 'discord_user_roles', 'referees', 'teams']);
+const TABLES_AFFECTING_AUTH = new Set(['discord_users', 'discord_user_roles', 'referees', 'trainers', 'teams']);
 let authVersion = 0;
 const authCache = new Map();
 
@@ -544,17 +544,6 @@ async function initPostgresDatabase() {
                 role TEXT NOT NULL,
                 PRIMARY KEY (discord_id, role)
             );
-            CREATE TABLE IF NOT EXISTS discord_invites (
-                token_hash TEXT PRIMARY KEY,
-                token_encrypted TEXT,
-                roles_json TEXT NOT NULL,
-                expires_at TIMESTAMP NOT NULL,
-                created_by TEXT REFERENCES discord_users(discord_id) ON DELETE SET NULL,
-                used_by TEXT REFERENCES discord_users(discord_id) ON DELETE SET NULL,
-                used_at TIMESTAMP,
-                revoked_at TIMESTAMP,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            );
             CREATE TABLE IF NOT EXISTS auth_sessions (
                 token_hash TEXT PRIMARY KEY,
                 discord_id TEXT REFERENCES discord_users(discord_id) ON DELETE CASCADE,
@@ -593,7 +582,8 @@ async function initPostgresDatabase() {
               AND upper(trim(stadium)) NOT IN ('TBD', 'TBA')
             ON CONFLICT (name) DO NOTHING
         `);
-        await dbClient.query('ALTER TABLE discord_invites ADD COLUMN IF NOT EXISTS token_encrypted TEXT');
+        // Pozvánky byly zrušeny, role vyplývají z propojeného Roblox účtu.
+        await dbClient.query('DROP TABLE IF EXISTS discord_invites');
         await dbClient.query('ALTER TABLE suspensions ADD COLUMN IF NOT EXISTS match_id INT');
 
         await dbClient.query(
@@ -659,8 +649,8 @@ function initSqliteDatabase() {
         ensureDatabaseColumn('discord_users', 'roblox_id', 'TEXT');
         ensureDatabaseColumn('discord_users', 'roblox_username', 'TEXT');
         ensureDatabaseColumn('discord_users', 'roblox_avatar_url', 'TEXT');
-        ensureDatabaseColumn('discord_invites', 'revoked_at', 'DATETIME');
-        ensureDatabaseColumn('discord_invites', 'token_encrypted', 'TEXT');
+        // Pozvánky byly zrušeny, role vyplývají z propojeného Roblox účtu.
+        dbClient.prepare('DROP TABLE IF EXISTS discord_invites').run();
         ensureDatabaseColumn('trainers', 'role', "TEXT NOT NULL DEFAULT 'Coach'");
         ensureDatabaseColumn('referees', 'discord_id', 'TEXT');
         ensureDatabaseColumn('suspensions', 'match_id', 'INTEGER');
@@ -821,7 +811,7 @@ function createSyncGuard(tables) {
 }
 
 const checkPlayerSync = createSyncGuard(['players', 'teams']);
-const checkRefereeSync = createSyncGuard(['referees', 'discord_users', 'discord_user_roles']);
+const checkRefereeSync = createSyncGuard(['referees']);
 
 async function synchronizePlayersFromBot() {
     playerSyncStatus.lastAttemptAt = new Date().toISOString();
@@ -1054,14 +1044,9 @@ function createRefereeSyncPlan(referees, existingReferees) {
             throw new Error(`Discord ID a Roblox účet ${referee.robloxNick} patří v portálu různým záznamům.`);
         }
         const existing = byDiscord || byRoblox || null;
-        if (!existing) return { referee, id: null, oldDiscordId: null, isDelegate: false };
+        if (!existing) return { referee, id: null };
         activeIds.add(existing.id);
-        return {
-            referee,
-            id: existing.id,
-            oldDiscordId: existing.discord_id,
-            isDelegate: Boolean(existing.is_delegate)
-        };
+        return { referee, id: existing.id };
     });
     const removed = existingReferees.filter(referee => !activeIds.has(referee.id));
     return { updates, removed };
@@ -1084,9 +1069,6 @@ async function applyRefereeSyncPlanPostgres(plan, transactionClient) {
                     referee.suspensionReason, referee.discordId],
                 transactionClient
             );
-            if (item.oldDiscordId && item.oldDiscordId !== referee.discordId) {
-                await removeRefereeRoles(item.oldDiscordId, transactionClient);
-            }
         } else {
             await dbRun(
                 `INSERT INTO referees
@@ -1097,13 +1079,10 @@ async function applyRefereeSyncPlanPostgres(plan, transactionClient) {
                 transactionClient
             );
         }
-        await syncRegisteredRefereeRole(referee.discordId, true, transactionClient);
-        await syncRegisteredDelegateRole(referee.discordId, item.isDelegate, transactionClient);
     }
 
     for (const referee of plan.removed) {
         await dbRun('DELETE FROM referees WHERE id = ?', [referee.id], transactionClient);
-        await removeRefereeRoles(referee.discord_id, transactionClient);
     }
 }
 
@@ -1111,11 +1090,10 @@ function applyRefereeSyncPlanSqlite(referees) {
     const run = (sql, params = []) => dbClient.prepare(sql).run(
         params.map(value => typeof value === 'boolean' ? Number(value) : value)
     );
-    const get = (sql, params = []) => dbClient.prepare(sql).get(params);
     const all = (sql, params = []) => dbClient.prepare(sql).all(params);
     const transaction = dbClient.transaction(() => {
         const plan = createRefereeSyncPlan(referees, all(
-            'SELECT id, discord_id, roblox_nick, is_delegate FROM referees'
+            'SELECT id, discord_id, roblox_nick FROM referees'
         ));
 
         for (const item of plan.updates) {
@@ -1129,12 +1107,6 @@ function applyRefereeSyncPlanSqlite(referees) {
                     [referee.robloxNick, referee.discordNick, referee.license, referee.status,
                         referee.suspensionReason, referee.discordId, item.id]
                 );
-                if (item.oldDiscordId && item.oldDiscordId !== referee.discordId) {
-                    run(
-                        "DELETE FROM discord_user_roles WHERE discord_id = ? AND role IN ('Referee', 'Delegate')",
-                        [item.oldDiscordId]
-                    );
-                }
             } else {
                 run(
                     `INSERT INTO referees
@@ -1144,32 +1116,10 @@ function applyRefereeSyncPlanSqlite(referees) {
                         referee.suspensionReason, referee.discordId]
                 );
             }
-            const account = get('SELECT discord_id FROM discord_users WHERE discord_id = ?', [referee.discordId]);
-            if (account) {
-                run(
-                    'INSERT INTO discord_user_roles (discord_id, role) VALUES (?, ?) ON CONFLICT DO NOTHING',
-                    [referee.discordId, 'Referee']
-                );
-                if (item.isDelegate) {
-                    run(
-                        'INSERT INTO discord_user_roles (discord_id, role) VALUES (?, ?) ON CONFLICT DO NOTHING',
-                        [referee.discordId, 'Delegate']
-                    );
-                } else {
-                    run('DELETE FROM discord_user_roles WHERE discord_id = ? AND role = ?', [
-                        referee.discordId, 'Delegate'
-                    ]);
-                }
-            }
         }
 
         for (const referee of plan.removed) {
             run('DELETE FROM referees WHERE id = ?', [referee.id]);
-            if (!referee.discord_id) continue;
-            run(
-                "DELETE FROM discord_user_roles WHERE discord_id = ? AND role IN ('Referee', 'Delegate')",
-                [referee.discord_id]
-            );
         }
 
         return { syncedReferees: plan.updates.length, removedReferees: plan.removed.length };
@@ -1286,7 +1236,7 @@ async function synchronizeRefereesFromBot() {
     const result = guard.previous || (isPostgres
         ? await withDatabaseTransaction(async transactionClient => {
             const existingReferees = await dbAll(
-                'SELECT id, discord_id, roblox_nick, is_delegate FROM referees',
+                'SELECT id, discord_id, roblox_nick FROM referees',
                 [],
                 transactionClient
             );
@@ -1434,88 +1384,52 @@ function hasDiscordOAuthConfig() {
         process.env.DISCORD_REDIRECT_URI);
 }
 
-async function getAssignableRoles() {
-    const baseRoles = ['Admin', 'Referee_Manager', 'DK', 'Delegate', 'Referee'];
-    const teams = await loadRows('teamsRaw');
-    return new Set([...baseRoles, ...teams.map(team => `Team_Manager_${team.id}`)]);
+// Ručně lze přidělit jen vedoucí role, ostatní vyplývají z propojeného Roblox účtu.
+const STAFF_ROLES = ['Admin', 'Referee_Manager', 'DK'];
+// Funkce v realizačním týmu, které dávají roli vedoucího mužstva.
+const TEAM_MANAGER_TRAINER_ROLES = ['Owner', 'Coach'];
+
+const robloxNameKey = name => String(name || '').trim().toLowerCase();
+
+async function loadRoleSources() {
+    const [teams, referees, trainers] = await Promise.all(
+        ['teamsRaw', 'refereesRaw', 'trainersRaw'].map(loadRows)
+    );
+    return { teams, referees, trainers };
 }
 
-async function validateAssignedRoles(roles) {
-    if (!Array.isArray(roles) || roles.length > 100 || roles.some(role => typeof role !== 'string')) return null;
-    const validRoles = await getAssignableRoles();
-    if (roles.some(role => !validRoles.has(role))) return null;
+// Bez propojeného Roblox účtu nemá nikdo kromě vlastníka žádnou roli.
+function resolveRoles({ discordId, robloxUsername, assigned }, { teams, referees, trainers }) {
+    if (discordId === OWNER_DISCORD_ID) {
+        return [...STAFF_ROLES, 'Delegate', 'Referee', ...teams.map(team => `Team_Manager_${team.id}`)];
+    }
+    const name = robloxNameKey(robloxUsername);
+    if (!name) return [];
+    const roles = new Set(STAFF_ROLES.filter(role => assigned.includes(role)));
+    const referee = referees.find(row => robloxNameKey(row.roblox_nick) === name);
+    if (referee) {
+        roles.add('Referee');
+        if (referee.is_delegate) roles.add('Delegate');
+    }
+    for (const trainer of trainers) {
+        if (trainer.team_id && TEAM_MANAGER_TRAINER_ROLES.includes(trainer.role) &&
+            robloxNameKey(trainer.roblox_nick) === name) {
+            roles.add(`Team_Manager_${trainer.team_id}`);
+        }
+    }
+    return [...roles];
+}
+
+function validateAssignedRoles(roles) {
+    if (!Array.isArray(roles) || roles.some(role => !STAFF_ROLES.includes(role))) return null;
     return [...new Set(roles)];
 }
 
-async function availableRolesFor(discordId) {
-    const validRoles = await getAssignableRoles();
-    if (discordId === OWNER_DISCORD_ID) return [...validRoles];
+async function availableRolesFor(discordId, robloxUsername) {
     const assigned = await dbAll('SELECT role FROM discord_user_roles WHERE discord_id = ?', [discordId]);
-    const referee = (await loadRows('refereesRaw')).find(row => row.discord_id === discordId);
-    return resolveRoles(validRoles, assigned, referee);
-}
-
-function resolveRoles(validRoles, assigned, referee) {
-    const roles = assigned.map(row => row.role).filter(role => validRoles.has(role));
-    if (referee && validRoles.has('Referee') && !roles.includes('Referee')) roles.push('Referee');
-    if (!referee) return roles.filter(role => !['Referee', 'Delegate'].includes(role));
-    if (referee?.is_delegate && validRoles.has('Delegate') && !roles.includes('Delegate')) roles.push('Delegate');
-    if (!referee.is_delegate) return roles.filter(role => role !== 'Delegate');
-    return roles;
-}
-
-async function syncRegisteredDelegateRole(discordId, isDelegate, transactionClient = null) {
-    if (!discordId) return;
-    const account = await dbGet(
-        'SELECT discord_id FROM discord_users WHERE discord_id = ?',
-        [discordId],
-        transactionClient
-    );
-    if (!account) return;
-    if (isDelegate) {
-        await dbRun(
-            'INSERT INTO discord_user_roles (discord_id, role) VALUES (?, ?) ON CONFLICT DO NOTHING',
-            [discordId, 'Delegate'],
-            transactionClient
-        );
-        return;
-    }
-    await dbRun(
-        'DELETE FROM discord_user_roles WHERE discord_id = ? AND role = ?',
-        [discordId, 'Delegate'],
-        transactionClient
-    );
-}
-
-async function syncRegisteredRefereeRole(discordId, isRegistered, transactionClient = null) {
-    if (!discordId) return;
-    const account = await dbGet(
-        'SELECT discord_id FROM discord_users WHERE discord_id = ?',
-        [discordId],
-        transactionClient
-    );
-    if (!account) return;
-    if (isRegistered) {
-        await dbRun(
-            'INSERT INTO discord_user_roles (discord_id, role) VALUES (?, ?) ON CONFLICT DO NOTHING',
-            [discordId, 'Referee'],
-            transactionClient
-        );
-        return;
-    }
-    await dbRun(
-        'DELETE FROM discord_user_roles WHERE discord_id = ? AND role = ?',
-        [discordId, 'Referee'],
-        transactionClient
-    );
-}
-
-async function removeRefereeRoles(discordId, transactionClient = null) {
-    if (!discordId) return;
-    await dbRun(
-        "DELETE FROM discord_user_roles WHERE discord_id = ? AND role IN ('Referee', 'Delegate')",
-        [discordId],
-        transactionClient
+    return resolveRoles(
+        { discordId, robloxUsername, assigned: assigned.map(row => row.role) },
+        await loadRoleSources()
     );
 }
 
@@ -1576,7 +1490,7 @@ async function requireAuthenticated(req, res, next) {
                 version,
                 validUntil: Date.now() + AUTH_CACHE_TTL_MS,
                 user,
-                roles: await availableRolesFor(user.discord_id)
+                roles: await availableRolesFor(user.discord_id, user.roblox_username)
             };
             if (authCache.size >= 5000) authCache.clear();
             authCache.set(tokenHash, session);
@@ -1627,8 +1541,8 @@ async function requireMatchEditor(req, res, next) {
     if (req.auth.roles.some(role => ['Referee', 'Delegate'].includes(role))) {
         try {
             const assignedReferee = await dbGet(
-                "SELECT roblox_nick, is_delegate FROM referees WHERE discord_id = ? AND status = 'Active'",
-                [req.auth.discordId]
+                "SELECT roblox_nick, is_delegate FROM referees WHERE lower(trim(roblox_nick)) = ? AND status = 'Active'",
+                [robloxNameKey(req.auth.robloxUsername)]
             );
             if (assignedReferee) {
                 const isAssignedReferee = req.auth.roles.includes('Referee') &&
@@ -1737,27 +1651,15 @@ app.get('/api/auth/discord/callback', async (req, res) => {
         }
 
         const discordUsername = normalizeDiscordUsername(profile.global_name || profile.username);
-        await withDatabaseTransaction(async transactionClient => {
-            await dbRun(
-                `INSERT INTO discord_users (discord_id, username, avatar_hash)
-                 VALUES (?, ?, ?)
-                 ON CONFLICT(discord_id) DO UPDATE SET
-                    username = EXCLUDED.username,
-                    avatar_hash = EXCLUDED.avatar_hash,
-                    updated_at = CURRENT_TIMESTAMP`,
-                [profile.id, discordUsername, profile.avatar || null],
-                transactionClient
-            );
-            const referee = await dbGet(
-                'SELECT is_delegate FROM referees WHERE discord_id = ?',
-                [profile.id],
-                transactionClient
-            );
-            if (referee) {
-                await syncRegisteredRefereeRole(profile.id, true, transactionClient);
-                await syncRegisteredDelegateRole(profile.id, Boolean(referee.is_delegate), transactionClient);
-            }
-        });
+        await dbRun(
+            `INSERT INTO discord_users (discord_id, username, avatar_hash)
+             VALUES (?, ?, ?)
+             ON CONFLICT(discord_id) DO UPDATE SET
+                username = EXCLUDED.username,
+                avatar_hash = EXCLUDED.avatar_hash,
+                updated_at = CURRENT_TIMESTAMP`,
+            [profile.id, discordUsername, profile.avatar || null]
+        );
         await dbRun('DELETE FROM auth_sessions WHERE expires_at <= CURRENT_TIMESTAMP');
         const sessionToken = crypto.randomBytes(32).toString('hex');
         const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
@@ -2446,6 +2348,9 @@ app.get('/api/account/roblox/callback', async (req, res) => {
             console.error('Roblox avatar se při propojení nepodařilo načíst:', error.message);
             return null;
         });
+        // Role se řídí Roblox účtem, proto smí být propojený jen s jedním Discord účtem (platí poslední propojení).
+        await dbRun('UPDATE discord_users SET roblox_id = NULL, roblox_username = NULL, roblox_avatar_url = NULL, updated_at = CURRENT_TIMESTAMP WHERE (roblox_id = ? OR lower(roblox_username) = ?) AND discord_id <> ?',
+            [robloxId, robloxNameKey(robloxUsername), discordId]);
         await dbRun('UPDATE discord_users SET roblox_id = ?, roblox_username = ?, roblox_avatar_url = ?, updated_at = CURRENT_TIMESTAMP WHERE discord_id = ?',
             [robloxId, robloxUsername, avatarUrl, discordId]);
         // Údaje z Roblox OAuth se nesmí posílat na Discord, proto bez jména Roblox účtu.
@@ -2508,7 +2413,8 @@ app.get('/api/admin/discord-users', requireRoles('Admin'), async (req, res) => {
     try {
         const users = await cachedQuery('discordUsers', ['discord_users', 'discord_user_roles'], () => dbAll(`
             SELECT discord_users.discord_id AS "discordId", discord_users.username,
-                   discord_users.roblox_id IS NOT NULL AS "hasRoblox", discord_user_roles.role
+                   discord_users.roblox_id IS NOT NULL AS "hasRoblox", discord_users.roblox_username AS "robloxUsername",
+                   discord_user_roles.role
             FROM discord_users
             LEFT JOIN discord_user_roles ON discord_user_roles.discord_id = discord_users.discord_id
             ORDER BY discord_users.username ASC
@@ -2522,22 +2428,18 @@ app.get('/api/admin/discord-users', requireRoles('Admin'), async (req, res) => {
                     isOwner: user.discordId === OWNER_DISCORD_ID,
                     // Jen zda je Roblox propojený; jméno účtu z OAuth se jiným lidem neukazuje.
                     hasRoblox: Boolean(user.hasRoblox),
-                    roles: []
+                    robloxUsername: user.robloxUsername,
+                    assignedRoles: []
                 });
             }
-            if (user.role) accounts.get(user.discordId).roles.push(user.role);
+            if (STAFF_ROLES.includes(user.role)) accounts.get(user.discordId).assignedRoles.push(user.role);
         });
-        const validRoles = await getAssignableRoles();
-        const referees = new Map((await loadRows('refereesRaw')).map(referee => [referee.discord_id, referee]));
-        for (const account of accounts.values()) {
-            const referee = referees.get(account.discordId);
-            account.roles = account.isOwner
-                ? [...validRoles]
-                : resolveRoles(validRoles, account.roles.map(role => ({ role })), referee);
-            account.isRegisteredReferee = Boolean(referee);
-            account.isRegisteredDelegate = Boolean(referee?.is_delegate);
-        }
-        res.json({ success: true, data: [...accounts.values()] });
+        const sources = await loadRoleSources();
+        const data = [...accounts.values()].map(({ robloxUsername, ...account }) => ({
+            ...account,
+            roles: resolveRoles({ discordId: account.discordId, robloxUsername, assigned: account.assignedRoles }, sources)
+        }));
+        res.json({ success: true, data });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
@@ -2550,20 +2452,21 @@ app.get('/api/admin/discord-users/:discordId', requireRoles('Admin'), async (req
             return res.status(400).json({ success: false, error: 'Zadejte platné Discord ID.' });
         }
         const account = await dbGet(
-            'SELECT discord_id AS "discordId", username, roblox_id IS NOT NULL AS "hasRoblox" FROM discord_users WHERE discord_id = ?',
+            'SELECT discord_id AS "discordId", username, roblox_id IS NOT NULL AS "hasRoblox", roblox_username AS "robloxUsername" FROM discord_users WHERE discord_id = ?',
             [discordId]
         );
         if (!account) return res.status(404).json({ success: false, error: 'Discord účet v databázi nebyl nalezen.' });
-        const referee = await dbGet('SELECT is_delegate FROM referees WHERE discord_id = ?', [discordId]);
+        const assigned = (await dbAll('SELECT role FROM discord_user_roles WHERE discord_id = ?', [discordId]))
+            .map(row => row.role);
+        const { robloxUsername, ...data } = account;
         res.json({
             success: true,
             data: {
-                ...account,
-                hasRoblox: Boolean(account.hasRoblox),
+                ...data,
+                hasRoblox: Boolean(data.hasRoblox),
                 isOwner: discordId === OWNER_DISCORD_ID,
-                isRegisteredReferee: Boolean(referee),
-                isRegisteredDelegate: Boolean(referee?.is_delegate),
-                roles: await availableRolesFor(discordId)
+                assignedRoles: STAFF_ROLES.filter(role => assigned.includes(role)),
+                roles: resolveRoles({ discordId, robloxUsername, assigned }, await loadRoleSources())
             }
         });
     } catch (err) {
@@ -2574,7 +2477,7 @@ app.get('/api/admin/discord-users/:discordId', requireRoles('Admin'), async (req
 app.put('/api/admin/discord-users/:discordId/roles', requireRoles('Admin'), async (req, res) => {
     try {
         const { discordId } = req.params;
-        const roles = await validateAssignedRoles(req.body.roles);
+        const roles = validateAssignedRoles(req.body.roles);
         if (!/^\d{17,20}$/.test(discordId) || !roles) {
             return res.status(400).json({ success: false, error: 'Zadejte platné Discord ID a seznam rolí.' });
         }
@@ -2583,18 +2486,14 @@ app.put('/api/admin/discord-users/:discordId/roles', requireRoles('Admin'), asyn
         }
         const account = await dbGet('SELECT discord_id FROM discord_users WHERE discord_id = ?', [discordId]);
         if (!account) return res.status(404).json({ success: false, error: 'Discord účet nebyl nalezen.' });
-        const referee = await dbGet('SELECT is_delegate FROM referees WHERE discord_id = ?', [discordId]);
-        const effectiveRoles = new Set(roles.filter(role => !['Referee', 'Delegate'].includes(role)));
-        if (referee) effectiveRoles.add('Referee');
-        if (referee?.is_delegate) effectiveRoles.add('Delegate');
         
         await withDatabaseTransaction(async transactionClient => {
             await dbRun('DELETE FROM discord_user_roles WHERE discord_id = ?', [discordId], transactionClient);
-            for (const role of effectiveRoles) {
+            for (const role of roles) {
                 await dbRun('INSERT INTO discord_user_roles (discord_id, role) VALUES (?, ?)', [discordId, role], transactionClient);
             }
         });
-        res.json({ success: true, roles: [...effectiveRoles] });
+        res.json({ success: true, roles });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
@@ -2614,7 +2513,6 @@ app.delete('/api/admin/discord-users/:discordId', requireRoles('Admin'), async (
         await withDatabaseTransaction(async transactionClient => {
             await dbRun('DELETE FROM auth_sessions WHERE discord_id = ?', [discordId], transactionClient);
             await dbRun('DELETE FROM discord_user_roles WHERE discord_id = ?', [discordId], transactionClient);
-            await dbRun('UPDATE referees SET discord_id = NULL WHERE discord_id = ?', [discordId], transactionClient);
             await dbRun('DELETE FROM discord_users WHERE discord_id = ?', [discordId], transactionClient);
         });
         res.json({ success: true });
@@ -2632,14 +2530,13 @@ const STATE_QUERIES = {
     stadiumsRaw: [['stadiums'], () => dbAll('SELECT id, name, image_file FROM stadiums ORDER BY name ASC')],
     playersRaw: [['players'], () => dbAll('SELECT * FROM players ORDER BY id ASC')],
     trainersRaw: [['trainers'], () => dbAll('SELECT * FROM trainers ORDER BY id ASC')],
-    refereesRaw: [['referees', 'discord_user_roles'], () => dbAll(
+    refereesRaw: [['referees', 'discord_users'], () => dbAll(
         `SELECT referees.*,
-                (referees.discord_id = ? OR EXISTS (
-                    SELECT 1 FROM discord_user_roles
-                    WHERE discord_user_roles.discord_id = referees.discord_id
-                )) AS has_active_account
-         FROM referees ORDER BY id ASC`,
-        [OWNER_DISCORD_ID]
+                EXISTS (
+                    SELECT 1 FROM discord_users
+                    WHERE lower(discord_users.roblox_username) = lower(trim(referees.roblox_nick))
+                ) AS has_active_account
+         FROM referees ORDER BY id ASC`
     )],
     suspensionsRaw: [['suspensions'], () => dbAll('SELECT * FROM suspensions ORDER BY id DESC')],
     servedRaw: [['suspension_served_matches'], () => dbAll(
@@ -2845,7 +2742,7 @@ function buildRefereeMatchStats(allMatchesRaw) {
     return refereeMatchStats;
 }
 
-function toRefereeProfile(r, refereeMatchStats, viewerDiscordId) {
+function toRefereeProfile(r, refereeMatchStats, viewerRobloxName) {
     const matchStats = refereeMatchStats.get(r.roblox_nick) || {
         appearances: 0,
         yellowCards: 0,
@@ -2862,7 +2759,7 @@ function toRefereeProfile(r, refereeMatchStats, viewerDiscordId) {
         suspensionReason: r.suspension_reason || '',
         isDelegate: Boolean(r.is_delegate),
         isRegistered: Boolean(r.has_active_account),
-        isCurrentUser: r.discord_id === viewerDiscordId,
+        isCurrentUser: robloxNameKey(r.roblox_nick) === robloxNameKey(viewerRobloxName),
         matchStats: {
             appearances: matchStats.appearances,
             yellowCards: matchStats.yellowCards,
@@ -2886,7 +2783,7 @@ app.get('/api/referees/profile', async (req, res) => {
         if (!referee) return res.status(404).json({ success: false, error: 'Rozhodčí nebyl nalezen.' });
         res.json({
             success: true,
-            referee: toRefereeProfile(referee, buildRefereeMatchStats(allMatchesRaw), req.auth.discordId)
+            referee: toRefereeProfile(referee, buildRefereeMatchStats(allMatchesRaw), req.auth.robloxUsername)
         });
     } catch (err) {
         console.error('Profil rozhodčího se nepodařilo načíst:', err.message);
@@ -2955,7 +2852,7 @@ app.get('/api/state', async (req, res) => {
             isArchived: Boolean(p.is_archived)
         }));
 
-        const referees = refereesRaw.map(r => toRefereeProfile(r, refereeMatchStats, req.auth.discordId));
+        const referees = refereesRaw.map(r => toRefereeProfile(r, refereeMatchStats, req.auth.robloxUsername));
         const canViewRefereeDirectory = req.auth.roles.some(role =>
             ['Admin', 'Referee_Manager', 'DK', 'Delegate'].includes(role)
         );
@@ -3329,7 +3226,6 @@ app.delete('/api/teams/:id', requireRoles('Admin'), async (req, res) => {
         await dbRun('UPDATE players SET team_id = NULL WHERE team_id = ?', [teamId]);
         const result = await dbRun('DELETE FROM teams WHERE id = ?', [teamId]);
         if (!result.changes) return res.status(404).json({ success: false, error: 'Tým nebyl nalezen.' });
-        await dbRun('DELETE FROM discord_user_roles WHERE role = ?', [`Team_Manager_${teamId}`]);
         res.json({ success: true });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -3407,15 +3303,14 @@ app.delete('/api/players/:id', requireRoles('Admin'), async (req, res) => {
 
 app.get('/api/referees', requireRoles('Admin', 'Referee_Manager', 'DK', 'Delegate'), async (req, res) => {
     try {
-        const rows = await cachedQuery('refereeDirectoryRows', ['referees', 'discord_user_roles'], () => dbAll(
+        const rows = await cachedQuery('refereeDirectoryRows', ['referees', 'discord_users'], () => dbAll(
             `SELECT id, roblox_nick AS "robloxNick", discord_nick AS "discordNick",
                     license, status, suspension_reason AS "suspensionReason", is_delegate AS "isDelegate",
-                    (discord_id = ? OR EXISTS (
-                        SELECT 1 FROM discord_user_roles
-                        WHERE discord_user_roles.discord_id = referees.discord_id
-                    )) AS "isRegistered"
-             FROM referees ORDER BY roblox_nick ASC`,
-            [OWNER_DISCORD_ID]
+                    EXISTS (
+                        SELECT 1 FROM discord_users
+                        WHERE lower(discord_users.roblox_username) = lower(trim(referees.roblox_nick))
+                    ) AS "isRegistered"
+             FROM referees ORDER BY roblox_nick ASC`
         ));
         res.json({ success: true, data: rows });
     } catch (err) {
@@ -3437,17 +3332,12 @@ app.put('/api/referees/:id', requireRoles('Admin', 'Referee_Manager'), async (re
         if (typeof isDelegate !== 'boolean') {
             return res.status(400).json({ success: false, error: 'Pole isDelegate musí být boolean.' });
         }
-        const existing = await dbGet('SELECT discord_id FROM referees WHERE id = ?', [id]);
+        const existing = await dbGet('SELECT id FROM referees WHERE id = ?', [id]);
         if (!existing) return res.status(404).json({ success: false, error: 'Profil rozhodčího nebyl nalezen.' });
-        await withDatabaseTransaction(async transactionClient => {
-            await dbRun(
-                'UPDATE referees SET is_delegate = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                [isDelegate, id],
-                transactionClient
-            );
-            await syncRegisteredRefereeRole(existing.discord_id, true, transactionClient);
-            await syncRegisteredDelegateRole(existing.discord_id, isDelegate, transactionClient);
-        });
+        await dbRun(
+            'UPDATE referees SET is_delegate = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            [isDelegate, id]
+        );
         res.json({ success: true, isDelegate });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
