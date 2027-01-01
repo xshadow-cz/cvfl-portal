@@ -2,7 +2,8 @@
  * CVFL Portál - Zápasy a Oficiální Elektronický Zápis O Utkání (FIS ZOU)
  */
 
-import { state, teamsData, playersData, trainersData, matchesData, stadiumsData, suspensionsData, hasRole, getManagedTeamIds, canEditTeam, MATCH_EDITOR_ROLES } from './state.js';
+import { state, teamsData, playersData, trainersData, matchesData, stadiumsData, suspensionsData, hasRole, getManagedTeamIds, canEditTeam, canEditMatch, canOfficiate, isNominated, isNominatedDelegate, MATCH_EDITOR_ROLES } from './state.js';
+import { isRozhodciSite } from './navigation.js';
 import { openModal, closeSpecificModal, showToast, openConfirmModal } from './ui.js';
 import { logDKAction } from './disciplinary.js';
 import { renderDashboard } from './dashboard.js';
@@ -38,7 +39,7 @@ export function renderMatches() {
     const selectedRound = roundEl ? roundEl.value : 'ALL';
     const selectedStatus = statusEl ? statusEl.value : 'ALL';
 
-    let filtered = matchesData;
+    let filtered = seesOnlyNominated() ? matchesData.filter(isNominated) : matchesData;
 
     if (selectedComp !== 'ALL') {
         filtered = filtered.filter(m => m.competition === selectedComp);
@@ -51,7 +52,7 @@ export function renderMatches() {
     }
 
     if (filtered.length === 0) {
-        container.innerHTML = `<div class="col-span-2 p-8 bg-[#0e1a4f] rounded-xl border border-[#1e307d] text-center text-gray-400 text-xs">Žádné zápasy neodpovídají zvoleným filtrům.</div>`;
+        container.innerHTML = `<div class="col-span-2 p-8 bg-[#0e1a4f] rounded-xl border border-[#1e307d] text-center text-gray-400 text-xs">${seesOnlyNominated() && !matchesData.some(isNominated) ? 'Zatím nejste nominovaní na žádný zápas.' : 'Žádné zápasy neodpovídají zvoleným filtrům.'}</div>`;
         return;
     }
 
@@ -125,11 +126,15 @@ export function getFISTabFromPath(pathname) {
     return match ? (fisSlugTabs[match[1]] || null) : null;
 }
 
+// Rozhodčí a delegát na webu rozhodčích vidí jen zápasy, na které jsou nominovaní.
+export const seesOnlyNominated = () => isRozhodciSite() && !hasRole(...MATCH_EDITOR_ROLES);
+
 export function canOpenMatchProtocol(match) {
     if (!match) return false;
+    if (seesOnlyNominated()) return isNominated(match);
     // Jen samotný vedoucí mužstva je omezený na zápasy svých týmů.
     if (state.availableRoles.some(role => !role.startsWith('Team_Manager_'))) return true;
-    return canEditTeam(match.homeTeamId) || canEditTeam(match.awayTeamId);
+    return canEditTeam(match, match.homeTeamId) || canEditTeam(match, match.awayTeamId);
 }
 
 export function openDelegateComingSoon(matchId, { updateHistory = true } = {}) {
@@ -169,7 +174,7 @@ export function closeDelegateComingSoon(matchId) {
 export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
     const match = matchesData.find(m => String(m.id) === String(matchId));
     if (!match || !canOpenMatchProtocol(match)) {
-        showToast(match ? 'Zápis můžete otevřít pouze u utkání svého týmu.' : 'Zápas se nepodařilo najít. Obnovte stránku a zkuste to znovu.', true);
+        showToast(match ? 'Zápis můžete otevřít pouze u utkání svého týmu nebo u utkání, na které jste nominovaní.' : 'Zápas se nepodařilo najít. Obnovte stránku a zkuste to znovu.', true);
         if (getMatchIdFromPath(window.location.pathname) !== null) {
             window.history.replaceState(null, '', '/zapasy');
         }
@@ -243,14 +248,14 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
         penaltiesNeedTie &&
         (!match.periodChecks.et1Started || match.periodChecks.et2Ended);
 
-    const canEditEverything = hasRole(...MATCH_EDITOR_ROLES);
+    const canEditEverything = canEditMatch(match);
     const managedTeamIds = getManagedTeamIds();
 
-    const canEditHome = canEditTeam(match.homeTeamId);
-    const canEditAway = canEditTeam(match.awayTeamId);
+    const canEditHome = canEditTeam(match, match.homeTeamId);
+    const canEditAway = canEditTeam(match, match.awayTeamId);
 
     const canViewDelegateTab = hasRole('Delegate', 'Referee_Manager', 'Admin');
-    const canEditDelegate = hasRole('Delegate', 'Admin');
+    const canEditDelegate = hasRole('Admin', 'Referee_Manager') || isNominatedDelegate(match);
 
     const dateObj = (match.matchDate && match.matchDate !== 'TBA') ? new Date(match.matchDate) : null;
     const dateOnlyFormatted = ['TBA', 'TBD'].includes(String(match.matchDate || '').toUpperCase()) ? 'TBD' : (dateObj ? `${dateObj.getDate()}.${dateObj.getMonth() + 1}.` : 'TBD');
@@ -787,7 +792,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                     <p class="text-xs text-gray-400">Každý tým potvrdí kontrolu zvlášť. Rozhodčí může zápis uzamknout až po obou potvrzeních.</p>
 
                     <div class="flex items-center space-x-2">
-                        <button id="btn-lock-match" onclick="lockMatchRecord(${match.id})" ${!match.isReady || !match.checks.homeStaffReviewed || !match.checks.awayStaffReviewed || match.isLocked || !hasRole('Admin', 'Referee_Manager', 'Referee') ? 'disabled' : ''} class="px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-black font-black rounded-lg shadow">
+                        <button id="btn-lock-match" onclick="lockMatchRecord(${match.id})" ${!match.isReady || !match.checks.homeStaffReviewed || !match.checks.awayStaffReviewed || match.isLocked || !canOfficiate(match) ? 'disabled' : ''} class="px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-black font-black rounded-lg shadow">
                             <i class="fa-solid fa-lock mr-1"></i> Uzamknout Zápis
                         </button>
                         ${match.isLocked && hasRole('Admin', 'Referee_Manager', 'DK') ? `
@@ -1015,7 +1020,7 @@ export function toggleMatchReady(matchId, checked) {
         const lockBtn = document.getElementById('btn-lock-match');
         if (lockBtn) {
             lockBtn.disabled = !checked || !match.checks.homeStaffReviewed || !match.checks.awayStaffReviewed ||
-                match.isLocked || !hasRole('Admin', 'Referee_Manager', 'Referee');
+                match.isLocked || !canOfficiate(match);
         }
     }
 }
@@ -1027,7 +1032,7 @@ export async function lockMatchRecord(matchId) {
         showToast('Nejprve oba týmy musí potvrdit kontrolu zápisu.', true);
         return;
     }
-    if (!hasRole('Admin', 'Referee_Manager', 'Referee')) {
+    if (!canOfficiate(match)) {
         showToast('Zápis může uzamknout pouze rozhodčí nebo vedení rozhodčích.', true);
         return;
     }
@@ -1056,7 +1061,7 @@ export async function lockMatchRecord(matchId) {
         const currentLockButton = document.getElementById('btn-lock-match');
         if (currentLockButton && !match.isLocked) {
             currentLockButton.disabled = !match.isReady || !match.checks.homeStaffReviewed ||
-                !match.checks.awayStaffReviewed || !hasRole('Admin', 'Referee_Manager', 'Referee');
+                !match.checks.awayStaffReviewed || !canOfficiate(match);
         }
     }
 }
@@ -1416,7 +1421,7 @@ export function openAddPlayerToRosterModal(matchId, side) {
     const match = matchesData.find(m => m.id === matchId);
     if (!match) return;
 
-    if (!canEditTeam(side === 'home' ? match.homeTeamId : match.awayTeamId)) {
+    if (!canEditTeam(match, side === 'home' ? match.homeTeamId : match.awayTeamId)) {
         showToast("Nemáte oprávnění upravovat soupisku soupeře!", true);
         return;
     }
@@ -1536,7 +1541,7 @@ export function openAddStaffModal(matchId, side) {
     if (!match) return;
 
     const targetTeamId = side === 'home' ? match.homeTeamId : match.awayTeamId;
-    if (!canEditTeam(targetTeamId)) {
+    if (!canEditTeam(match, targetTeamId)) {
         showToast("Nemáte oprávnění upravovat realizační tým soupeře!", true);
         return;
     }
@@ -1647,7 +1652,7 @@ export function toggleStaffTeamLeader(matchId, side, staffId, isChecked) {
     if (!match || match.isLocked) return;
 
     const targetTeamId = side === 'home' ? match.homeTeamId : match.awayTeamId;
-    if (!canEditTeam(targetTeamId)) {
+    if (!canEditTeam(match, targetTeamId)) {
         showToast("Nemáte oprávnění upravovat realizační tým soupeře!", true);
         return;
     }
@@ -1802,7 +1807,7 @@ export function updateMatchChecks(matchId) {
     const lockBtn = document.getElementById('btn-lock-match');
     if (lockBtn) {
         lockBtn.disabled = !match.isReady || !match.checks.homeStaffReviewed || !match.checks.awayStaffReviewed ||
-            match.isLocked || !hasRole('Admin', 'Referee_Manager', 'Referee');
+            match.isLocked || !canOfficiate(match);
     }
     state.unsavedChangesGuard = true;
 }
@@ -2307,7 +2312,7 @@ export async function saveMatchProtocol(matchId, { keepOpen = false } = {}) {
     let rosterWarnings = [];
 
     // Kontrola domácích
-    if (canEditTeam(match.homeTeamId)) {
+    if (canEditTeam(match, match.homeTeamId)) {
         const homeName = getTeamShortName(teamsData.find(t => t.id === match.homeTeamId)) || 'Domácí';
         if (homeGKs !== 1) rosterWarnings.push(`${homeName}: má ${homeGKs} brankářů (požadován 1)`);
         if (homeStarters < 3 || homeStarters > 5) rosterWarnings.push(`${homeName}: má ${homeStarters} hráčů v základu (požadováno 3–5)`);
@@ -2315,7 +2320,7 @@ export async function saveMatchProtocol(matchId, { keepOpen = false } = {}) {
     }
 
     // Kontrola hostů
-    if (canEditTeam(match.awayTeamId)) {
+    if (canEditTeam(match, match.awayTeamId)) {
         const awayName = getTeamShortName(teamsData.find(t => t.id === match.awayTeamId)) || 'Hosté';
         if (awayGKs !== 1) rosterWarnings.push(`${awayName}: má ${awayGKs} brankářů (požadován 1)`);
         if (awayStarters < 3 || awayStarters > 5) rosterWarnings.push(`${awayName}: má ${awayStarters} hráčů v základu (požadováno 3–5)`);

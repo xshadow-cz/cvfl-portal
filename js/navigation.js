@@ -271,4 +271,13 @@ export function setupSectionNavigation() {
         referees.classList.toggle('hidden', !canAccessTab('referees'));
     }
     document.getElementById('nav-matches')?.classList.toggle('hidden', !canAccessTab('matches'));
+    // Kdo vidí jen své nominace, má záložku pojmenovanou podle toho.
+    if (!state.availableRoles.some(role => ['Admin', 'Referee_Manager', 'DK'].includes(role))) {
+        const desktop = document.getElementById('nav-matches');
+        if (desktop) desktop.innerHTML = '<i class="fa-solid fa-calendar-days mr-2"></i>Moje zápasy';
+        const mobile = document.querySelector('#bottom-nav-matches span');
+        if (mobile) mobile.textContent = 'Moje zápasy';
+        const heading = document.getElementById('matches-heading');
+        if (heading) heading.textContent = 'Moje zápasy';
+    }
 }

@@ -5,7 +5,7 @@
 import { state, refereesData, matchesData, refereeAssignmentsData, teamsData, hasRole } from './state.js';
 import { openModal, closeSpecificModal, showToast } from './ui.js';
 import { getTeamProfileLinkMarkup, escapeTeamName } from './team-logo.js';
-import { apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRobloxRefereeAvatarByName, apiGetRefereeProfile } from './api.js';
+import { apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRobloxRefereeAvatarByName, apiGetRefereeProfile, loadInitialStateFromAPI } from './api.js';
 import { isRozhodciSite } from './navigation.js';
 import { showPlayerPage, getCompetitionLinkMarkup } from './teams.js';
 import { normalizeCardEvents } from './card-stats.js';
@@ -461,8 +461,13 @@ export async function saveRefereeAssignmentsForMatch(matchId) {
     }
     const match = matchesData.find(item => item.id === matchId);
     if (!match) return;
-    if (!await apiSaveMatch(match)) {
-        showToast('Nominaci se nepodařilo uložit do databáze.', true);
+    try {
+        await apiSaveMatch(match);
+    } catch (error) {
+        showToast(error.message, true);
+        // Vrátí zobrazení na to, co je skutečně uložené.
+        await loadInitialStateFromAPI();
+        renderRefereeAssignments();
         return;
     }
     showToast("Nominace rozhodčích pro utkání byla úspěšně uložena!");
@@ -518,16 +523,18 @@ export function openSlotPicker(matchId, role) {
         ${eligible.length === 0 ? '<div class="p-3 text-center text-gray-400">Žádní dostupní rozhodčí splňující kritéria.</div>' : ''}
         ${eligible.map(r => {
             const alreadyAssignedRole = assignedRolesMap[r.robloxNick];
-            if (alreadyAssignedRole) {
+            const conflict = (r.conflictTeamIds || []).some(id => id === match.homeTeamId || id === match.awayTeamId);
+            const blocked = alreadyAssignedRole ? `Již nominován: ${alreadyAssignedRole}` : conflict ? 'Střet zájmů: má funkci v jednom z klubů' : '';
+            if (blocked) {
                 return `
                     <div class="p-3 bg-[#0e1a4f]/70 rounded-xl border border-rose-500/30 flex justify-between items-center opacity-60 cursor-not-allowed">
                         <div>
                             <div class="font-bold text-gray-300 text-sm">${escapeTeamName(r.robloxNick)}</div>
                             <div class="text-[10px] text-rose-400 font-semibold flex items-center gap-1">
-                                <i class="fa-solid fa-ban"></i> Již nominován: ${alreadyAssignedRole}
+                                <i class="fa-solid fa-ban"></i> ${blocked}
                             </div>
                         </div>
-                        <span class="px-2 py-0.5 bg-rose-500/20 text-rose-300 rounded text-[10px] font-bold">Obsazen</span>
+                        <span class="px-2 py-0.5 bg-rose-500/20 text-rose-300 rounded text-[10px] font-bold">${conflict && !alreadyAssignedRole ? 'Nelze' : 'Obsazen'}</span>
                     </div>
                 `;
             }

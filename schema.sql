@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS referees (
     discord_id TEXT UNIQUE,
     suspended_until TEXT,
     registered_by TEXT,
+    roblox_id TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

@@ -73,7 +73,9 @@ Test login without Discord: run `npm start` and open `http://localhost:3000/api/
 
 - The portal is the only source of truth (`lib/referee-routes.js`, UI in `js/referee-admin.js`, the Vedení tab on `rozhodci.cvfl.cz`; `Admin` and `Referee_Manager` edit, `DK` reads). The site's bot (`DISCORD_BOT_TOKEN`) hands out roles on the main and the referee-department Discord server plus the Roblox group, and posts the log messages.
 - Appointment, unsuspension and "Doplnit role" are all-or-nothing and need the Roblox account linked to the person's Discord account, same as owners and managers. Suspending, removing and expiry always take effect; roles that could not be changed are reported.
-- A suspended referee has no `Referee`/`Delegate` role on the portal. Expiry is checked every minute; a daily role check stores findings in `site_settings.referee_role_check`.
+- A suspended referee has no `Referee`/`Delegate` role on the portal. Expiry is checked every minute and always lifts the record; giving roles back on expiry, its messages and the daily role check (`site_settings.referee_role_check`) run only with `REFEREE_AUTO_ROLES=1`, which stays off while the old bot is running.
+- Referees and delegates edit only matches they are nominated for and see only those on `rozhodci.cvfl.cz` (`canEditMatch` / `isNominated` in `js/state.js`, `requireMatchEditor`). `Admin`, `DK`, `Referee_Manager` edit all.
+- Matches store officials by Roblox name: `referees.roblox_id` is used to follow renames. Nominations are validated (suspension, delegate flag, owner/manager/capo of a playing club) and invalid upcoming ones cleared by `pruneNominations`.
 - `REFEREE_BOT_API_URL` / `_TOKEN` are only used once, to import suspension end dates from the retired bot (`site_settings.referee_import`).
 
 ### Discord bot sync

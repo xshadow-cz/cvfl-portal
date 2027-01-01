@@ -49,9 +49,21 @@ export const stadiumsData = [];
 export const refereeAssignmentsData = [];
 
 // Oprávnění všech přidělených rolí se sčítají, mezi rolemi se nepřepíná.
-export const MATCH_EDITOR_ROLES = ['Admin', 'DK', 'Referee_Manager', 'Referee'];
+// Smějí upravit každý zápas; rozhodčí a delegát jen ten, na který jsou nominovaní.
+export const MATCH_EDITOR_ROLES = ['Admin', 'DK', 'Referee_Manager'];
 export const hasRole = (...roles) => roles.some(role => state.availableRoles.includes(role));
 export const getManagedTeamIds = () => state.availableRoles
     .filter(role => role.startsWith('Team_Manager_'))
     .map(role => Number(role.slice('Team_Manager_'.length)));
-export const canEditTeam = teamId => hasRole(...MATCH_EDITOR_ROLES) || getManagedTeamIds().includes(Number(teamId));
+
+const ownName = () => String(state.currentUser?.robloxUsername || '').trim().toLowerCase();
+const isOwnName = name => Boolean(name) && String(name).trim().toLowerCase() === ownName();
+
+export const isNominatedReferee = match => hasRole('Referee') && [match.referee, match.fourthRef, match.var].some(isOwnName);
+export const isNominatedDelegate = match => hasRole('Delegate') && isOwnName(match.delegate);
+export const isNominated = match => isNominatedReferee(match) || isNominatedDelegate(match);
+
+export const canEditMatch = match => hasRole(...MATCH_EDITOR_ROLES) || isNominatedReferee(match);
+// Uzamknout a potvrdit připravenost smí nominovaný rozhodčí a vedení.
+export const canOfficiate = match => hasRole('Admin', 'Referee_Manager') || isNominatedReferee(match);
+export const canEditTeam = (match, teamId) => canEditMatch(match) || getManagedTeamIds().includes(Number(teamId));

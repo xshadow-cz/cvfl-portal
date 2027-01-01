@@ -45,12 +45,15 @@ const clubFeature = createClubFeature({
     dbRun: (...args) => dbRun(...args),
     withDatabaseTransaction: callback => withDatabaseTransaction(callback),
     loadRows: key => loadRows(key),
-    normalizeDiscordUsername: value => normalizeDiscordUsername(value)
+    normalizeDiscordUsername: value => normalizeDiscordUsername(value),
+    onPeopleChanged: () => refereeFeature.pruneNominations()
 });
 const refereeFeature = createRefereeFeature({
     clubFeature,
+    dbAll: (...args) => dbAll(...args),
     dbGet: (...args) => dbGet(...args),
     dbRun: (...args) => dbRun(...args),
+    withDatabaseTransaction: callback => withDatabaseTransaction(callback),
     loadRows: key => loadRows(key),
     normalizeDiscordUsername: value => normalizeDiscordUsername(value)
 });
@@ -556,6 +559,7 @@ async function initPostgresDatabase() {
         await dbClient.query('ALTER TABLE trainers ADD COLUMN IF NOT EXISTS discord_id TEXT');
         await dbClient.query('ALTER TABLE referees ADD COLUMN IF NOT EXISTS suspended_until TEXT');
         await dbClient.query('ALTER TABLE referees ADD COLUMN IF NOT EXISTS registered_by TEXT');
+        await dbClient.query('ALTER TABLE referees ADD COLUMN IF NOT EXISTS roblox_id TEXT');
         // Výchozí hodnota se nastaví až po přidání, aby starší záznamy nedostaly dnešní datum.
         await dbClient.query('ALTER TABLE referees ADD COLUMN IF NOT EXISTS created_at TIMESTAMP');
         await dbClient.query('ALTER TABLE referees ALTER COLUMN created_at SET DEFAULT CURRENT_TIMESTAMP');
@@ -660,6 +664,7 @@ function initSqliteDatabase() {
         ensureDatabaseColumn('referees', 'discord_id', 'TEXT');
         ensureDatabaseColumn('referees', 'suspended_until', 'TEXT');
         ensureDatabaseColumn('referees', 'registered_by', 'TEXT');
+        ensureDatabaseColumn('referees', 'roblox_id', 'TEXT');
         ensureDatabaseColumn('teams', 'discord_emoji', 'TEXT');
         ensureDatabaseColumn('teams', 'discord_role_id', 'TEXT');
         ensureDatabaseColumn('teams', 'discord_server', 'TEXT');
@@ -1281,7 +1286,8 @@ function requireRoles(...roles) {
 
 // ZDE JE DEFINICE FUNKCE REQUIREMATCHEDITOR (která dříve chyběla):
 async function requireMatchEditor(req, res, next) {
-    const privilegedRoles = ['Admin', 'DK', 'Referee_Manager', 'Referee'];
+    // Rozhodčí a delegáti jen u zápasů, na které jsou nominovaní (níže).
+    const privilegedRoles = ['Admin', 'DK', 'Referee_Manager'];
     if (req.auth.roles.some(role => privilegedRoles.includes(role))) return next();
 
     let match;
@@ -1305,6 +1311,7 @@ async function requireMatchEditor(req, res, next) {
                     match.delegate === assignedReferee.roblox_nick;
                 if (isAssignedReferee || isAssignedDelegate) {
                     req.assignedOfficialMatch = true;
+                    req.assignedReferee = Boolean(isAssignedReferee);
                     req.matchRecord = match;
                     return next();
                 }
@@ -2151,6 +2158,8 @@ app.get('/api/account/roblox/callback', async (req, res) => {
             [robloxId, robloxNameKey(robloxUsername), discordId]);
         await dbRun('UPDATE discord_users SET roblox_id = ?, roblox_username = ?, roblox_avatar_url = ?, updated_at = CURRENT_TIMESTAMP WHERE discord_id = ?',
             [robloxId, robloxUsername, avatarUrl, discordId]);
+        await refereeFeature.accountLinked(robloxId, robloxUsername)
+            .catch(error => console.error('Přejmenování rozhodčího se nepodařilo:', error.message));
         // Údaje z Roblox OAuth se nesmí posílat na Discord, proto bez jména Roblox účtu.
         queueAuditEntry({ title: 'Propojen Roblox účet', actor: username });
         res.redirect(robloxResultUrl('linked', pending.returnTo));
@@ -2658,8 +2667,10 @@ app.get('/api/state', async (req, res) => {
         }));
 
         const canManageReferees = req.auth.roles.some(role => ['Admin', 'Referee_Manager'].includes(role));
+        const capos = JSON.parse(settings.get('bot_capos') || '[]');
         const referees = refereesRaw.map(r => ({
             ...toRefereeProfile(r, refereeMatchStats, req.auth.robloxUsername),
+            ...(canManageReferees ? { conflictTeamIds: refereeFeature.conflictTeamIds(r, trainersRaw, capos) } : {}),
             // Kdo a kdy licenci udělil vidí jen vedení.
             ...(canManageReferees ? { registeredBy: r.registered_by_name || null, registeredAt: r.created_at || null } : {})
         }));
@@ -2767,15 +2778,23 @@ app.get('/api/state', async (req, res) => {
             dateAdded: d.created_at
         }));
 
+        // Rozhodčí a delegáti nevidí interní údaje zápasů, na které nejsou nominovaní (ani nevedou hrající tým).
+        const viewer = robloxNameKey(req.auth.robloxUsername);
+        const limitedOfficial = req.auth.roles.some(role => ['Referee', 'Delegate'].includes(role)) &&
+            !req.auth.roles.some(role => ['Admin', 'DK', 'Referee_Manager'].includes(role));
+        const hiddenFromViewer = match => !req.auth.roles.length || (limitedOfficial &&
+            ![match.referee, match.delegate, match.fourthRef, match.var].some(name => name && robloxNameKey(name) === viewer) &&
+            ![match.homeTeamId, match.awayTeamId].some(id => req.auth.roles.includes(`Team_Manager_${id}`)));
+        for (const match of matches.filter(hiddenFromViewer)) {
+            Object.assign(match, {
+                recorder: null, delegateReview: null, delegateAlertRefMgr: false,
+                punishmentStatement: null, sendStatementToDK: false, checks: {}
+            });
+        }
+
         // Přihlásit se může kdokoliv: účtům bez role se neposílají interní údaje.
         if (!req.auth.roles.length) {
             for (const player of players) delete player.discordId;
-            for (const match of matches) {
-                Object.assign(match, {
-                    recorder: null, delegateReview: null, delegateAlertRefMgr: false,
-                    punishmentStatement: null, sendStatementToDK: false, checks: {}
-                });
-            }
         }
 
         const payload = {
@@ -3143,7 +3162,7 @@ app.get('/api/referees', requireRoles('Admin', 'Referee_Manager', 'DK', 'Delegat
 
 refereeFeature.registerRoutes(app, requireRoles);
 
-app.get('/api/matches', requireAnyRole, async (req, res) => {
+app.get('/api/matches', requireRoles('Admin', 'DK', 'Referee_Manager'), async (req, res) => {
     try {
         const rows = await loadMatchRows();
         res.json({ success: true, data: rows });
@@ -3220,8 +3239,18 @@ app.put('/api/matches/:id', requireMatchEditor, async (req, res) => {
         if (changedNomination && !roles.some(role => ['Admin', 'Referee_Manager'].includes(role))) {
             return res.status(403).json({ success: false, error: 'Nominace může upravovat pouze vedení ligy nebo vedení rozhodčích.' });
         }
-        const canSetOfficialState = roles.some(role => ['Admin', 'DK', 'Referee_Manager', 'Referee'].includes(role));
+        const canSetOfficialState = req.assignedReferee || roles.some(role => ['Admin', 'DK', 'Referee_Manager'].includes(role));
         const canSetReady = canSetOfficialState;
+        const nextMatch = {
+            home_team_id: m.homeTeamId ?? currentMatch.home_team_id,
+            away_team_id: m.awayTeamId ?? currentMatch.away_team_id,
+            match_date: m.matchDate ?? currentMatch.match_date
+        };
+        for (const [field, column] of nominationFields) {
+            if (!m[field] || m[field] === currentMatch[column]) continue;
+            const problem = await refereeFeature.nominationProblem(m[field], column, nextMatch);
+            if (problem) return res.status(400).json({ success: false, error: `${m[field]} nelze nominovat: ${problem}.` });
+        }
         if (m.isReady !== undefined && Boolean(m.isReady) !== Boolean(currentMatch.is_ready) && !canSetReady) {
             return res.status(403).json({ success: false, error: 'Zápis může připravit ke kontrole pouze rozhodčí.' });
         }
