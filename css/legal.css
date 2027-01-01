@@ -18,10 +18,7 @@ strong { color: #fff; }
 .legal-intro h1 { margin: 0 0 .5rem; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.15; font-weight: 900; color: #fff; }
 .legal-intro p { max-width: 38rem; margin: .4rem 0; }
 .legal-date, .legal-footer { color: #9096a3; font-size: .85rem; }
-.legal-body { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 3.5rem; }
-.legal-contents { position: sticky; top: 1.5rem; align-self: start; display: grid; gap: .6rem; font-size: .85rem; line-height: 1.4; }
-.legal-contents a { color: #9096a3; text-decoration: none; }
-.legal-contents a:hover { color: #aefb12; }
+.legal-body { max-width: 46rem; }
 .legal-body section { margin-bottom: 2.75rem; scroll-margin-top: 1.5rem; }
 .legal-body h2 { margin: 0 0 .75rem; font-size: 1.25rem; line-height: 1.3; font-weight: 700; color: #fff; }
 .legal-body p { margin: .75rem 0; }
@@ -34,7 +31,5 @@ strong { color: #fff; }
 .legal-footer { padding-top: 1.25rem; border-top: 1px solid #262a35; }
 .legal-footer nav { display: flex; flex-wrap: wrap; gap: 1.25rem; }
 @media (max-width: 760px) {
-    .legal-body { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
-    .legal-contents { position: static; }
     .legal-body dl div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
 }
