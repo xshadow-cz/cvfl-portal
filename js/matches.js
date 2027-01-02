@@ -745,9 +745,9 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
 
                 <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] flex flex-col gap-3">
                     <h4 class="font-bold text-[#05fda3] text-sm">Vyjádření k trestům</h4>
-                    <textarea id="referee-punishment-statement" placeholder="Napište podrobné vyjádření k trestům / událostem..." ${!canEditEverything || match.isLocked ? 'disabled' : ''} oninput="markUnsavedChanges()" class="w-full h-20 bg-[#0e1a4f] border border-[#1e307d] p-2 rounded text-white disabled:opacity-60 font-sans">${escapeTeamName(match.punishmentStatement || '')}</textarea>
+                    <textarea id="referee-punishment-statement" placeholder="Napište podrobné vyjádření k trestům / událostem..." ${!canEditEverything || match.isLocked ? 'disabled' : ''} oninput="markUnsavedChanges()" class="w-full min-h-[5rem] flex-1 bg-[#0e1a4f] border border-[#1e307d] p-2 rounded text-white disabled:opacity-60 font-sans">${escapeTeamName(match.punishmentStatement || '')}</textarea>
 
-                    <label class="mt-auto flex items-center gap-2 cursor-pointer text-white font-bold">
+                    <label class="flex items-center gap-2 cursor-pointer text-white font-bold">
                         <input type="checkbox" id="check-send-dk" ${match.sendStatementToDK ? 'checked' : ''} ${!canEditEverything || match.isLocked ? 'disabled' : ''} onchange="toggleSendToDK(${match.id}, this.checked)" class="accent-[#f33332]">
                         Odeslat zprávu k DK
                     </label>
