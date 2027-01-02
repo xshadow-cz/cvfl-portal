@@ -21,6 +21,7 @@ const pageNames = {
     '/admin': 'Administrace',
     '/majitele': 'Majitelé',
     '/dresy': 'Dresy',
+    '/finance': 'Finance',
     '/statistiky-hracu': 'Statistiky hráčů'
 };
 

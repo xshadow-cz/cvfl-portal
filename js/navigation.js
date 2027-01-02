@@ -15,6 +15,7 @@ import { renderAdmin } from './admin.js';
 import { renderOwners } from './owners.js';
 import { renderBlacklist } from './blacklist.js';
 import { renderKits } from './kits.js';
+import { renderFinance } from './finance.js';
 import { renderClub, updateClubNavigation } from './club.js';
 
 const tabPaths = {
@@ -32,7 +33,8 @@ const tabPaths = {
     admin: '/admin',
     owners: '/majitele',
     blacklist: '/blacklist',
-    kits: '/dresy'
+    kits: '/dresy',
+    finance: '/finance'
 };
 
 const pathTabs = Object.fromEntries(
@@ -78,6 +80,7 @@ export function getTabFromPath(pathname) {
         if (normalizedPath === tabPaths.owners) return 'owners';
         if (normalizedPath === tabPaths.blacklist) return 'blacklist';
         if (normalizedPath === tabPaths.kits) return 'kits';
+        if (normalizedPath === tabPaths.finance) return 'finance';
         return isTeamPath ? 'teams' : 'admin';
     }
     if (isKomiseSite()) return 'disciplinary';
@@ -111,7 +114,7 @@ function canAccessTab(tabId) {
     }
     if (tabId === 'referee-admin') return isRozhodciSite() && roles.some(role => REFEREE_MANAGEMENT_ROLES.includes(role));
     if (tabId === 'disciplinary') return roles.includes('Admin') || roles.includes('DK');
-    if (['admin', 'owners', 'blacklist', 'kits'].includes(tabId)) return roles.includes('Admin');
+    if (['admin', 'owners', 'blacklist', 'kits', 'finance'].includes(tabId)) return roles.includes('Admin');
     return false;
 }
 
@@ -132,6 +135,10 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         window.location.assign('https://admin.cvfl.cz/dresy');
         return false;
     }
+    if (isPortalSite() && tabId === 'finance') {
+        window.location.assign('https://admin.cvfl.cz/finance');
+        return false;
+    }
     if (isPortalSite() && tabId === 'disciplinary') {
         window.location.assign('https://komise.cvfl.cz/');
         return false;
@@ -149,8 +156,8 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     if (isRozhodciSite() && !['matches', 'referees', 'referee-admin'].includes(tabId)) {
         tabId = 'matches';
     }
-    // Web administrace má jen záložky Admin, Týmy, Majitelé, Blacklist a Dresy.
-    if (isAdminSite() && !['admin', 'teams', 'owners', 'blacklist', 'kits'].includes(tabId)) {
+    // Web administrace má jen záložky Admin, Týmy, Majitelé, Blacklist, Dresy a Finance.
+    if (isAdminSite() && !['admin', 'teams', 'owners', 'blacklist', 'kits', 'finance'].includes(tabId)) {
         tabId = 'admin';
     }
     if (isKomiseSite() && tabId !== 'disciplinary') {
@@ -166,7 +173,8 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
             admin: 'Administrace',
             owners: 'Majitelé',
             blacklist: 'Blacklist',
-            kits: 'Dresy'
+            kits: 'Dresy',
+            finance: 'Finance'
         };
         showToast(
             `K sekci ${sectionNames[tabId] || 'portálu'} nemáte přidělený přístup.`,
@@ -216,7 +224,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         }
     }
 
-    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'honours', 'store', 'referees', 'referee-admin', 'disciplinary', 'admin', 'owners', 'blacklist', 'kits', 'player', 'match'].forEach(tab => {
+    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'honours', 'store', 'referees', 'referee-admin', 'disciplinary', 'admin', 'owners', 'blacklist', 'kits', 'finance', 'player', 'match'].forEach(tab => {
         const el = document.getElementById(`tab-${tab}`);
         const navItems = [document.getElementById(`nav-${tab}`), document.getElementById(`bottom-nav-${tab}`)];
         if (el) el.classList.add('hidden');
@@ -258,6 +266,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     if (tabId === 'owners') renderOwners();
     if (tabId === 'blacklist') renderBlacklist();
     if (tabId === 'kits') renderKits();
+    if (tabId === 'finance') renderFinance();
     // Po kliknutí na tlačítko nebo odkaz se stránka vždy otevře od začátku
     window.scrollTo({ top: 0, behavior: 'instant' });
     return true;
@@ -277,6 +286,7 @@ export function setupSectionNavigation() {
         document.getElementById('nav-owners')?.classList.remove('hidden');
         document.getElementById('nav-blacklist')?.classList.remove('hidden');
         document.getElementById('nav-kits')?.classList.remove('hidden');
+        document.getElementById('nav-finance')?.classList.remove('hidden');
         return;
     }
     if (!isRozhodciSite()) {

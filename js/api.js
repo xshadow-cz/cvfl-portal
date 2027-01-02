@@ -298,6 +298,7 @@ function applyStateData(data) {
     state.managerRequests = data.managerRequests || [];
     state.blacklist = data.blacklist || [];
     state.kits = data.kits || [];
+    state.finance = data.finance || [];
     state.refereeRoleCheck = data.refereeRoleCheck || null;
     if (data.competitionVisibility && typeof data.competitionVisibility === 'object') {
         state.competitionVisibility = {
@@ -585,6 +586,10 @@ export async function apiDecideKit(teamId, slot, decision, body) {
 
 export async function apiDeleteKit(teamId, slot, version) {
     return await requestJSON(`/admin/kits/${teamId}/${slot}/${encodeURIComponent(version)}`, { method: 'DELETE' });
+}
+
+export async function apiFinance(path, body) {
+    return await requestJSON(`/finance${path}`, { method: 'POST', body: JSON.stringify(body) });
 }
 
 export async function apiSetMaintenance(enabled, notice = state.maintenanceNotice) {

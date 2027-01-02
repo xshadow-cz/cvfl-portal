@@ -13,6 +13,7 @@ import {
 import {
     KIT_SLOTS, findKit, clothingSlot, kitImages, fillClothing, copyButtons, catalogLink, catalogLinks
 } from './kits.js';
+import { clubFinanceMarkup } from './finance.js';
 
 const MAX_MANAGERS = 3;
 const STATUS = {
@@ -295,7 +296,7 @@ function emptyState() {
         </div>`;
 }
 
-// Obsah mají zatím jen Funkcionáři, Dresy a Discord server, ostatní podstránky jsou prázdné.
+// Obsah mají zatím jen Funkcionáři, Finance, Dresy a Discord server, ostatní podstránky jsou prázdné.
 function pageContent(team, people, isOwner) {
     if (page === 'funkcionari') {
         return `
@@ -305,6 +306,7 @@ function pageContent(team, people, isOwner) {
         </div>`;
     }
     if (page === 'dresy') return kitsPage(team);
+    if (page === 'finance') return clubFinanceMarkup(team.id);
     return page === 'discord' ? discordCard(team, isOwner) : '';
 }
 

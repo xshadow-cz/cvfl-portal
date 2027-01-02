@@ -17,6 +17,7 @@ export const state = {
     managerRequests: [],
     blacklist: [],
     kits: [],
+    finance: [],
     refereeRoleCheck: null,
     refereeCount: 0,
     competitionVisibility: {

@@ -14,6 +14,7 @@ const { isDeepStrictEqual } = require('util');
 require('dotenv').config();
 const { createClubFeature, INVITE_PATTERN } = require('./lib/club-routes');
 const { createKitFeature, KIT_SLOTS } = require('./lib/kit-routes');
+const { createFinanceFeature } = require('./lib/finance-routes');
 const { createAdminNotifier } = require('./lib/admin-notify');
 const { createRefereeFeature } = require('./lib/referee-routes');
 const { createBlacklist, findIn } = require('./lib/blacklist');
@@ -87,6 +88,7 @@ const refereeFeature = createRefereeFeature({
     normalizeDiscordUsername: value => normalizeDiscordUsername(value)
 });
 
+const financeFeature = createFinanceFeature({ dbRun, dbGet, loadRows, withDatabaseTransaction });
 const kitFeature = createKitFeature({
     adminNotices,
     dbRun: (...args) => dbRun(...args),
@@ -161,6 +163,7 @@ app.get([
     '/majitele',
     '/blacklist',
     '/dresy',
+    '/finance',
     '/muj-klub',
     '/kariera',
     '/oceneni',
@@ -285,7 +288,7 @@ const queryCache = new Map();
 const dirtyMatchIds = new Set();
 // Tabulky, které databáze změní sama při mazání (ON DELETE CASCADE / SET NULL).
 const DELETE_CASCADES = {
-    teams: ['players', 'trainers', 'matches', 'suspensions', 'suspension_served_matches', 'points_deductions'],
+    teams: ['players', 'trainers', 'matches', 'suspensions', 'suspension_served_matches', 'points_deductions', 'budget_transactions'],
     players: ['suspensions', 'suspension_served_matches'],
     matches: ['suspension_served_matches'],
     suspensions: ['suspension_served_matches'],
@@ -352,7 +355,7 @@ async function executeWrite(sql, params, transactionClient) {
         let pgSql = sql.replace(/\?/g, () => `$${paramIndex++}`)
                        .replace(/datetime\('now'\)/gi, 'CURRENT_TIMESTAMP');
 
-        const tablesWithId = ['teams', 'players', 'referees', 'trainers', 'matches', 'suspensions', 'points_deductions', 'dk_audit_logs', 'audit_logs'];
+        const tablesWithId = ['teams', 'players', 'referees', 'trainers', 'matches', 'suspensions', 'points_deductions', 'dk_audit_logs', 'audit_logs', 'budget_transactions'];
         const isInsert = /^\s*INSERT\s+INTO\s+([a-z_]+)/i.exec(pgSql);
 
         if (isInsert && tablesWithId.includes(isInsert[1].toLowerCase()) && !/RETURNING/i.test(pgSql)) {
@@ -534,6 +537,15 @@ async function initPostgresDatabase() {
                 reason TEXT NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS budget_transactions (
+                id SERIAL PRIMARY KEY,
+                team_id INT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+                type TEXT NOT NULL,
+                amount INT NOT NULL,
+                reason TEXT NOT NULL,
+                actor TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS dk_audit_logs (
                 id SERIAL PRIMARY KEY,
                 time TEXT NOT NULL,
@@ -641,6 +653,7 @@ async function initPostgresDatabase() {
         clubFeature.startRoleChecks();
         refereeFeature.start();
         clubFeature.seedTeamDefaults().catch(error => console.error('Výchozí údaje týmů se nepodařilo doplnit:', error.message));
+        financeFeature.seed().catch(error => console.error('Výchozí rozpočty se nepodařilo zapsat:', error.message));
     } catch (err) {
         console.error('❌ Chyba při inicializaci Supabase databáze:', err.message);
     }
@@ -717,6 +730,7 @@ function initSqliteDatabase() {
         clubFeature.startRoleChecks();
         refereeFeature.start();
         clubFeature.seedTeamDefaults().catch(error => console.error('Výchozí údaje týmů se nepodařilo doplnit:', error.message));
+        financeFeature.seed().catch(error => console.error('Výchozí rozpočty se nepodařilo zapsat:', error.message));
     } catch (migrationError) {
         console.error('❌ Nepodařilo se aktualizovat schéma SQLite databáze:', migrationError.message);
     }
@@ -1807,6 +1821,14 @@ const AUDIT_ROUTES = [
     ['POST', /^\/api\/admin\/kits\/(\d+)\/(\w+)\/reject$/, (body, [, id, slot]) => [
         `Zamítnut ${KIT_SLOTS[slot] || ''} dres týmu „${teamName(id)}“`, auditText(body.reason, 300)
     ]],
+    ['POST', /^\/api\/finance\/(\d+)\/adjust$/, (body, [, id]) => [
+        `${body.amount < 0 ? 'Odebrány' : 'Přidány'} peníze týmu „${teamName(id)}“: ${auditText(body.amount, 12)} TF`, auditText(body.reason, 300)
+    ]],
+    ['POST', /^\/api\/finance\/(\d+)\/fine$/, (body, [, id]) => [
+        `Pokuta týmu „${teamName(id)}“: ${auditText(body.amount, 12)} TF`, auditText(body.reason, 300)
+    ]],
+    ['POST', /^\/api\/finance\/(\d+)\/reset-net$/, (body, [, id]) => [`Vynulována sezónní bilance týmu „${teamName(id)}“`]],
+    ['POST', /^\/api\/finance\/reset-net$/, () => ['Vynulována sezónní bilance všech týmů']],
     ['POST', /^\/api\/stadiums$/, body => [`Přidán stadion „${auditText(body.name)}“`]],
     ['DELETE', /^\/api\/stadiums\/(\d+)$/, (body, [, id]) => [`Odebrán stadion (ID ${id})`]],
     ['POST', /^\/api\/referees$/, body => [
@@ -2436,7 +2458,8 @@ const STATE_QUERIES = {
         LEFT JOIN teams ON teams.id = points_deductions.team_id
         ORDER BY points_deductions.id DESC
     `)],
-    settingsRaw: [['site_settings'], () => dbAll('SELECT key, value FROM site_settings')]
+    settingsRaw: [['site_settings'], () => dbAll('SELECT key, value FROM site_settings')],
+    financeRaw: [['budget_transactions'], () => dbAll('SELECT * FROM budget_transactions ORDER BY id ASC')]
 };
 
 function loadRows(key) {
@@ -2684,7 +2707,7 @@ app.get('/api/state', async (req, res) => {
     try {
         const {
             teamsRaw, stadiumsRaw, playersRaw, trainersRaw, refereesRaw, allMatchesRaw,
-            suspensionsRaw, servedRaw, deductionsRaw, settingsRaw
+            suspensionsRaw, servedRaw, deductionsRaw, settingsRaw, financeRaw
         } = await loadStateSnapshot();
         const matchesRaw = allMatchesRaw;
         const refereeMatchStats = buildRefereeMatchStats(allMatchesRaw);
@@ -2907,6 +2930,7 @@ app.get('/api/state', async (req, res) => {
                 : null,
             managerRequests: clubFeature.requestsFor(req.auth, settings, trainersRaw),
             kits: kitFeature.kitsFor(req.auth, settings, teamsRaw, trainersRaw),
+            finance: financeFeature.financeFor(req.auth, financeRaw, teamsRaw),
             blacklist: req.auth.roles.includes('Admin') ? await blacklist.listFor() : [],
             refereeRoleCheck: req.auth.roles.some(role => ['Admin', 'Referee_Manager', 'DK'].includes(role)) && settings.has('referee_role_check')
                 ? JSON.parse(settings.get('referee_role_check'))
@@ -2981,6 +3005,7 @@ app.put('/api/maintenance', requireRoles('Admin'), async (req, res) => {
 
 clubFeature.registerRoutes(app, requireRoles);
 kitFeature.registerRoutes(app, requireRoles);
+financeFeature.registerRoutes(app, requireRoles);
 
 app.get('/api/stadium-images', requireRoles('Admin'), (req, res) => {
     try {

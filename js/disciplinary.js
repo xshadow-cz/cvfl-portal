@@ -13,6 +13,7 @@ import {
 import { getTeamProfileLinkMarkup, getTeamNameMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { isKomiseSite } from './navigation.js';
 import { getMatchStatusLabel } from './match-status.js';
+import { renderFines } from './finance.js';
 
 // Disciplinární záznamy se neukládají ani nezobrazují v portálu; server je odešle do Discord webhooku.
 export function logDKAction(type, target, details) {
@@ -36,6 +37,7 @@ async function saveDeductionAudit(type, target, details) {
 
 export function renderDisciplinary() {
     renderFanIssueReports();
+    renderFines();
     const body = document.getElementById('suspensions-table-body');
     const canManageDK = hasRole('Admin', 'DK');
 
