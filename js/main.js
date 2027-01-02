@@ -101,8 +101,6 @@ import {
     onCardTimeChange,
     renderCardForm,
     submitCard,
-    closeMatchProtocolWithCheck,
-    closeMatchProtocolWithoutSave,
     markUnsavedChanges,
     saveDelegateReview,
     saveMatchProtocol
@@ -405,8 +403,6 @@ Object.assign(window, {
     onCardTimeChange,
     renderCardForm,
     submitCard,
-    closeMatchProtocolWithCheck,
-    closeMatchProtocolWithoutSave,
     markUnsavedChanges,
     saveDelegateReview,
     saveMatchProtocol,

@@ -304,7 +304,6 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                     <span class="px-3 py-1 bg-amber-500/20 text-amber-400 border border-amber-500/30 text-xs font-bold rounded-lg">
                         Stav: ${match.isLocked ? 'Uzamčeno' : getMatchStatusLabel(match.status)}
                     </span>
-                    <button onclick="closeMatchProtocolWithCheck(${match.id})" class="text-gray-400 hover:text-white ml-2 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
                 </div>
             </div>
             ${teamMgrNotice}
@@ -817,16 +816,12 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
             </div>
         </div>
 
-        <!-- TLAČÍTKO OPUSŤENÍ VÝHRADNĚ DOLE -->
-        <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-[#1e307d]">
-            <button onclick="closeMatchProtocolWithCheck(${match.id})" class="px-4 py-2 bg-[#f33332]/20 hover:bg-[#f33332] text-[#f33332] hover:text-white font-bold text-xs rounded-xl border border-[#f33332]/40 transition">
-                <i class="fa-solid fa-xmark mr-1"></i> Opuštění Bez Uložení
-            </button>
-            ${((canEditHome || canEditAway)) && !match.isLocked ? `
+        ${(canEditHome || canEditAway) && !match.isLocked ? `
+        <div class="flex justify-end pt-3 border-t border-[#1e307d]">
             <button onclick="saveMatchProtocol(${match.id})" class="px-6 py-2.5 bg-[#aefb12] hover:bg-opacity-90 text-[#13236b] font-black text-xs rounded-xl shadow-lg transition">
                 <i class="fa-solid fa-floppy-disk mr-1"></i> Uložit Zápas
-            </button>` : ''}
-        </div>
+            </button>
+        </div>` : ''}
     `;
     fillClothing(modalContent);
 
@@ -2239,30 +2234,6 @@ export function submitCard(matchId) {
     switchFISTab('vylouceni');
 }
 
-// ==================== ZAVŘENÍ PROTOKOLU S KONTROLOU NEULOŽENÝCH ZMĚN ====================
-
-export function closeMatchProtocolWithCheck(matchId) {
-    if (state.unsavedChangesGuard && !window.confirm(
-        'Zápis obsahuje neuložené změny. Opravdu ho chcete zavřít bez uložení?'
-    )) return;
-
-    const matchIndex = matchesData.findIndex(item => item.id === matchId);
-    if (state.unsavedChangesGuard && matchIndex !== -1 &&
-        state.matchProtocolSnapshotId === matchId && state.matchProtocolSnapshot) {
-        matchesData[matchIndex] = JSON.parse(JSON.stringify(state.matchProtocolSnapshot));
-        showToast('Zápis byl opuštěn a neuložené změny byly zrušeny.');
-    }
-    state.unsavedChangesGuard = false;
-    state.matchProtocolSnapshot = null;
-    state.matchProtocolSnapshotId = null;
-    closeSpecificModal('modal-match-protocol');
-    window.switchTab(state.activeTab === 'club' ? 'club' : 'matches', { updateHistory: false });
-}
-
-export function closeMatchProtocolWithoutSave(matchId) {
-    closeMatchProtocolWithCheck(matchId);
-}
-
 export function markUnsavedChanges() {
     state.unsavedChangesGuard = true;
 }
@@ -2410,8 +2381,6 @@ Object.assign(window, {
     onCompetitionFilterChange,
     renderMatches,
     openMatchProtocol,
-    closeMatchProtocolWithCheck,
-    closeMatchProtocolWithoutSave,
     switchFISTab,
     updateMatchDetails,
     updatePeriodChecks,
