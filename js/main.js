@@ -201,6 +201,7 @@ import {
 
 import { renderOwners } from './owners.js';
 import { renderBlacklist } from './blacklist.js';
+import { renderKits } from './kits.js';
 import { renderClub, updateClubNavigation } from './club.js';
 
 import {
@@ -580,7 +581,6 @@ function renderActiveSectionAfterSync() {
         case 'teams':
             renderTeams();
             break;
-        case 'club':
         case 'career':
         case 'honours':
         case 'store':
@@ -602,6 +602,9 @@ function renderActiveSectionAfterSync() {
             break;
         case 'owners':
             renderOwners();
+            break;
+        case 'kits':
+            renderKits();
             break;
         case 'club':
             updateClubNavigation();
@@ -853,6 +856,7 @@ async function initializeApp() {
         document.getElementById('tab-admin')?.remove();
         document.getElementById('tab-owners')?.remove();
         document.getElementById('tab-blacklist')?.remove();
+        document.getElementById('tab-kits')?.remove();
         document.getElementById('tab-disciplinary')?.remove();
         document.getElementById('nav-matches')?.remove();
         document.getElementById('bottom-nav-matches')?.remove();
@@ -867,6 +871,7 @@ async function initializeApp() {
         document.getElementById('nav-admin')?.remove();
         document.getElementById('nav-owners')?.remove();
         document.getElementById('nav-blacklist')?.remove();
+        document.getElementById('nav-kits')?.remove();
         document.getElementById('bottom-nav-admin')?.remove();
     }
     authGate.classList.remove('hidden');

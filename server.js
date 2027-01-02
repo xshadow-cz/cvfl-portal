@@ -13,6 +13,7 @@ const path = require('path');
 const { isDeepStrictEqual } = require('util');
 require('dotenv').config();
 const { createClubFeature, INVITE_PATTERN } = require('./lib/club-routes');
+const { createKitFeature, KIT_SLOTS } = require('./lib/kit-routes');
 const { createRefereeFeature } = require('./lib/referee-routes');
 const { createBlacklist, findIn } = require('./lib/blacklist');
 
@@ -77,6 +78,11 @@ const refereeFeature = createRefereeFeature({
     withDatabaseTransaction: callback => withDatabaseTransaction(callback),
     loadRows: key => loadRows(key),
     normalizeDiscordUsername: value => normalizeDiscordUsername(value)
+});
+
+const kitFeature = createKitFeature({
+    dbRun: (...args) => dbRun(...args),
+    loadRows: key => loadRows(key)
 });
 
 const allowedOrigins = [
@@ -146,6 +152,7 @@ app.get([
     '/tymy',
     '/majitele',
     '/blacklist',
+    '/dresy',
     '/muj-klub',
     '/kariera',
     '/oceneni',
@@ -1779,6 +1786,18 @@ const AUDIT_ROUTES = [
     ['POST', /^\/api\/admin\/manager-requests\/([^/]+)\/reject$/, body => ['Zamítnuta žádost o trenéra', auditText(body.reason, 300)]],
     ['DELETE', /^\/api\/club\/(\d+)\/managers\/(\d+)$/, (body, [, id]) => [`Majitel odvolal trenéra týmu „${teamName(id)}“`]],
     ['PUT', /^\/api\/club\/(\d+)\/discord$/, (body, [, id]) => [`Upraven Discord klubu „${teamName(id)}“`, auditText(body.link)]],
+    ['PUT', /^\/api\/club\/(\d+)\/kits\/(\w+)$/, (body, [, id, slot]) => [
+        `Tým „${teamName(id)}“ poslal ${KIT_SLOTS[slot] || ''} dres ke schválení`, `ID trička ${auditText(body.assetId, 20)}`
+    ]],
+    ['DELETE', /^\/api\/club\/(\d+)\/kits\/(\w+)\/(\d+)$/, (body, [, id, slot, assetId]) => [
+        `Tým „${teamName(id)}“ odstranil ${KIT_SLOTS[slot] || ''} dres`, `ID trička ${assetId}`
+    ]],
+    ['POST', /^\/api\/admin\/kits\/(\d+)\/(\w+)\/approve$/, (body, [, id, slot]) => [
+        `Schválen ${KIT_SLOTS[slot] || ''} dres týmu „${teamName(id)}“`, `ID trička ${auditText(body.assetId, 20)}`
+    ]],
+    ['POST', /^\/api\/admin\/kits\/(\d+)\/(\w+)\/reject$/, (body, [, id, slot]) => [
+        `Zamítnut ${KIT_SLOTS[slot] || ''} dres týmu „${teamName(id)}“`, `ID trička ${auditText(body.assetId, 20)} · ${auditText(body.reason, 300)}`
+    ]],
     ['POST', /^\/api\/stadiums$/, body => [`Přidán stadion „${auditText(body.name)}“`]],
     ['DELETE', /^\/api\/stadiums\/(\d+)$/, (body, [, id]) => [`Odebrán stadion (ID ${id})`]],
     ['POST', /^\/api\/referees$/, body => [
@@ -2878,6 +2897,7 @@ app.get('/api/state', async (req, res) => {
                 ? JSON.parse(settings.get('role_check'))
                 : null,
             managerRequests: clubFeature.requestsFor(req.auth, settings, trainersRaw),
+            kits: kitFeature.kitsFor(req.auth, settings, teamsRaw, trainersRaw),
             blacklist: req.auth.roles.includes('Admin') ? await blacklist.listFor() : [],
             refereeRoleCheck: req.auth.roles.some(role => ['Admin', 'Referee_Manager', 'DK'].includes(role)) && settings.has('referee_role_check')
                 ? JSON.parse(settings.get('referee_role_check'))
@@ -2951,6 +2971,7 @@ app.put('/api/maintenance', requireRoles('Admin'), async (req, res) => {
 });
 
 clubFeature.registerRoutes(app, requireRoles);
+kitFeature.registerRoutes(app, requireRoles);
 
 app.get('/api/stadium-images', requireRoles('Admin'), (req, res) => {
     try {

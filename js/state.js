@@ -16,6 +16,7 @@ export const state = {
     roleCheck: null,
     managerRequests: [],
     blacklist: [],
+    kits: [],
     refereeRoleCheck: null,
     refereeCount: 0,
     competitionVisibility: {

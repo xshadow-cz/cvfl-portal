@@ -20,6 +20,7 @@ const pageNames = {
     '/komise': 'Disciplinárka',
     '/admin': 'Administrace',
     '/majitele': 'Majitelé',
+    '/dresy': 'Dresy',
     '/statistiky-hracu': 'Statistiky hráčů'
 };
 

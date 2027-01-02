@@ -6,7 +6,11 @@ import { state, teamsData, playersData, trainersData } from './state.js';
 import { openConfirmModal, showToast } from './ui.js';
 import { getCompetitionLogoMarkup } from './competitions.js';
 import { getTeamColor, getTeamLogoMarkup, escapeTeamName as escapeHtml } from './team-logo.js';
-import { apiAppointManager, apiSackManager, apiSetClubDiscord, apiGetRobloxAvatarByName, loadInitialStateFromAPI } from './api.js';
+import {
+    apiAppointManager, apiSackManager, apiSetClubDiscord, apiGetRobloxAvatarByName, loadInitialStateFromAPI,
+    apiGetShirt, apiSubmitKit, apiRemoveKit
+} from './api.js';
+import { KIT_SLOTS, findKit, shirtSlot, fillShirts, fillShirt, copyButton, copyAssetId, catalogLink } from './kits.js';
 
 const MAX_MANAGERS = 3;
 const STATUS = {
@@ -42,6 +46,7 @@ const nameKey = value => String(value || '').trim().toLowerCase();
 // Avatary podle Roblox jména; dotaz na každé jméno jde jen jednou.
 const avatarRequests = new Map();
 let previewTimer = null;
+const kitTimers = new Map();
 
 const avatarSlot = (name, extra = '') => `
     <span data-avatar="${escapeHtml(name)}" class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white text-gray-500 ${extra}"><i class="fa-solid fa-user"></i></span>`;
@@ -174,6 +179,92 @@ function discordCard(team, isOwner) {
     return card('fa-brands fa-discord', 'Discord klubu', join + edit);
 }
 
+// ID trička z čísla nebo z celé adresy z Roblox katalogu.
+const parseShirtId = value => /^\s*(?:https?:\/\/\S*?\/(?:catalog|library)\/)?(\d{4,20})(?:[/?#]\S*)?\s*$/.exec(value || '')?.[1] || '';
+
+const removeButton = (slot, assetId, label) => `
+    <button type="button" data-action="kit-remove" data-slot="${slot}" data-id="${escapeHtml(assetId)}" ${busy ? 'disabled' : ''} class="text-xs font-bold text-gray-500 hover:text-red-400 disabled:opacity-50">${label}</button>`;
+
+const badge = (text, style) => `<span class="shrink-0 rounded-full px-2 py-1 text-xs font-bold ${style}">${text}</span>`;
+
+// Žádost vedle schváleného dresu: čekající nebo zamítnutá náhrada.
+function kitRequest(slot, request, replaces) {
+    const pending = request.status === 'pending';
+    return `
+        <div class="space-y-2 rounded-xl border p-3 ${pending ? 'border-amber-400/30 bg-amber-400/5' : 'border-red-500/30 bg-red-500/5'}">
+            <div class="flex items-center gap-3">
+                ${replaces ? shirtSlot(request.assetId, 'w-16 shrink-0') : ''}
+                <p class="min-w-0 text-xs ${pending ? 'text-amber-200' : 'text-red-300'}">
+                    <b>${pending ? (replaces ? 'Nový dres čeká na schválení' : 'Čeká na schválení vedením ligy') : 'Zamítnuto'}</b>
+                    <span class="block truncate text-gray-400">ID ${escapeHtml(request.assetId)}</span>
+                </p>
+            </div>
+            ${request.reason ? `<p class="text-xs text-gray-300">Důvod: ${escapeHtml(request.reason)}</p>` : ''}
+            ${removeButton(slot, request.assetId, pending ? 'Stáhnout žádost' : 'Skrýt')}
+        </div>`;
+}
+
+function kitCard(teamId, slot, label) {
+    const { approved, request } = findKit(teamId, slot) || {};
+    // Velký náhled ukazuje platný dres, a dokud žádný není, ten čekající.
+    const shown = approved || (request?.status === 'pending' ? request : null);
+    const status = approved ? badge('Schváleno', 'bg-emerald-400/15 text-emerald-300')
+        : request ? badge(...(request.status === 'pending' ? STATUS.pending : STATUS.rejected))
+            : badge('Chybí', 'bg-white/5 text-gray-400');
+    const field = `kit_${slot}`;
+    const typed = parseShirtId(form[field]);
+    return `
+        <section class="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#0d0f13] p-4">
+            <header class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-black uppercase tracking-wider text-white">${label}</h3>
+                ${status}
+            </header>
+            ${shirtSlot(shown?.assetId, `w-full ${shown ? '' : 'border border-dashed border-white/10'}`)}
+            ${shown ? `<div>${catalogLink(shown)}</div>` : ''}
+            ${approved ? `${copyButton(approved.assetId)}${removeButton(slot, approved.assetId, 'Odstranit dres')}` : ''}
+            ${request ? kitRequest(slot, request, Boolean(approved)) : ''}
+            <div class="mt-auto space-y-2 border-t border-white/10 pt-3">
+                ${input(field, approved ? 'ID nového trička' : 'ID trička nebo odkaz', 'maxlength="200" data-kit-input="' + slot + '"')}
+                <div data-kit-preview="${slot}" class="space-y-2">${typed ? '' : '<p class="text-xs text-gray-500">Po zadání ID se ukáže náhled.</p>'}</div>
+            </div>
+        </section>`;
+}
+
+function kitsPage(teamId) {
+    return `
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            ${KIT_SLOTS.map(([slot, label]) => kitCard(teamId, slot, label)).join('')}
+        </div>
+        <p class="text-xs text-gray-500">Zadejte ID trička (Shirt) z Roblox katalogu. Nový dres platí až po schválení vedením ligy, do té doby zůstává ten dosavadní.</p>`;
+}
+
+// Náhled rozepsaného ID: ověří tričko a nabídne odeslání.
+async function showKitPreview(panel, slot) {
+    const box = panel.querySelector(`[data-kit-preview="${slot}"]`);
+    const value = form[`kit_${slot}`] || '';
+    const assetId = parseShirtId(value);
+    if (!box) return;
+    const hint = (text, style = 'text-gray-500') => { box.innerHTML = `<p class="text-xs ${style}">${escapeHtml(text)}</p>`; };
+    if (!value.trim()) return hint('Po zadání ID se ukáže náhled.');
+    if (!assetId) return hint('Zadejte číselné ID nebo odkaz na tričko.', 'text-red-300');
+    hint('Načítám náhled…');
+    // Mezitím se mohlo napsat jiné ID nebo překreslit stránka.
+    const current = () => box.isConnected && parseShirtId(form[`kit_${slot}`]) === assetId;
+    try {
+        const shirt = await apiGetShirt(assetId);
+        if (!current()) return;
+        box.innerHTML = `
+            ${shirtSlot('', 'w-full')}
+            <div>${catalogLink({ ...shirt, assetId })}</div>
+            ${button('kit-submit', 'Odeslat ke schválení', `data-slot="${slot}" style="width:100%"`)}`;
+        const preview = box.querySelector('[data-shirt]');
+        preview.dataset.shirt = assetId;
+        fillShirt(preview);
+    } catch (error) {
+        if (current()) hint(error.message, 'text-red-300');
+    }
+}
+
 // Text pro ty, kdo žádný klub nevedou.
 function emptyState() {
     const name = nameKey(state.currentUser?.robloxUsername);
@@ -200,7 +291,7 @@ function emptyState() {
         </div>`;
 }
 
-// Obsah mají zatím jen Funkcionáři a Discord server, ostatní podstránky jsou prázdné.
+// Obsah mají zatím jen Funkcionáři, Dresy a Discord server, ostatní podstránky jsou prázdné.
 function pageContent(team, people, isOwner) {
     if (page === 'funkcionari') {
         return `
@@ -209,6 +300,7 @@ function pageContent(team, people, isOwner) {
             ${managersCard(team.id, people, isOwner)}
         </div>`;
     }
+    if (page === 'dresy') return kitsPage(team.id);
     return page === 'discord' ? discordCard(team, isOwner) : '';
 }
 
@@ -251,6 +343,10 @@ function draw(panel) {
         </nav>
         ${pageContent(team, people, isOwner)}`;
     panel.querySelectorAll('[data-avatar]').forEach(fillAvatar);
+    fillShirts(panel);
+    if (page === 'dresy') {
+        KIT_SLOTS.filter(([slot]) => form[`kit_${slot}`]).forEach(([slot]) => showKitPreview(panel, slot));
+    }
 }
 
 async function run(panel, action, successMessage, onSuccess) {
@@ -275,6 +371,11 @@ function bind(panel) {
     panel.addEventListener('input', event => {
         const { field } = event.target.dataset;
         if (field) form[field] = event.target.value;
+        const { kitInput } = event.target.dataset;
+        if (kitInput) {
+            clearTimeout(kitTimers.get(kitInput));
+            kitTimers.set(kitInput, setTimeout(() => showKitPreview(panel, kitInput), 600));
+        }
         if (field === 'robloxNick') {
             // Náhled avatara až po dopsání, ať se neptá na každé písmeno.
             clearTimeout(previewTimer);
@@ -288,6 +389,11 @@ function bind(panel) {
         }
     });
     panel.addEventListener('click', event => {
+        const copy = event.target.closest('button[data-copy]');
+        if (copy) {
+            copyAssetId(copy.dataset.copy);
+            return;
+        }
         const target = event.target.closest('button[data-action]');
         if (!target) return;
         const { action, id } = target.dataset;
@@ -318,6 +424,18 @@ function bind(panel) {
             if (!person) return;
             openConfirmModal('Odvolat trenéra?', `${person.robloxNick} přijde o funkci i o role na Discordu a Robloxu.`,
                 () => run(panel, () => apiSackManager(teamId, person.id), 'Trenér byl odvolán.'), false);
+        } else if (action === 'kit-submit') {
+            const { slot } = target.dataset;
+            const assetId = parseShirtId(form[`kit_${slot}`]);
+            if (!assetId) return;
+            run(panel, () => apiSubmitKit(teamId, slot, assetId), 'Dres byl odeslán ke schválení.', () => {
+                delete form[`kit_${slot}`];
+            });
+        } else if (action === 'kit-remove') {
+            const { slot } = target.dataset;
+            const remove = () => run(panel, () => apiRemoveKit(teamId, slot, id), 'Hotovo.');
+            if (findKit(teamId, slot)?.approved?.assetId !== id) remove();
+            else openConfirmModal('Odstranit schválený dres?', 'Nový dres bude muset vedení ligy znovu schválit.', remove, false);
         } else if (action === 'discord') {
             run(panel, () => apiSetClubDiscord(teamId, (form.link || '').trim()), 'Discord klubu byl uložen.');
         }

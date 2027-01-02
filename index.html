@@ -119,6 +119,7 @@
                     <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
                     <a href="/majitele" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('owners'); }" id="nav-owners" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-tie mr-2"></i>Majitelé</a>
                     <a href="/blacklist" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('blacklist'); }" id="nav-blacklist" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-ban mr-2"></i>Blacklist</a>
+                    <a href="/dresy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('kits'); }" id="nav-kits" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shirt mr-2"></i>Dresy</a>
                     <a href="/muj-klub" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('club'); }" id="nav-club" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Můj klub</a>
                     <a href="/kariera" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('career'); }" id="nav-career" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shirt mr-2"></i>Kariéra</a>
                     <a href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Delegace</a>
@@ -676,6 +677,18 @@
                 <div id="blacklist-notice"></div>
                 <input id="blacklist-search" type="search" placeholder="Hledat podle Roblox nebo Discord jména" aria-label="Hledat na blacklistu" class="w-full px-3 py-2.5">
                 <div id="blacklist-list" class="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
+            </section>
+        </section>
+
+        <!-- DRESY (web administrace) -->
+        <section id="tab-kits" class="hidden">
+            <header class="admin-page-heading">
+                <p class="admin-eyebrow">CVFL / ADMINISTRACE</p>
+                <h1>Dresy</h1>
+                <p>Dresy, které kluby poslaly ke schválení. Dokud nový dres neschválíte, platí klubu ten dosavadní.</p>
+            </header>
+            <section class="admin-section">
+                <div id="admin-kits-list" class="space-y-10"></div>
             </section>
         </section>
 

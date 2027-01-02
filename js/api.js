@@ -297,6 +297,7 @@ function applyStateData(data) {
     state.roleCheck = data.roleCheck || null;
     state.managerRequests = data.managerRequests || [];
     state.blacklist = data.blacklist || [];
+    state.kits = data.kits || [];
     state.refereeRoleCheck = data.refereeRoleCheck || null;
     if (data.competitionVisibility && typeof data.competitionVisibility === 'object') {
         state.competitionVisibility = {
@@ -560,6 +561,26 @@ export async function apiSackManager(teamId, trainerId) {
 
 export async function apiSetClubDiscord(teamId, link) {
     return await requestJSON(`/club/${teamId}/discord`, { method: 'PUT', body: JSON.stringify({ link }) });
+}
+
+export async function apiGetShirtImage(assetId) {
+    return (await requestJSON(`/roblox/shirt-image/${encodeURIComponent(assetId)}`)).imageUrl;
+}
+
+export async function apiGetShirt(assetId) {
+    return await requestJSON(`/roblox/shirt/${encodeURIComponent(assetId)}`);
+}
+
+export async function apiSubmitKit(teamId, slot, assetId) {
+    return await requestJSON(`/club/${teamId}/kits/${slot}`, { method: 'PUT', body: JSON.stringify({ assetId }) });
+}
+
+export async function apiRemoveKit(teamId, slot, assetId) {
+    return await requestJSON(`/club/${teamId}/kits/${slot}/${encodeURIComponent(assetId)}`, { method: 'DELETE' });
+}
+
+export async function apiDecideKit(teamId, slot, decision, body) {
+    return await requestJSON(`/admin/kits/${teamId}/${slot}/${decision}`, { method: 'POST', body: JSON.stringify(body) });
 }
 
 export async function apiSetMaintenance(enabled, notice = state.maintenanceNotice) {
