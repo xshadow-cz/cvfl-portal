@@ -18,8 +18,12 @@ export const slotLabel = slot => KIT_SLOTS.find(([id]) => id === slot)?.[1] || s
 
 export const findKit = (teamId, slot) => state.kits.find(kit => kit.teamId === teamId && kit.slot === slot);
 
-const ICONS = { shirt: 'fa-shirt', pants: 'fa-person' };
-const placeholder = part => `<i class="fa-solid ${ICONS[part]} text-3xl"></i>`;
+// Trenýrky ve Font Awesome zdarma nejsou, proto vlastní kresba.
+const ICONS = {
+    shirt: '<i class="fa-solid fa-shirt text-3xl"></i>',
+    pants: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="h-9 w-9"><path d="M5 3h14l.3 2.6H4.7zM4.5 7h15L22 20.2l-7.6.9L12 13l-2.4 8.1-7.6-.9z"/></svg>'
+};
+const placeholder = part => ICONS[part];
 
 // Místo pro obrázek trička nebo kalhot; doplní ho fillClothing.
 export const clothingSlot = (assetId, part = 'shirt', extra = '') => `
@@ -157,6 +161,10 @@ export function matchKitsMarkup(home, away) {
 
 // ----- Schvalování (admin.cvfl.cz/dresy) -----
 
+// Nadpis části stránky s počtem vedle.
+const heading = (title, count, style = 'bg-white/10 text-gray-300') => `
+    <h2 class="flex items-center gap-3 border-b border-white/10 pb-3">${title}<span class="rounded-full px-2.5 py-0.5 text-xs font-black ${style}">${count}</span></h2>`;
+
 let notice = null;
 
 const formatTime = value => new Date(value).toLocaleString('cs-CZ', { dateStyle: 'short', timeStyle: 'short' });
@@ -217,14 +225,14 @@ function draw(panel) {
         .sort((a, b) => a.request.createdAt.localeCompare(b.request.createdAt));
     panel.innerHTML = `
         ${notice ? `<p role="alert" class="rounded-xl bg-red-500/10 p-4 text-sm font-bold text-red-300">${escapeHtml(notice)}</p>` : ''}
-        <div class="space-y-3">
-            <h2>Čeká na schválení${pending.length ? ` (${pending.length})` : ''}</h2>
+        <div class="space-y-4">
+            ${heading('Čeká na schválení', pending.length, pending.length ? 'bg-amber-400/20 text-amber-300' : undefined)}
             ${pending.length
         ? `<div class="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">${pending.map(pendingCard).join('')}</div>`
-        : '<p class="text-xs text-gray-400">Nic nečeká na schválení.</p>'}
+        : '<p class="rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-gray-400">Nic nečeká na schválení.</p>'}
         </div>
-        <div class="space-y-3">
-            <h2>Schválené dresy</h2>
+        <div class="space-y-4">
+            ${heading('Schválené dresy', state.kits.filter(kit => kit.approved && teams.some(team => team.id === kit.teamId)).length)}
             <div class="grid items-start gap-3 xl:grid-cols-2">${teams.map(teamRow).join('')}</div>
         </div>`;
     fillClothing(panel);
