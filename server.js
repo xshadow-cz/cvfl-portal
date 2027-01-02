@@ -49,9 +49,14 @@ const blacklist = createBlacklist({
     normalizeDiscordUsername: value => normalizeDiscordUsername(value),
     ownerId: OWNER_DISCORD_ID,
     // Zákaz platí hned: přepočítají se role přihlášených a zruší se neplatné nominace.
-    onChange: () => {
+    // U nového záznamu (entry) se navíc odeberou funkce, které zakazuje, i s rolemi na Discordu a Robloxu.
+    onChange: async (entry, actorId) => {
         authVersion++;
-        return refereeFeature.pruneNominations();
+        const removed = entry ? [
+            ...await refereeFeature.removeBanned(entry, actorId),
+            ...await clubFeature.removeBanned(entry, actorId)
+        ] : [];
+        return [...removed, ...await refereeFeature.pruneNominations()];
     }
 });
 const clubFeature = createClubFeature({

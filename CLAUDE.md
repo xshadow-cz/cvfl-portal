@@ -72,7 +72,7 @@ Test login without Discord: run `npm start` and open `http://localhost:3000/api/
 ### Blacklist
 
 - `lib/blacklist.js` (UI `js/blacklist.js`, `admin.cvfl.cz/blacklist`, `Admin` only) bans a Roblox and/or Discord account from being referee, manager, owner, or from the whole portal, permanently or until a date. Stored in `site_settings.blacklist`.
-- It blocks new appointments and nominations, withholds the matching portal role and, for `portal`, refuses login. It does not remove licences, club positions or Discord roles people already have. A new way of appointing someone must call `blacklist.assertAllowed`.
+- It blocks new appointments and nominations, withholds the matching portal role and, for `portal`, refuses login. Adding an entry also removes the licence and club positions it covers, with their Discord and Roblox roles (`removeBanned` in both route modules); cancelling or expiry restores nothing. Owner shares are not recalculated, and capos (handled by the bot) are untouched. A new way of appointing someone must call `blacklist.assertAllowed`.
 
 ### Referees
 

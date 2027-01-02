@@ -94,15 +94,24 @@ function bind(panel) {
     panel.addEventListener('change', event => {
         if (event.target.name === 'unit') event.target.form.elements.amount.disabled = event.target.value === 'perm';
     });
-    panel.addEventListener('submit', async event => {
+    panel.addEventListener('submit', event => {
         event.preventDefault();
         const form = event.target;
         const data = new FormData(form);
         const values = { ...Object.fromEntries(data), scopes: data.getAll('scopes') };
-        if (await run(() => apiAddBlacklist(values), 'Blacklist byl zapsán.')) {
-            form.reset();
-            form.elements.amount.disabled = true;
-        }
+        const submit = async () => {
+            if (await run(() => apiAddBlacklist(values), 'Blacklist byl zapsán.')) {
+                form.reset();
+                form.elements.amount.disabled = true;
+            }
+        };
+        const name = nameOf({ robloxNick: values.robloxNick.trim(), discordNick: values.discordNick.trim() });
+        // Bez jména nebo rozsahu nic neodebere, chybu ukáže server.
+        if (!name || !values.scopes.length) return void submit();
+        const lost = values.scopes.map(scope => SCOPES[scope]).join(', ');
+        openConfirmModal('Přidat na blacklist?',
+            `${name} (${lost}): funkce, které teď má, se hned odeberou i s rolemi na Discordu a Robloxu. Zrušením blacklistu se nevrátí.`,
+            submit, false);
     });
 }
 
