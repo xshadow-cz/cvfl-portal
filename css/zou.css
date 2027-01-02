@@ -236,3 +236,55 @@ html:has(#modal-backdrop.match-protocol-backdrop) {
     background: transparent;
 }
 
+
+/* Jednotný vzhled celého zápisu: karty, vnořené panely, nadpisy, pole a tabulky */
+#match-protocol-content div.bg-\[\#13236b\] {
+    border: 1px solid #1e307d;
+    border-radius: 1rem;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+#match-protocol-content div.bg-\[\#13236b\] > * + * {
+    margin-top: 0;
+}
+
+#match-protocol-content div.bg-\[\#0e1a4f\] {
+    border: 1px solid #1e307d;
+    border-radius: 0.75rem;
+}
+
+#match-protocol-content [id^="fis-sec-"] :is(h3, h4) {
+    color: #fff;
+    margin: 0;
+}
+
+#match-protocol-content [id^="fis-sec-"] h5 {
+    font-size: 0.8125rem;
+    font-weight: 900;
+    color: #d1d5db;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+#match-protocol-content :is(input:not([type="checkbox"]), select, textarea) {
+    background-color: #0e1a4f;
+    border: 1px solid #1e307d;
+    color: #fff;
+}
+
+#match-protocol-content :is(input:not([type="checkbox"]), select, textarea):disabled {
+    opacity: 0.6;
+}
+
+#match-protocol-content thead {
+    background-color: #0e1a4f;
+    color: #9ca3af;
+}
+
+#match-protocol-content thead th {
+    font-weight: 700;
+    text-transform: uppercase;
+}

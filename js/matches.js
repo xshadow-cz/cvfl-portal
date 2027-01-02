@@ -484,7 +484,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                     </label>
                 </div>
                 <div class="mt-4 border-t border-[#1e307d] pt-4">
-                    <h4 class="mb-3 text-xs font-black uppercase tracking-wide text-white">Kopy penaltového rozstřelu</h4>
+                    <h5 class="mb-3">Kopy penaltového rozstřelu</h5>
                     ${canEditEverything && !match.isLocked && match.periodChecks.penaltiesStarted && !match.periodChecks.penaltiesEnded ? `
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                             <label class="text-gray-300">Kopající tým
