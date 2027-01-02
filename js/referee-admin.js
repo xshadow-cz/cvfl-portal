@@ -36,65 +36,75 @@ const element = id => document.getElementById(id);
 const issuesOf = referee => (state.refereeRoleCheck?.problems || [])
     .find(problem => problem.refereeId === referee.id)?.issues || [];
 
+// Karta má tři úrovně: kdo to je a jakou má licenci, potom nastavení a dole akce.
 function card(referee, manage) {
     const suspended = referee.status === 'Suspended';
     const issues = issuesOf(referee);
     const disabled = busy ? 'disabled' : '';
     const button = (action, label, classes) =>
-        `<button type="button" data-action="${action}" data-id="${referee.id}" ${disabled} class="rounded-xl border px-3 py-2 font-bold disabled:opacity-50 ${classes}">${label}</button>`;
+        `<button type="button" data-action="${action}" data-id="${referee.id}" ${disabled} class="rounded-lg font-bold disabled:opacity-50 ${classes}">${label}</button>`;
     const avatar = avatarUrls.get(referee.id);
-    const pill = (text, classes) => `<span class="rounded-full px-2.5 py-1 text-[10px] font-black uppercase ${classes}">${text}</span>`;
+    const pill = (text, classes) => `<span class="rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${classes}">${text}</span>`;
+    const pills = [
+        suspended ? pill('<i class="fa-solid fa-ban mr-1"></i>Suspendován', 'bg-red-500/20 text-red-300') : '',
+        referee.isRegistered ? '' : pill('Nepřihlášen na portálu', 'bg-amber-400/10 text-amber-300'),
+        referee.isDelegate ? pill('Delegát', 'bg-purple-500/20 text-purple-300') : ''
+    ].join('');
     const registered = referee.registeredAt || referee.registeredBy
         ? `Zapsal ${escapeHtml(referee.registeredBy || 'neznámo')}${referee.registeredAt ? ` · ${formatTime(referee.registeredAt)}` : ''}`
         : '';
-    const remove = manage
-        ? `<button type="button" data-action="remove" data-id="${referee.id}" ${disabled} class="shrink-0 font-bold text-red-400 hover:underline disabled:opacity-50"><i class="fa-solid fa-trash mr-1"></i>Odebrat licenci</button>`
-        : '';
+    // Při nalezeném problému je oprava rolí hlavní akcí karty, jinak jen vedlejší.
+    const roles = !manage ? '' : issues.length
+        ? button('roles', 'Doplnit role', 'mt-2 w-full bg-amber-300 px-3 py-2 text-[#0d0f13] hover:bg-amber-200')
+        : button('roles', 'Doplnit role', 'px-3 py-2 text-gray-400 hover:bg-white/5 hover:text-white');
     return `
-        <article class="space-y-3 rounded-2xl border ${suspended ? 'border-red-500/40' : 'border-white/10'} bg-[#0d0f13] p-4">
+        <article class="flex flex-col gap-4 rounded-2xl border ${suspended ? 'border-red-500/40' : 'border-white/10'} bg-[#0d0f13] p-4">
             <div class="flex items-center gap-3">
-                <span data-avatar="${referee.id}" class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10 text-xl text-gray-500">
+                <span data-avatar="${referee.id}" class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10 text-xl text-gray-500">
                     ${avatar ? `<img src="${escapeHtml(avatar)}" alt="" class="h-full w-full bg-white object-cover">` : '<i class="fa-solid fa-user-ninja"></i>'}
                 </span>
                 <div class="min-w-0 flex-1">
-                    <button type="button" data-action="open" data-id="${referee.id}" class="block max-w-full truncate text-left text-base font-black text-white hover:underline">${escapeHtml(referee.robloxNick)}</button>
-                    <p class="truncate text-gray-400"><i class="fa-brands fa-discord mr-1"></i>${escapeHtml(referee.discordNick)}</p>
+                    <button type="button" data-action="open" data-id="${referee.id}" class="block max-w-full truncate text-left text-lg font-black leading-tight text-white hover:underline">${escapeHtml(referee.robloxNick)}</button>
+                    <p class="truncate text-gray-500"><i class="fa-brands fa-discord mr-1"></i>${escapeHtml(referee.discordNick)}</p>
+                    ${pills ? `<div class="mt-1.5 flex flex-wrap gap-1">${pills}</div>` : ''}
                 </div>
-                <span title="Licence ${escapeHtml(referee.license)}" class="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl ${suspended ? 'bg-white/10 text-gray-400' : 'bg-[#aefb12] text-[#0d0f13]'}">
-                    <span class="text-lg font-black leading-none">${escapeHtml(referee.license)}</span>
+                <span title="Licence ${escapeHtml(referee.license)}" class="flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl ${suspended ? 'bg-white/10 text-gray-400' : 'bg-[#aefb12] text-[#0d0f13]'}">
+                    <span class="text-2xl font-black leading-none">${escapeHtml(referee.license)}</span>
                     <span class="text-[8px] font-black uppercase">licence</span>
                 </span>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-                ${suspended ? pill('<i class="fa-solid fa-ban mr-1"></i>Suspendován', 'bg-red-500/20 text-red-300') : pill('Aktivní', 'bg-emerald-500/15 text-emerald-300')}
-                ${referee.isRegistered ? '' : pill('Nepřihlášen na portálu', 'bg-amber-400/10 text-amber-300')}
-                ${referee.isDelegate ? pill('Delegát', 'bg-purple-500/20 text-purple-300') : ''}
             </div>
             ${suspended ? `<div class="rounded-xl bg-red-500/10 p-3">
                 <p class="font-bold text-red-200">${referee.suspendedUntil ? `Do ${formatTime(referee.suspendedUntil)}` : 'Bez data konce'}</p>
                 <p class="break-words text-gray-400">${escapeHtml(referee.suspensionReason || 'Důvod nebyl uveden.')}</p>
             </div>` : ''}
-            ${issues.length ? `<p class="rounded-xl bg-amber-400/10 p-3 text-amber-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i> ${escapeHtml(issues.join(', '))}</p>` : ''}
+            ${issues.length ? `<div class="rounded-xl bg-amber-400/10 p-3 text-amber-200">
+                <p><i class="fa-solid fa-triangle-exclamation mr-1"></i> ${escapeHtml(issues.join(', '))}</p>
+                ${roles}
+            </div>` : ''}
             ${manage ? `
-            <div class="flex items-center justify-between gap-3 border-t border-white/10 pt-3">
-                <select data-license="${referee.id}" ${disabled} aria-label="Licence: ${escapeHtml(referee.robloxNick)}" class="rounded-xl border border-white/10 bg-[#16181d] px-3 py-2 font-bold text-white">
-                    ${LICENSES.map(item => `<option value="${item}" ${item === referee.license ? 'selected' : ''}>Licence ${item}</option>`).join('')}
-                </select>
-                <label class="inline-flex cursor-pointer items-center gap-2 font-bold text-gray-300">
-                    Delegát
+            <div class="divide-y divide-white/5 rounded-xl bg-white/[0.03] px-3 text-gray-400">
+                <label class="flex items-center justify-between gap-3 py-2">
+                    Licence
+                    <select data-license="${referee.id}" ${disabled} aria-label="Licence: ${escapeHtml(referee.robloxNick)}" class="rounded-lg border border-white/10 bg-[#16181d] px-2 py-1 font-bold text-white">
+                        ${LICENSES.map(item => `<option value="${item}" ${item === referee.license ? 'selected' : ''}>${item}</option>`).join('')}
+                    </select>
+                </label>
+                <label class="flex cursor-pointer items-center justify-between gap-3 py-2">
+                    Delegát utkání
                     <input type="checkbox" role="switch" data-delegate="${referee.id}" ${referee.isDelegate ? 'checked' : ''} ${disabled} aria-label="Delegát utkání: ${escapeHtml(referee.robloxNick)}" class="peer sr-only">
                     <span class="relative h-6 w-11 rounded-full bg-white/15 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-[#aefb12] peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-white"></span>
                 </label>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                ${suspended
-                    ? button('unsuspend', 'Zrušit suspendaci', 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10')
-                    : button('suspend', 'Suspendovat', 'border-amber-400/40 text-amber-300 hover:bg-amber-400/10')}
-                ${button('roles', 'Doplnit role', 'border-white/10 text-gray-300 hover:bg-white/5')}
             </div>` : ''}
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <p class="text-[10px] text-gray-500">${registered}</p>
-                ${remove}
+            <div class="mt-auto space-y-2">
+                ${manage ? `
+                <div class="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+                    ${suspended
+                        ? button('unsuspend', 'Zrušit suspendaci', 'bg-emerald-400 px-4 py-2 text-[#0d0f13] hover:bg-emerald-300')
+                        : button('suspend', 'Suspendovat', 'border border-amber-400/40 px-4 py-2 text-amber-300 hover:bg-amber-400/10')}
+                    ${issues.length ? '' : roles}
+                    ${button('remove', '<i class="fa-solid fa-trash mr-1"></i>Odebrat licenci', 'ml-auto py-2 text-[11px] text-red-400/70 hover:text-red-300 hover:underline')}
+                </div>` : ''}
+                ${registered ? `<p class="text-[10px] text-gray-600">${registered}</p>` : ''}
             </div>
         </article>`;
 }
