@@ -363,7 +363,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                 <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] space-y-3">
                     <div class="flex justify-between items-center border-b border-[#1e307d] pb-2">
                         <div>
-                            <h3 class="max-w-full overflow-hidden font-bold text-[#aefb12] text-sm">${home ? getTeamNameMarkup(home, { useShortName: true }) : ''} (${match.homeRoster.length}/10)</h3>
+                            <h3 class="flex min-w-0 items-center gap-2 font-bold text-[#aefb12] text-sm">${home ? getTeamNameMarkup(home, { useShortName: true }) : ''}<span class="shrink-0 text-xs text-gray-400">${match.homeRoster.length}/10</span></h3>
                             <span class="text-[10px] text-gray-400">3–5 v základu, max. 10 na soupisce, 1 brankář, 1 kapitán</span>
                         </div>
                         ${canEditHome && !match.isLocked ? `
@@ -379,7 +379,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                 <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] space-y-3">
                     <div class="flex justify-between items-center border-b border-[#1e307d] pb-2">
                         <div>
-                            <h3 class="max-w-full overflow-hidden font-bold text-[#05fda3] text-sm">${away ? getTeamNameMarkup(away, { useShortName: true }) : ''} (${match.awayRoster.length}/10)</h3>
+                            <h3 class="flex min-w-0 items-center gap-2 font-bold text-[#05fda3] text-sm">${away ? getTeamNameMarkup(away, { useShortName: true }) : ''}<span class="shrink-0 text-xs text-gray-400">${match.awayRoster.length}/10</span></h3>
                             <span class="text-[10px] text-gray-400">3–5 v základu, max. 10 na soupisce, 1 brankář, 1 kapitán</span>
                         </div>
                         ${canEditAway && !match.isLocked ? `

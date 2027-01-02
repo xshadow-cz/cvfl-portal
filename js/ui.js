@@ -156,6 +156,8 @@ export function openModal(id, { updateHistory = true } = {}) {
         target.closest('.nested-modal-overlay')?.classList.remove('hidden');
     }
 
+    // Nově otevřený zápis začíná nahoře; překreslení otevřeného pozici nemění.
+    if (id === 'modal-match-protocol' && target.classList.contains('hidden')) window.scrollTo({ top: 0, behavior: 'instant' });
     target.classList.remove('hidden');
     if (id === 'modal-match-protocol') {
         backdrop.classList.add('match-protocol-backdrop');
