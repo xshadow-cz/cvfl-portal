@@ -46,10 +46,13 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 /* Zápis o utkání je celá stránka: nahradí obsah, horní menu a patička (na mobilu i spodní menu) zůstávají. */
 #modal-backdrop.match-protocol-backdrop {
     position: static;
+    /* Jinak by zápis jako flex položka se z-index překryl horní menu. */
+    z-index: auto;
     flex: 1 0 auto;
+    min-height: calc(100vh - 8rem);
     align-items: flex-start;
     padding: 0;
-    background: #0e1a4f;
+    background: transparent;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
 }
@@ -63,6 +66,9 @@ body:has(#modal-backdrop.match-protocol-backdrop) .site-footer {
 }
 
 #modal-match-protocol.match-protocol-fullscreen {
+    background: transparent;
+    /* Obsah musí při posouvání zajet pod horní menu. */
+    z-index: auto;
     box-sizing: border-box;
     width: min(100%, 80rem);
     min-width: 0;

@@ -344,17 +344,17 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
             </div>
         </div>
 
-        <div class="flex flex-nowrap gap-1 overflow-x-auto border-b border-[#1e307d] mb-4 font-semibold text-xs text-gray-300 custom-scrollbar">
-            <button onclick="switchFISTab('sestavy')" id="fistab-sestavy" class="fis-tab-btn active whitespace-nowrap px-3 py-2">Sestavy týmů</button>
-            <button onclick="switchFISTab('realizacni')" id="fistab-realizacni" class="fis-tab-btn whitespace-nowrap px-3 py-2">Realizační tým</button>
-            <button onclick="switchFISTab('hraci-casti')" id="fistab-hraci-casti" class="fis-tab-btn whitespace-nowrap px-3 py-2">Hrací části</button>
-            <button onclick="switchFISTab('stridani')" id="fistab-stridani" class="fis-tab-btn whitespace-nowrap px-3 py-2">Střídání</button>
-            <button onclick="switchFISTab('branky')" id="fistab-branky" class="fis-tab-btn whitespace-nowrap px-3 py-2">Branky a Asistence</button>
-            <button onclick="switchFISTab('vylouceni')" id="fistab-vylouceni" class="fis-tab-btn whitespace-nowrap px-3 py-2">Karty</button>
-            <button onclick="switchFISTab('online')" id="fistab-online" class="fis-tab-btn whitespace-nowrap px-3 py-2">Komentář k utkání</button>
-            <button onclick="switchFISTab('rozhodci')" id="fistab-rozhodci" class="fis-tab-btn whitespace-nowrap px-3 py-2">Rozhodčí</button>
-            <button onclick="switchFISTab('kontrola')" id="fistab-kontrola" class="fis-tab-btn whitespace-nowrap px-3 py-2">Kontrola ZOU</button>
-            ${canViewDelegateTab ? `<button onclick="openDelegateComingSoon(${match.id})" id="fistab-delegat" class="fis-tab-btn whitespace-nowrap px-3 py-2 text-purple-400 font-bold"><i class="fa-solid fa-user-tie mr-1"></i> Hodnocení delegáta</button>` : ''}
+        <div class="flex flex-nowrap gap-1 overflow-x-auto sm:flex-wrap sm:overflow-visible border-b border-[#1e307d] mb-4 font-semibold text-xs text-gray-300 custom-scrollbar">
+            <button onclick="switchFISTab('sestavy')" id="fistab-sestavy" class="fis-tab-btn active whitespace-nowrap px-2.5 py-2">Sestavy týmů</button>
+            <button onclick="switchFISTab('realizacni')" id="fistab-realizacni" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Realizační tým</button>
+            <button onclick="switchFISTab('hraci-casti')" id="fistab-hraci-casti" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Hrací části</button>
+            <button onclick="switchFISTab('stridani')" id="fistab-stridani" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Střídání</button>
+            <button onclick="switchFISTab('branky')" id="fistab-branky" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Branky a Asistence</button>
+            <button onclick="switchFISTab('vylouceni')" id="fistab-vylouceni" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Karty</button>
+            <button onclick="switchFISTab('online')" id="fistab-online" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Komentář k utkání</button>
+            <button onclick="switchFISTab('rozhodci')" id="fistab-rozhodci" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Rozhodčí</button>
+            <button onclick="switchFISTab('kontrola')" id="fistab-kontrola" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Kontrola ZOU</button>
+            ${canViewDelegateTab ? `<button onclick="openDelegateComingSoon(${match.id})" id="fistab-delegat" class="fis-tab-btn whitespace-nowrap px-2.5 py-2 text-purple-400 font-bold"><i class="fa-solid fa-user-tie mr-1"></i> Hodnocení delegáta</button>` : ''}
         </div>
 
         <!-- TAB 1: SESTAVY -->
@@ -363,7 +363,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                 <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] space-y-3">
                     <div class="flex justify-between items-center border-b border-[#1e307d] pb-2">
                         <div>
-                            <h3 class="flex min-w-0 items-center gap-2 font-bold text-[#aefb12] text-sm">${home ? getTeamNameMarkup(home, { useShortName: true }) : ''}<span class="shrink-0 text-xs text-gray-400">${match.homeRoster.length}/10</span></h3>
+                            <h3 class="flex min-w-0 items-center gap-2 font-bold text-[#aefb12] text-sm">${home ? getTeamNameMarkup(home, { useShortName: true }) : ''}<span class="shrink-0">(${match.homeRoster.length}/10)</span></h3>
                             <span class="text-[10px] text-gray-400">3–5 v základu, max. 10 na soupisce, 1 brankář, 1 kapitán</span>
                         </div>
                         ${canEditHome && !match.isLocked ? `
@@ -379,7 +379,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                 <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] space-y-3">
                     <div class="flex justify-between items-center border-b border-[#1e307d] pb-2">
                         <div>
-                            <h3 class="flex min-w-0 items-center gap-2 font-bold text-[#05fda3] text-sm">${away ? getTeamNameMarkup(away, { useShortName: true }) : ''}<span class="shrink-0 text-xs text-gray-400">${match.awayRoster.length}/10</span></h3>
+                            <h3 class="flex min-w-0 items-center gap-2 font-bold text-[#05fda3] text-sm">${away ? getTeamNameMarkup(away, { useShortName: true }) : ''}<span class="shrink-0">(${match.awayRoster.length}/10)</span></h3>
                             <span class="text-[10px] text-gray-400">3–5 v základu, max. 10 na soupisce, 1 brankář, 1 kapitán</span>
                         </div>
                         ${canEditAway && !match.isLocked ? `
