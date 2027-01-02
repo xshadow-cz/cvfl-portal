@@ -129,7 +129,6 @@
     min-height: 2.75rem;
     align-items: center;
     gap: 0.6rem;
-    margin: 0;
     padding: 0.6rem 0.8rem;
     border: 1px solid rgb(255 255 255 / 0.1);
     border-radius: 0.6rem;
@@ -175,4 +174,14 @@
 #match-protocol-content [id$="-roster-container"] h4 {
     font-size: 0.7rem;
     letter-spacing: 0.06em;
+}
+
+/* Přepnutí záložky nesmí posouvat stránku: prohlížeč by jinak držel na místě spodek stránky
+   a krátká záložka by ji zkrátila. */
+html:has(#modal-backdrop.match-protocol-backdrop) {
+    overflow-anchor: none;
+}
+
+#match-protocol-content [id^="fis-sec-"] {
+    min-height: 70vh;
 }
