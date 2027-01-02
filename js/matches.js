@@ -13,6 +13,7 @@ import { apiSaveMatch } from './api.js';
 import { matchKitsMarkup, fillClothing } from './kits.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getMatchRoundLabel, getRoundFilterOptions, matchesRoundFilter } from './match-rounds.js';
+import { getCompetitionLogoMarkup, getPlayoffGroupLogoMarkup } from './competitions.js';
 import { getTeamColor, getTeamLogoMarkup, getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { isPromotionPlayoffSecondLeg, getPromotionPlayoffAggregate } from './playoff-utils.js';
 
@@ -284,7 +285,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
     modalContent.innerHTML = `
         <div class="zou-hero mb-4" style="--home:${home ? getTeamColor(home) : '#6b7280'};--away:${away ? getTeamColor(away) : '#6b7280'}">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-black uppercase tracking-wider">
-                <span class="text-[#aefb12]">${escapeTeamName(match.competition)} · ${escapeTeamName(getMatchRoundLabel(match))}</span>
+                <span class="flex items-center gap-2 text-[#aefb12]">${getCompetitionLogoMarkup(match.competition, 'h-6 w-6') || getPlayoffGroupLogoMarkup(match.competition, 'h-6 w-6')}${escapeTeamName(match.competition)} · ${escapeTeamName(getMatchRoundLabel(match))}</span>
                 <span class="rounded-full border border-amber-500/30 bg-amber-500/20 px-3 py-1 text-amber-400">${match.isLocked ? 'Uzamčeno' : getMatchStatusLabel(match.status)}</span>
             </div>
             <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 py-6 sm:gap-8">

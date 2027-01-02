@@ -310,7 +310,7 @@ function renderTeamFormGuide(team, competition, playoffGroup = null) {
     </div>`;
 }
 
-function getPlayoffGroupLogoMarkup(groupName, className = 'h-5 w-5') {
+export function getPlayoffGroupLogoMarkup(groupName, className = 'h-5 w-5') {
     const logo = groupName === 'Skupina o titul'
         ? '/assets/o-titul-logo.webp'
         : groupName === 'Skupina o udržení'
