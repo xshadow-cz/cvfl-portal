@@ -185,3 +185,54 @@ html:has(#modal-backdrop.match-protocol-backdrop) {
 #match-protocol-content [id^="fis-sec-"] {
     min-height: 70vh;
 }
+
+/* Jednotná typografie a ovládací prvky: jedna velikost textu, nadpisů, tlačítek, polí a zaškrtávacích voleb v celém zápisu. */
+#match-protocol-content :is(.text-xs, .text-sm, .text-base):not(h3, h4),
+#match-protocol-content [id^="fis-sec-"] {
+    font-size: 0.8125rem;
+}
+
+#match-protocol-content h3,
+#match-protocol-content h4 {
+    font-size: 1rem;
+    font-weight: 900;
+    line-height: 1.3;
+}
+
+#match-protocol-content input[type="checkbox"] {
+    width: 1rem;
+    height: 1rem;
+}
+
+#match-protocol-content input:not([type="checkbox"]),
+#match-protocol-content select,
+#match-protocol-content textarea {
+    font-size: 0.8125rem;
+}
+
+/* Všechna tlačítka s pozadím: stejná výška, písmo a zaoblení */
+#match-protocol-content button[class*="bg-"] {
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0.6rem;
+    font-size: 0.8125rem;
+    font-weight: 900;
+    line-height: 1.2;
+}
+
+#match-protocol-content .zou-tabs .fis-tab-btn {
+    font-size: 0.8125rem;
+}
+
+/* Všechny volby jako stejné dlaždice: průhledné pozadí, stejný rámeček a odsazení */
+#match-protocol-content label:has(> input[type="checkbox"]) {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 0.6rem;
+    background: transparent;
+}
+

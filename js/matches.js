@@ -757,38 +757,39 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
 
         <!-- TAB 8: KONTROLA ZOU -->
         <div id="fis-sec-kontrola" class="hidden space-y-4 text-xs">
-            <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] space-y-3">
-                <h4 class="font-bold text-[#aefb12] text-sm">Uzamčení a Dokončení ZOU</h4>
+            <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] flex flex-col gap-3">
+                <h4 class="font-bold text-[#aefb12] text-sm">Kontrola zápisu</h4>
 
-                <div class="space-y-3">
-                    <label class="flex items-center space-x-2 cursor-pointer text-white font-bold">
-                        <input type="checkbox" id="check-is-ready" ${match.isReady ? 'checked' : ''} ${!canEditEverything || match.isLocked ? 'disabled' : ''} onchange="toggleMatchReady(${match.id}, this.checked)" class="accent-[#aefb12] w-4 h-4">
-                        <span>Zápis je připraven ke kontrole</span>
-                    </label>
+                <label class="flex items-center gap-2 cursor-pointer text-white font-bold">
+                    <input type="checkbox" id="check-is-ready" ${match.isReady ? 'checked' : ''} ${!canEditEverything || match.isLocked ? 'disabled' : ''} onchange="toggleMatchReady(${match.id}, this.checked)" class="accent-[#aefb12]">
+                    Zápis je připraven ke kontrole
+                </label>
 
-                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        ${[
-                            ['home', match.homeTeamId, home, match.checks.homeStaffReviewed],
-                            ['away', match.awayTeamId, away, match.checks.awayStaffReviewed]
-                        ].map(([side, teamId, team, checked]) => {
-                            const canReview = managedTeamIds.includes(teamId);
-                            return `<label class="flex items-center gap-2 rounded-lg border border-[#1e307d] bg-[#0e1a4f] p-3 font-bold ${canReview ? 'text-white' : 'text-gray-500'}">
-                                <input type="checkbox" id="check-${side}-staff-review" ${checked ? 'checked' : ''} ${!canReview || !match.isReady || match.isLocked ? 'disabled' : ''} onchange="updateMatchChecks(${match.id})" class="accent-[#05fda3]">
-                                <span>Zkontroloval zápis: ${escapeTeamName(getTeamShortName(team) || (side === 'home' ? 'Domácí' : 'Hosté'))}</span>
-                            </label>`;
-                        }).join('')}
-                    </div>
-                    <p class="text-xs text-gray-400">Každý tým potvrdí kontrolu zvlášť. Rozhodčí může zápis uzamknout až po obou potvrzeních.</p>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    ${[
+                        ['home', match.homeTeamId, home, match.checks.homeStaffReviewed],
+                        ['away', match.awayTeamId, away, match.checks.awayStaffReviewed]
+                    ].map(([side, teamId, team, checked]) => {
+                        const canReview = managedTeamIds.includes(teamId);
+                        return `<label class="flex items-center gap-2 cursor-pointer font-bold ${canReview ? 'text-white' : 'text-gray-500'}">
+                            <input type="checkbox" id="check-${side}-staff-review" ${checked ? 'checked' : ''} ${!canReview || !match.isReady || match.isLocked ? 'disabled' : ''} onchange="updateMatchChecks(${match.id})" class="accent-[#05fda3]">
+                            Zkontroloval zápis: ${escapeTeamName(getTeamShortName(team) || (side === 'home' ? 'Domácí' : 'Hosté'))}
+                        </label>`;
+                    }).join('')}
+                </div>
+                <p class="text-gray-400">Každý tým potvrdí kontrolu zvlášť. Rozhodčí může zápis uzamknout až po obou potvrzeních.</p>
+            </div>
 
-                    <div class="flex items-center space-x-2">
-                        <button id="btn-lock-match" onclick="lockMatchRecord(${match.id})" ${!match.isReady || !match.checks.homeStaffReviewed || !match.checks.awayStaffReviewed || match.isLocked || !canOfficiate(match) ? 'disabled' : ''} class="px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-black font-black rounded-lg shadow">
-                            <i class="fa-solid fa-lock mr-1"></i> Uzamknout Zápis
-                        </button>
-                        ${match.isLocked && hasRole('Admin', 'Referee_Manager', 'DK') ? `
-                        <button onclick="unlockMatchRecord(${match.id})" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-black font-black rounded-lg shadow">
-                            <i class="fa-solid fa-lock-open mr-1"></i> Odemknout Zápis
-                        </button>` : ''}
-                    </div>
+            <div class="bg-[#13236b] p-4 rounded-xl border border-[#1e307d] flex flex-col gap-3">
+                <h4 class="font-bold text-[#aefb12] text-sm">Uzamčení a dokončení ZOU</h4>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-lock-match" onclick="lockMatchRecord(${match.id})" ${!match.isReady || !match.checks.homeStaffReviewed || !match.checks.awayStaffReviewed || match.isLocked || !canOfficiate(match) ? 'disabled' : ''} class="bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-black shadow">
+                        <i class="fa-solid fa-lock mr-1"></i> Uzamknout zápis
+                    </button>
+                    ${match.isLocked && hasRole('Admin', 'Referee_Manager', 'DK') ? `
+                    <button onclick="unlockMatchRecord(${match.id})" class="bg-emerald-500 hover:bg-emerald-600 text-black shadow">
+                        <i class="fa-solid fa-lock-open mr-1"></i> Odemknout zápis
+                    </button>` : ''}
                 </div>
             </div>
         </div>
