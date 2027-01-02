@@ -75,7 +75,7 @@ Test login without Discord: run `npm start` and open `http://localhost:3000/api/
 
 ### Finance
 
-- `lib/finance-routes.js` (UI `js/finance.js`). Table `budget_transactions`: the balance is the sum of a team's rows, the season net the sum since its last `net_reset` row without `opening`. Admins add and remove money and reset the net (`admin.cvfl.cz/finance`), `Admin` and `DK` fine clubs (disciplinary tab), owners and managers read their own club (Můj klub → Finance). Starting values were copied once from the Player Management bot's `/budgets` (`site_settings.finance_seeded`); there is no sync with it.
+- `lib/finance-routes.js` (UI `js/finance.js`). Table `budget_transactions`: the balance is the sum of a team's rows, the season net the sum since its last `net_reset` row without `opening`. Admins add and remove money and reset the net (`admin.cvfl.cz/finance`), `Admin` and `DK` fine clubs and cancel fines (disciplinary tab; a cancelled row becomes `fine_cancelled` and no longer counts), owners and managers read their own club (Můj klub → Finance). Starting values were copied once from the Player Management bot's `/budgets` (`site_settings.finance_seeded`); there is no sync with it.
 
 ### Admin notices
 

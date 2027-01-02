@@ -1828,6 +1828,7 @@ const AUDIT_ROUTES = [
         `Pokuta týmu „${teamName(id)}“: ${auditText(body.amount, 12)} TF`, auditText(body.reason, 300)
     ]],
     ['POST', /^\/api\/finance\/(\d+)\/reset-net$/, (body, [, id]) => [`Vynulována sezónní bilance týmu „${teamName(id)}“`]],
+    ['POST', /^\/api\/finance\/fines\/(\d+)\/cancel$/, body => ['Zrušena pokuta klubu', auditText(body.reason, 300)]],
     ['POST', /^\/api\/finance\/reset-net$/, () => ['Vynulována sezónní bilance všech týmů']],
     ['POST', /^\/api\/stadiums$/, body => [`Přidán stadion „${auditText(body.name)}“`]],
     ['DELETE', /^\/api\/stadiums\/(\d+)$/, (body, [, id]) => [`Odebrán stadion (ID ${id})`]],

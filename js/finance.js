@@ -12,6 +12,7 @@ const TYPES = {
     import: 'Převod',
     adjustment: 'Úprava vedením',
     fine: 'Pokuta DK',
+    fine_cancelled: 'Zrušená pokuta DK',
     net_reset: 'Vynulování bilance'
 };
 
@@ -22,7 +23,8 @@ const formatTime = value => new Date(value).toLocaleString('cs-CZ', { dateStyle:
 const findClub = teamId => state.finance.find(club => club.id === teamId);
 const sortedTeams = () => [...teamsData].sort((a, b) => a.name.localeCompare(b.name, 'cs'));
 
-const historyList = (entries, withTeam = false) => entries.length ? `
+// action: tlačítko k záznamu (rušení pokut).
+const historyList = (entries, withTeam = false, action = () => '') => entries.length ? `
     <ul class="divide-y divide-white/10">
         ${entries.map(entry => `
         <li class="flex items-start justify-between gap-3 py-2.5">
@@ -30,7 +32,10 @@ const historyList = (entries, withTeam = false) => entries.length ? `
                 <span class="block break-words text-sm font-bold text-white">${withTeam ? `${escapeHtml(entry.team)} · ` : ''}${escapeHtml(entry.reason)}</span>
                 <span class="block text-xs text-gray-500">${TYPES[entry.type] || ''} · ${escapeHtml(entry.actor)} · ${formatTime(entry.createdAt)}</span>
             </span>
-            <span class="shrink-0 text-sm font-black ${tone(entry.amount)}">${entry.type === 'net_reset' ? '—' : signed(entry.amount)}</span>
+            <span class="flex shrink-0 items-center gap-3">
+                <span class="text-sm font-black ${entry.type === 'fine_cancelled' ? 'text-gray-500 line-through' : tone(entry.amount)}">${entry.type === 'net_reset' ? '—' : signed(entry.amount)}</span>
+                ${action(entry)}
+            </span>
         </li>`).join('')}
     </ul>` : '<p class="text-sm text-gray-500">Zatím žádné záznamy.</p>';
 
@@ -186,7 +191,7 @@ function drawFines(panel) {
     }
     const fines = teamsData
         .flatMap(team => (findClub(team.id)?.history || [])
-            .filter(entry => entry.type === 'fine')
+            .filter(entry => ['fine', 'fine_cancelled'].includes(entry.type))
             .map(entry => ({ ...entry, team: team.name })))
         .sort((a, b) => b.id - a.id)
         .slice(0, 20);
@@ -200,10 +205,24 @@ function drawFines(panel) {
             ${field('reason_fine', 'Důvod pokuty', 'maxlength="300"')}
             ${button('fine', 'Udělit pokutu', 'bg-[#f33332] text-white')}
         </div>
-        ${historyList(fines, true)}`);
+        ${historyList(fines, true, entry => entry.type === 'fine'
+        ? button('cancel-fine', 'Zrušit', 'border border-red-500/40 text-red-400', `data-id="${entry.id}"`)
+        : '')}`);
 }
 
-function onFineClick(panel) {
+function cancelFine(panel, fineId) {
+    const team = teamsData.find(item => findClub(item.id)?.history.some(entry => entry.id === fineId));
+    const fine = team && findClub(team.id).history.find(entry => entry.id === fineId);
+    if (!fine) return;
+    openConfirmModal('Zrušit pokutu?', `${team.name}: ${money(-fine.amount)} se klubu vrátí.`,
+        reason => send(panel, drawFines, `/fines/${fineId}/cancel`, { reason }, 'Pokuta byla zrušena.', () => {
+            apiLogDKAction('ZRUŠENÍ_POKUTY', team.name, `Pokuta ${money(-fine.amount)} byla zrušena. Důvod: ${reason}`)
+                .catch(error => showToast(`Auditní záznam se nepodařilo odeslat: ${error.message}`, true));
+        }), true);
+}
+
+function onFineClick(panel, { finance: action, id }) {
+    if (action === 'cancel-fine') return cancelFine(panel, Number(id));
     const team = teamsData.find(item => String(item.id) === form.fineTeam);
     if (!team) return showToast('Vyberte tým.', true);
     const values = readForm('fine');
