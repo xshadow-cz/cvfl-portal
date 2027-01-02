@@ -196,7 +196,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
                 const matchId = state.matchProtocolSnapshotId;
                 const matchPath = matchId === null || matchId === undefined
                     ? getTabPath(state.activeTab) || tabPaths.dashboard
-                    : `/zapasy/${encodeURIComponent(matchId)}`;
+                    : `${state.activeTab === 'club' ? '/muj-klub/zapis' : '/zapasy'}/${encodeURIComponent(matchId)}`;
                 window.history.pushState(matchId ? { cvflMatchId: matchId } : null, '', matchPath);
             }
             return false;

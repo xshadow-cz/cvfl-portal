@@ -53,7 +53,7 @@ function getPageName(pathname) {
         return team ? getTeamShortName(team) : 'Tým';
     }
 
-    const [, section, matchId, subPage] = path.match(/^\/(zapasy|utkani)\/(\d+)(?:\/([^/]+))?$/) || [];
+    const [, section, matchId, subPage] = path.match(/^\/(zapasy|muj-klub\/zapis|utkani)\/(\d+)(?:\/([^/]+))?$/) || [];
     if (matchId) {
         if (subPage === 'hodnoceni-delegata') return 'Hodnocení delegáta';
         const match = matchesData.find(m => String(m.id) === matchId);

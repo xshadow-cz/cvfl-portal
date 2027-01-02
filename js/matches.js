@@ -104,8 +104,13 @@ export function renderMatches() {
     }).join('');
 }
 
+// Zápis otevřený z Mého klubu zůstává na portálu: /zapasy tam přesměruje na web rozhodčích.
+const protocolBase = () => state.activeTab === 'club' ? '/muj-klub/zapis' : '/zapasy';
+// Záložka, ze které se zápis otevírá a kam se po zavření vrací.
+export const getProtocolTab = pathname => pathname.startsWith('/muj-klub') ? 'club' : 'matches';
+
 export function getMatchIdFromPath(pathname) {
-    const match = /^\/zapasy\/(\d+)(?:\/[^/]+)?\/?$/.exec(pathname);
+    const match = /^\/(?:zapasy|muj-klub\/zapis)\/(\d+)(?:\/[^/]+)?\/?$/.exec(pathname);
     return match ? Number(match[1]) : null;
 }
 
@@ -123,7 +128,7 @@ const fisTabSlugs = {
 const fisSlugTabs = Object.fromEntries(Object.entries(fisTabSlugs).map(([tab, slug]) => [slug, tab]));
 
 export function getFISTabFromPath(pathname) {
-    const match = /^\/zapasy\/\d+\/([^/]+)\/?$/.exec(pathname);
+    const match = /^\/(?:zapasy|muj-klub\/zapis)\/\d+\/([^/]+)\/?$/.exec(pathname);
     return match ? (fisSlugTabs[match[1]] || null) : null;
 }
 
@@ -139,7 +144,7 @@ export function canOpenMatchProtocol(match) {
 }
 
 export function openDelegateComingSoon(matchId, { updateHistory = true } = {}) {
-    const path = `/zapasy/${encodeURIComponent(matchId)}/hodnoceni-delegata`;
+    const path = `${protocolBase()}/${encodeURIComponent(matchId)}/hodnoceni-delegata`;
     if (window.location.pathname !== path) {
         if (updateHistory) window.history.pushState({ cvflDelegateComingSoon: matchId }, '', path);
         else window.history.replaceState({ cvflDelegateComingSoon: matchId }, '', path);
@@ -167,7 +172,7 @@ export function closeDelegateComingSoon(matchId) {
         window.history.back();
         return;
     }
-    window.history.replaceState({ cvflMatchId: matchId }, '', `/zapasy/${encodeURIComponent(matchId)}`);
+    window.history.replaceState({ cvflMatchId: matchId }, '', `${protocolBase()}/${encodeURIComponent(matchId)}`);
     document.getElementById('delegate-coming-soon-page')?.remove();
     openMatchProtocol(matchId, { updateHistory: false });
 }
@@ -177,13 +182,13 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
     if (!match || !canOpenMatchProtocol(match)) {
         showToast(match ? 'Zápis můžete otevřít pouze u utkání svého týmu nebo u utkání, na které jste nominovaní.' : 'Zápas se nepodařilo najít. Obnovte stránku a zkuste to znovu.', true);
         if (getMatchIdFromPath(window.location.pathname) !== null) {
-            window.history.replaceState(null, '', '/zapasy');
+            window.history.replaceState(null, '', state.activeTab === 'club' ? '/muj-klub' : '/zapasy');
         }
         return;
     }
 
     const requestedTab = getFISTabFromPath(window.location.pathname);
-    const matchPath = `/zapasy/${encodeURIComponent(match.id)}${requestedTab ? `/${fisTabSlugs[requestedTab]}` : ''}`;
+    const matchPath = `${protocolBase()}/${encodeURIComponent(match.id)}${requestedTab ? `/${fisTabSlugs[requestedTab]}` : ''}`;
     if (window.location.pathname !== matchPath) {
         if (updateHistory) {
             window.history.pushState({ cvflMatchId: match.id }, '', matchPath);
@@ -1839,7 +1844,7 @@ export function switchFISTab(fisTabId, { updateHistory = true } = {}) {
     const matchId = state.matchProtocolSnapshotId;
     const slug = fisTabSlugs[fisTabId];
     if (matchId !== null && matchId !== undefined && slug && !document.getElementById('modal-match-protocol')?.classList.contains('hidden')) {
-        const path = `/zapasy/${encodeURIComponent(matchId)}/${slug}`;
+        const path = `${protocolBase()}/${encodeURIComponent(matchId)}/${slug}`;
         if (window.location.pathname !== path) {
             const historyState = { ...(window.history.state || {}), cvflMatchId: matchId };
             if (updateHistory) window.history.pushState(historyState, '', path);
@@ -2251,7 +2256,7 @@ export function closeMatchProtocolWithCheck(matchId) {
     state.matchProtocolSnapshot = null;
     state.matchProtocolSnapshotId = null;
     closeSpecificModal('modal-match-protocol');
-    window.switchTab('matches', { updateHistory: false });
+    window.switchTab(state.activeTab === 'club' ? 'club' : 'matches', { updateHistory: false });
 }
 
 export function closeMatchProtocolWithoutSave(matchId) {
@@ -2392,7 +2397,7 @@ export async function saveMatchProtocol(matchId, { keepOpen = false } = {}) {
     state.matchProtocolSnapshot = null;
     state.matchProtocolSnapshotId = null;
     closeSpecificModal('modal-match-protocol');
-    window.switchTab('matches', { updateHistory: false });
+    window.switchTab(state.activeTab === 'club' ? 'club' : 'matches', { updateHistory: false });
     renderDashboard();
     if (match.delegateAlertRefMgr) {
         renderRefereesTab();

@@ -202,6 +202,11 @@ app.get('/zapasy/:matchId', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+app.get(['/muj-klub/zapis/:matchId', '/muj-klub/zapis/:matchId/:tab'], (req, res) => {
+    if (!/^\d+$/.test(req.params.matchId)) return res.sendStatus(404);
+    res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 app.get('/utkani/:matchId', (req, res) => {
     if (!/^\d+$/.test(req.params.matchId)) return res.sendStatus(404);
     res.sendFile(path.join(__dirname, 'index.html'));
@@ -3438,8 +3443,8 @@ app.put('/api/matches/:id', requireMatchEditor, async (req, res) => {
             const immutableFields = [
                 ['homeScore', 'home_score'],
                 ['awayScore', 'away_score'],
-                ['stadium', 'stadium'],
-                ['matchDate', 'match_date'],
+                ['stadium', 'stadium', value => value || 'TBD'],
+                ['matchDate', 'match_date', value => value || 'TBA'],
                 ['status', 'status'],
                 ['referee', 'referee'],
                 ['delegate', 'delegate'],
@@ -3448,17 +3453,18 @@ app.put('/api/matches/:id', requireMatchEditor, async (req, res) => {
                 ['isReady', 'is_ready', Boolean],
                 ['isLocked', 'is_locked', Boolean],
                 ['isForfeited', 'is_forfeited', Boolean],
-                ['forfeitWinner', 'forfeit_winner'],
-                ['forfeitReason', 'forfeit_reason'],
-                ['delegateReview', 'delegate_review'],
+                ['forfeitWinner', 'forfeit_winner', value => value || ''],
+                ['forfeitReason', 'forfeit_reason', value => value || ''],
+                ['delegateReview', 'delegate_review', value => value || ''],
                 ['delegateAlertRefMgr', 'delegate_alert_ref_mgr', Boolean],
-                ['punishmentStatement', 'punishment_statement'],
+                ['punishmentStatement', 'punishment_statement', value => value || ''],
                 ['sendStatementToDK', 'send_statement_to_dk', Boolean]
             ];
             for (const [field, column, normalize] of immutableFields) {
                 if (m[field] !== undefined) {
                     const storedValue = normalize ? normalize(req.matchRecord[column]) : req.matchRecord[column];
-                    if (!isDeepStrictEqual(m[field], storedValue)) {
+                    // Prázdné hodnoty posílá portál jinak, než jsou uložené (TBD, '' místo NULL).
+                    if (!isDeepStrictEqual(normalize ? normalize(m[field]) : m[field], storedValue)) {
                         return res.status(403).json({ success: false, error: 'Vedoucí mužstva nemůže měnit údaje zápasu.' });
                     }
                 }
@@ -3478,7 +3484,8 @@ app.put('/api/matches/:id', requireMatchEditor, async (req, res) => {
             for (const [field, column] of [['periodChecks', 'period_checks_json'], ['events', 'events_json']]) {
                 if (m[field] !== undefined) {
                     const defaults = field === 'periodChecks'
-                        ? { h1Started: false, h1Ended: false, h2Started: false, h2Ended: false }
+                        ? Object.fromEntries(['h1', 'h2', 'et1', 'et2', 'penalties']
+                            .flatMap(part => [[`${part}Started`, false], [`${part}Ended`, false]]))
                         : [];
                     const storedValue = JSON.parse(req.matchRecord[column] || (field === 'events' ? '[]' : '{}'));
                     const comparableStored = Array.isArray(defaults) ? storedValue : { ...defaults, ...storedValue };

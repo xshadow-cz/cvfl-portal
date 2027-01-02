@@ -2,7 +2,7 @@
  * CVFL Portál - Můj klub: pro majitele a trenéry. Trenéry a Discord klubu spravuje jen majitel.
  */
 
-import { state, teamsData, playersData, trainersData } from './state.js';
+import { state, teamsData, playersData, trainersData, matchesData } from './state.js';
 import { openConfirmModal, showToast } from './ui.js';
 import { getCompetitionLogoMarkup } from './competitions.js';
 import { getTeamColor, getTeamLogoMarkup, escapeTeamName as escapeHtml } from './team-logo.js';
@@ -14,6 +14,9 @@ import {
     KIT_SLOTS, findKit, clothingSlot, kitImages, fillClothing, copyButtons, catalogLink, catalogLinks
 } from './kits.js';
 import { clubFinanceMarkup } from './finance.js';
+import { openMatchProtocol, getMatchIdFromPath } from './matches.js';
+import { getMatchStatusLabel } from './match-status.js';
+import { getMatchRoundLabel } from './match-rounds.js';
 
 const MAX_MANAGERS = 3;
 const STATUS = {
@@ -296,7 +299,52 @@ function emptyState() {
         </div>`;
 }
 
-// Obsah mají zatím jen Funkcionáři, Finance, Dresy a Discord server, ostatní podstránky jsou prázdné.
+const kickoff = match => Date.parse(match.matchDate) || null;
+
+function matchRow(match) {
+    const side = teamId => {
+        const team = teamsData.find(item => item.id === teamId);
+        return team ? `${getTeamLogoMarkup(team, 'h-8 w-8 shrink-0') || ''}<span class="truncate">${escapeHtml(team.name)}</span>` : '<span>?</span>';
+    };
+    const time = kickoff(match);
+    const date = time ? new Date(time).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Termín neurčen';
+    const played = match.status === 'Completed' || match.status === 'In_Progress';
+    return `
+        <li class="space-y-3 rounded-2xl border border-white/10 bg-[#0d0f13] p-4">
+            <div class="flex flex-wrap justify-between gap-2 text-xs text-gray-400">
+                <span class="font-bold text-[#aefb12]">${escapeHtml(match.competition)} · ${escapeHtml(getMatchRoundLabel(match))}</span>
+                <span>${escapeHtml(date)}${match.stadium && match.stadium !== 'TBD' ? ` · ${escapeHtml(match.stadium)}` : ''}</span>
+            </div>
+            <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-sm font-black text-white">
+                <div class="flex min-w-0 items-center gap-2">${side(match.homeTeamId)}</div>
+                <div class="text-center">
+                    <span class="block text-xl">${played ? `${match.homeScore}:${match.awayScore}` : 'vs'}</span>
+                    <span class="block text-[10px] font-bold uppercase text-gray-500">${escapeHtml(getMatchStatusLabel(match.status))}</span>
+                </div>
+                <div class="flex min-w-0 flex-row-reverse items-center gap-2 text-right">${side(match.awayTeamId)}</div>
+            </div>
+            <div class="flex flex-wrap justify-end gap-2 border-t border-white/10 pt-3">
+                <button type="button" data-public-match="${match.id}" class="rounded-lg border border-white/10 px-4 py-2 text-xs font-bold text-gray-300 hover:bg-white/5">Stránka utkání</button>
+                <button type="button" data-action="protocol" data-id="${match.id}" class="rounded-lg bg-[#aefb12] px-4 py-2 text-xs font-black text-[#0d0f13]">Zápis o utkání</button>
+            </div>
+        </li>`;
+}
+
+function matchesPage(team) {
+    const own = matchesData.filter(match => match.homeTeamId === team.id || match.awayTeamId === team.id);
+    const done = match => match.status === 'Completed';
+    // Nadcházející od nejbližšího (bez termínu na konci), odehrané od nejnovějšího.
+    const upcoming = own.filter(match => !done(match)).sort((a, b) => (kickoff(a) || Infinity) - (kickoff(b) || Infinity));
+    const played = own.filter(done).sort((a, b) => (kickoff(b) || 0) - (kickoff(a) || 0));
+    const section = (title, matches, empty) => `
+        <section class="space-y-3">
+            <h3 class="text-sm font-black uppercase tracking-wider text-gray-400">${title}</h3>
+            ${matches.length ? `<ul class="grid gap-3 xl:grid-cols-2">${matches.map(matchRow).join('')}</ul>` : `<p class="text-sm text-gray-500">${empty}</p>`}
+        </section>`;
+    return section('Nadcházející', upcoming, 'Žádné naplánované zápasy.') + section('Odehrané', played, 'Zatím žádný odehraný zápas.');
+}
+
+// Přestupy, přestupový trh a volní hráči zatím obsah nemají.
 function pageContent(team, people, isOwner) {
     if (page === 'funkcionari') {
         return `
@@ -305,6 +353,7 @@ function pageContent(team, people, isOwner) {
             ${managersCard(team.id, people, isOwner)}
         </div>`;
     }
+    if (page === 'zapasy') return matchesPage(team);
     if (page === 'dresy') return kitsPage(team);
     if (page === 'finance') return clubFinanceMarkup(team.id);
     return page === 'discord' ? discordCard(team, isOwner) : '';
@@ -405,6 +454,8 @@ function bind(panel) {
             notice = null;
             window.history.replaceState(window.history.state, '', `#${id}`);
             draw(panel);
+        } else if (action === 'protocol') {
+            openMatchProtocol(Number(id));
         } else if (action === 'team') {
             selectedTeamId = Number(id);
             form = {};
@@ -454,6 +505,14 @@ export function renderClub() {
     const panel = document.getElementById('club-content');
     if (!panel) return;
     page = pageFromHash() || page;
+    // Obnovená stránka se zápisem: pod ním zůstanou zápasy klubu, který v něm hraje.
+    const openedId = getMatchIdFromPath(window.location.pathname);
+    if (openedId !== null) {
+        page = 'zapasy';
+        const match = matchesData.find(item => item.id === openedId);
+        const club = match && getMyClubs().find(({ team }) => team.id === match.homeTeamId || team.id === match.awayTeamId);
+        if (club) selectedTeamId ??= club.team.id;
+    }
     if (!panel.dataset.bound) {
         panel.dataset.bound = '1';
         bind(panel);

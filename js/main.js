@@ -59,6 +59,7 @@ import {
     openDelegateComingSoon,
     closeDelegateComingSoon,
     getMatchIdFromPath,
+    getProtocolTab,
     getFISTabFromPath,
     toggleSendToDK,
     toggleMatchReady,
@@ -313,7 +314,8 @@ window.addEventListener('popstate', () => {
     const matchId = getMatchIdFromPath(window.location.pathname);
     if (matchId !== null) {
         const matchPath = window.location.pathname;
-        if (state.activeTab !== 'matches' && !switchTab('matches', { updateHistory: false })) return;
+        const protocolTab = getProtocolTab(matchPath);
+        if (state.activeTab !== protocolTab && !switchTab(protocolTab, { updateHistory: false })) return;
         if (window.location.pathname !== matchPath) {
             window.history.replaceState(window.history.state, '', matchPath);
         }
@@ -1043,7 +1045,7 @@ function startPortal() {
     const matchId = isAdminSite() || isKomiseSite() ? null : getMatchIdFromPath(window.location.pathname);
     if (matchId !== null) {
         const matchPath = window.location.pathname;
-        switchTab('matches', { updateHistory: false });
+        switchTab(getProtocolTab(matchPath), { updateHistory: false });
         if (window.location.pathname !== matchPath) {
             window.history.replaceState(window.history.state, '', matchPath);
         }
