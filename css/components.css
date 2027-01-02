@@ -263,8 +263,7 @@ main .grid > * {
 
 body.auth-gated #bottom-nav,
 body.admin-site #bottom-nav,
-body.komise-site #bottom-nav,
-body.rozhodci-site #bottom-nav {
+body.komise-site #bottom-nav {
     display: none !important;
 }
 

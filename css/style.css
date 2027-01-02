@@ -476,6 +476,7 @@ html.dark main h1 {
 #tab-match,
 #tab-teams,
 #tab-referees,
+#tab-referee-admin,
 #tab-disciplinary,
 #tab-competitions,
 #tab-club,
@@ -506,7 +507,8 @@ html.dark main h1 {
     --tab-page-background: url('/assets/honours-bg.webp');
 }
 
-#tab-referees {
+#tab-referees,
+#tab-referee-admin {
     --tab-page-background: url('/assets/referee-bg.webp');
 }
 
@@ -522,6 +524,7 @@ html.dark main h1 {
 #tab-match::before,
 #tab-teams::before,
 #tab-referees::before,
+#tab-referee-admin::before,
 #tab-disciplinary::before,
 #tab-competitions::before,
 #tab-club::before,

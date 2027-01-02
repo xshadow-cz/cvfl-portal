@@ -1,5 +1,5 @@
 /**
- * CVFL Portál - Vedení rozhodčích: licence, suspendace a role
+ * CVFL Portál - Správa rozhodčích: licence, suspendace a role
  */
 
 import { state, refereesData, hasRole } from './state.js';
@@ -7,104 +7,149 @@ import { showToast, openConfirmModal } from './ui.js';
 import { escapeTeamName as escapeHtml } from './team-logo.js';
 import { isRozhodciSite } from './navigation.js';
 import {
-    loadInitialStateFromAPI, apiSetRefereeDelegate, apiRegisterReferee, apiChangeRefereeLicense,
+    loadInitialStateFromAPI, apiGetRobloxRefereeAvatar, apiSetRefereeDelegate, apiRegisterReferee, apiChangeRefereeLicense,
     apiRemoveReferee, apiSuspendReferee, apiUnsuspendReferee, apiSyncRefereeRoles
 } from './api.js';
 
 const LICENSES = ['A', 'B', 'C'];
+const FILTERS = [
+    ['all', 'Rozhodčích', 'text-white', () => true],
+    ['active', 'Aktivních', 'text-[#aefb12]', referee => referee.status !== 'Suspended'],
+    ['suspended', 'Suspendovaných', 'text-red-400', referee => referee.status === 'Suspended'],
+    ['delegates', 'Delegátů', 'text-purple-300', referee => referee.isDelegate],
+    ['problems', 'S problémem', 'text-amber-300', referee => issuesOf(referee).length > 0]
+];
+let filter = 'all';
 // Upozornění a chyby poslední akce; zůstávají na stránce, aby šly celé přečíst.
 let notice = null;
 let suspendingId = null;
 let busy = false;
+const avatarUrls = new Map();
+const avatarRequests = new Set();
 
 const canManage = () => isRozhodciSite() && hasRole('Admin', 'Referee_Manager');
 const canSee = () => isRozhodciSite() && hasRole('Admin', 'Referee_Manager', 'DK');
 const formatTime = value => new Date(value).toLocaleString('cs-CZ', { dateStyle: 'short', timeStyle: 'short' });
 const byId = id => refereesData.find(referee => referee.id === Number(id));
+const element = id => document.getElementById(id);
+// Co u rozhodčího našla denní kontrola rolí.
+const issuesOf = referee => (state.refereeRoleCheck?.problems || [])
+    .find(problem => problem.refereeId === referee.id)?.issues || [];
 
-function statusMarkup(referee) {
-    if (referee.status !== 'Suspended') {
-        return '<span class="rounded bg-[#aefb12] px-2 py-0.5 text-[10px] font-black uppercase text-[#13236b]">Platná</span>';
-    }
-    const until = referee.suspendedUntil ? `do ${formatTime(referee.suspendedUntil)}` : 'bez data konce';
-    return `<span class="inline-block whitespace-nowrap rounded border border-red-500/40 bg-red-500/20 px-2 py-0.5 text-[10px] font-black uppercase text-red-400"><i class="fa-solid fa-ban mr-1"></i> Suspendován</span>
-        <span class="mt-1 block text-gray-400">${until}</span>
-        <span class="block max-w-[16rem] break-words text-gray-500">${escapeHtml(referee.suspensionReason)}</span>`;
-}
-
-function row(referee, manage) {
+function card(referee, manage) {
+    const suspended = referee.status === 'Suspended';
+    const issues = issuesOf(referee);
     const disabled = busy ? 'disabled' : '';
     const button = (action, label, classes) =>
-        `<button type="button" data-action="${action}" data-id="${referee.id}" ${disabled} class="rounded-lg border px-2 py-1 font-bold disabled:opacity-50 ${classes}">${label}</button>`;
-    const license = manage
-        ? `<select data-license="${referee.id}" ${disabled} aria-label="Licence: ${escapeHtml(referee.robloxNick)}" class="rounded-lg border border-[#1e307d] bg-[#13236b] p-1 font-bold text-white">
-            ${LICENSES.map(item => `<option value="${item}" ${item === referee.license ? 'selected' : ''}>Licence ${item}</option>`).join('')}
-        </select>`
-        : `<span class="rounded bg-[#aefb12] px-2 py-0.5 text-[10px] font-black uppercase text-[#13236b]">Licence ${escapeHtml(referee.license)}</span>`;
+        `<button type="button" data-action="${action}" data-id="${referee.id}" ${disabled} class="rounded-xl border px-3 py-2 font-bold disabled:opacity-50 ${classes}">${label}</button>`;
+    const avatar = avatarUrls.get(referee.id);
+    const pill = (text, classes) => `<span class="rounded-full px-2.5 py-1 text-[10px] font-black uppercase ${classes}">${text}</span>`;
     const registered = referee.registeredAt || referee.registeredBy
-        ? `<span class="block text-[10px] font-normal text-gray-500">Zapsal ${escapeHtml(referee.registeredBy || 'neznámo')}${referee.registeredAt ? ` · ${formatTime(referee.registeredAt)}` : ''}</span>`
+        ? `Zapsal ${escapeHtml(referee.registeredBy || 'neznámo')}${referee.registeredAt ? ` · ${formatTime(referee.registeredAt)}` : ''}`
+        : '';
+    const remove = manage
+        ? `<button type="button" data-action="remove" data-id="${referee.id}" ${disabled} class="shrink-0 font-bold text-red-400 hover:underline disabled:opacity-50"><i class="fa-solid fa-trash mr-1"></i>Odebrat licenci</button>`
         : '';
     return `
-        <tr class="hover:bg-[#13236b]/60">
-            <td class="p-3 font-bold ${referee.isRegistered ? 'text-gray-400' : 'text-red-400'}">
-                <button type="button" data-action="open" data-id="${referee.id}" class="inline-flex max-w-full items-center text-left hover:underline">
-                    <span class="truncate">${escapeHtml(referee.robloxNick)}</span>
-                </button>
-                ${registered}
-            </td>
-            <td class="p-3 font-sans text-gray-300">${escapeHtml(referee.discordNick)}</td>
-            <td class="p-3">${referee.isRegistered
-                ? '<span class="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">Přihlášen</span>'
-                : '<span class="rounded bg-gray-800 px-2 py-0.5 text-[10px] font-bold text-gray-400">Nepřihlášen</span>'}</td>
-            <td class="p-3">${license}</td>
-            <td class="p-3">${statusMarkup(referee)}</td>
-            <td class="p-3">
-                <label class="inline-flex items-center gap-2 ${manage ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}">
-                    <input type="checkbox" data-delegate="${referee.id}" ${referee.isDelegate ? 'checked' : ''} ${manage && !busy ? '' : 'disabled'}
-                        aria-label="Delegát utkání: ${escapeHtml(referee.robloxNick)}" class="h-4 w-4 accent-[#aefb12]">
-                    <span class="text-gray-300">Delegát</span>
+        <article class="space-y-3 rounded-2xl border ${suspended ? 'border-red-500/40' : 'border-white/10'} bg-[#0d0f13] p-4">
+            <div class="flex items-center gap-3">
+                <span data-avatar="${referee.id}" class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10 text-xl text-gray-500">
+                    ${avatar ? `<img src="${escapeHtml(avatar)}" alt="" class="h-full w-full bg-white object-cover">` : '<i class="fa-solid fa-user-ninja"></i>'}
+                </span>
+                <div class="min-w-0 flex-1">
+                    <button type="button" data-action="open" data-id="${referee.id}" class="block max-w-full truncate text-left text-base font-black text-white hover:underline">${escapeHtml(referee.robloxNick)}</button>
+                    <p class="truncate text-gray-400"><i class="fa-brands fa-discord mr-1"></i>${escapeHtml(referee.discordNick)}</p>
+                </div>
+                <span title="Licence ${escapeHtml(referee.license)}" class="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl ${suspended ? 'bg-white/10 text-gray-400' : 'bg-[#aefb12] text-[#0d0f13]'}">
+                    <span class="text-lg font-black leading-none">${escapeHtml(referee.license)}</span>
+                    <span class="text-[8px] font-black uppercase">licence</span>
+                </span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+                ${suspended ? pill('<i class="fa-solid fa-ban mr-1"></i>Suspendován', 'bg-red-500/20 text-red-300') : pill('Aktivní', 'bg-emerald-500/15 text-emerald-300')}
+                ${referee.isRegistered ? pill('Přihlášen na portálu', 'bg-white/10 text-gray-300') : pill('Nepřihlášen na portálu', 'bg-amber-400/10 text-amber-300')}
+                ${referee.isDelegate ? pill('Delegát', 'bg-purple-500/20 text-purple-300') : ''}
+            </div>
+            ${suspended ? `<div class="rounded-xl bg-red-500/10 p-3">
+                <p class="font-bold text-red-200">${referee.suspendedUntil ? `Do ${formatTime(referee.suspendedUntil)}` : 'Bez data konce'}</p>
+                <p class="break-words text-gray-400">${escapeHtml(referee.suspensionReason || 'Důvod nebyl uveden.')}</p>
+            </div>` : ''}
+            ${issues.length ? `<p class="rounded-xl bg-amber-400/10 p-3 text-amber-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i> ${escapeHtml(issues.join(', '))}</p>` : ''}
+            ${manage ? `
+            <div class="flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+                <select data-license="${referee.id}" ${disabled} aria-label="Licence: ${escapeHtml(referee.robloxNick)}" class="rounded-xl border border-white/10 bg-[#16181d] px-3 py-2 font-bold text-white">
+                    ${LICENSES.map(item => `<option value="${item}" ${item === referee.license ? 'selected' : ''}>Licence ${item}</option>`).join('')}
+                </select>
+                <label class="inline-flex cursor-pointer items-center gap-2 font-bold text-gray-300">
+                    Delegát
+                    <input type="checkbox" role="switch" data-delegate="${referee.id}" ${referee.isDelegate ? 'checked' : ''} ${disabled} aria-label="Delegát utkání: ${escapeHtml(referee.robloxNick)}" class="peer sr-only">
+                    <span class="relative h-6 w-11 rounded-full bg-white/15 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-[#aefb12] peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-white"></span>
                 </label>
-            </td>
-            ${manage ? `<td class="p-3"><div class="flex flex-wrap gap-1.5">
-                ${referee.status === 'Suspended'
-                    ? button('unsuspend', 'Zrušit suspendaci', 'border-emerald-500/40 text-emerald-300')
-                    : button('suspend', 'Suspendovat', 'border-amber-400/40 text-amber-300')}
-                ${button('roles', 'Doplnit role', 'border-[#1e307d] text-gray-300')}
-                ${button('remove', 'Odebrat', 'border-red-500/40 text-red-400')}
-            </div></td>` : ''}
-        </tr>`;
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                ${suspended
+                    ? button('unsuspend', 'Zrušit suspendaci', 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10')
+                    : button('suspend', 'Suspendovat', 'border-amber-400/40 text-amber-300 hover:bg-amber-400/10')}
+                ${button('roles', 'Doplnit role', 'border-white/10 text-gray-300 hover:bg-white/5')}
+            </div>` : ''}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-[10px] text-gray-500">${registered}</p>
+                ${remove}
+            </div>
+        </article>`;
 }
 
-// Co denní kontrola našla u lidí, kteří licenci pořád mají.
-function problemBox() {
-    const problems = (state.refereeRoleCheck?.problems || []).filter(problem => byId(problem.refereeId));
-    if (!problems.length) return '';
-    return `
-        <div class="space-y-1 rounded-lg bg-amber-400/10 p-3 text-amber-200">
-            <p class="font-black"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Kontrola rolí našla problém</p>
-            ${problems.map(problem => `<p><b>${escapeHtml(problem.robloxNick)}</b>: ${escapeHtml(problem.issues.join(', '))}</p>`).join('')}
-        </div>`;
+// Avatary se načtou jednou a zůstanou v paměti, takže překreslení neproblikává.
+function loadAvatars() {
+    for (const slot of element('referee-cards').querySelectorAll('[data-avatar]')) {
+        const id = Number(slot.dataset.avatar);
+        if (avatarRequests.has(id)) continue;
+        avatarRequests.add(id);
+        apiGetRobloxRefereeAvatar(id).then(url => {
+            if (!url) return;
+            avatarUrls.set(id, url);
+            const current = document.querySelector(`[data-avatar="${id}"]`);
+            if (current) current.innerHTML = `<img src="${escapeHtml(url)}" alt="" class="h-full w-full bg-white object-cover">`;
+        }).catch(error => {
+            avatarRequests.delete(id);
+            console.warn(`Roblox avatar rozhodčího ${id} není dostupný:`, error.message);
+        });
+    }
 }
 
 function draw() {
     const manage = canManage();
-    const table = document.getElementById('referees-main-table');
-    const registerForm = document.getElementById('referee-register-form');
-    const suspendForm = document.getElementById('referee-suspend-form');
-    registerForm.classList.toggle('hidden', !manage);
-    registerForm.querySelector('[type="submit"]').disabled = busy;
-    suspendForm.querySelector('[type="submit"]').disabled = busy;
-    const suspended = manage ? byId(suspendingId) : null;
-    suspendForm.classList.toggle('hidden', !suspended);
-    if (suspended) suspendForm.querySelector('[data-name]').textContent = suspended.robloxNick;
-    document.querySelector('#referees-directory-panel [data-manage]').classList.toggle('hidden', !manage);
-    document.getElementById('referee-admin-notices').innerHTML =
-        `${notice ? `<p role="alert" class="rounded-lg p-3 font-bold ${notice.error ? 'bg-red-500/10 text-red-300' : 'bg-amber-400/10 text-amber-200'}">${escapeHtml(notice.text)}</p>` : ''}${problemBox()}`;
+    const registerToggle = element('referee-register-toggle');
+    registerToggle.classList.toggle('hidden', !manage);
+    if (!manage) element('referee-register-form').classList.add('hidden');
+    element('referee-register-form').querySelector('[type="submit"]').disabled = busy;
+    element('referee-suspend-form').querySelector('[type="submit"]').disabled = busy;
+
+    element('referee-filters').innerHTML = FILTERS.map(([key, label, color, matches]) => `
+        <button type="button" data-filter="${key}" aria-pressed="${filter === key}" class="rounded-2xl border p-3 text-left ${key === 'all' ? 'col-span-2 sm:col-span-1' : ''} ${filter === key ? 'border-[#aefb12] bg-[#aefb12]/10' : 'border-white/10 bg-[#0d0f13] hover:border-white/30'}">
+            <span class="block text-2xl font-black ${color}">${refereesData.filter(matches).length}</span>
+            <span class="text-gray-400">${label}</span>
+        </button>`).join('');
+    element('referee-admin-notices').innerHTML = notice
+        ? `<p role="alert" class="rounded-xl p-3 font-bold ${notice.error ? 'bg-red-500/10 text-red-300' : 'bg-amber-400/10 text-amber-200'}">${escapeHtml(notice.text)}</p>`
+        : '';
+
+    const search = element('referee-search').value.trim().toLowerCase();
+    const license = element('referee-license-filter').value;
+    const matches = FILTERS.find(([key]) => key === filter)[3];
+    const shown = refereesData
+        .filter(referee => matches(referee) && (!license || referee.license === license) &&
+            `${referee.robloxNick} ${referee.discordNick}`.toLowerCase().includes(search))
+        .sort((a, b) => a.robloxNick.localeCompare(b.robloxNick, 'cs'));
+    element('referee-cards').innerHTML = shown.length
+        ? shown.map(referee => card(referee, manage)).join('')
+        : `<p class="col-span-full rounded-2xl border border-dashed border-white/10 p-8 text-center text-gray-500">${refereesData.length ? 'Nikdo neodpovídá hledání.' : 'Zatím není zapsaný žádný rozhodčí.'}</p>`;
+    loadAvatars();
+
     const checkedAt = Date.parse(state.refereeRoleCheck?.checkedAt || '');
-    document.getElementById('referee-check-time').textContent = checkedAt
+    element('referee-check-time').textContent = checkedAt
         ? `Poslední denní kontrola rolí: ${new Date(checkedAt).toLocaleString('cs-CZ')}`
         : 'Denní kontrola rolí zatím neproběhla.';
-    table.innerHTML = refereesData.map(referee => row(referee, manage)).join('');
 }
 
 // Provede akci, obnoví data a ukáže výsledek. Vrací true, když se povedla.
@@ -122,19 +167,25 @@ async function run(task, success) {
         await loadInitialStateFromAPI();
     } catch (error) {
         notice = { text: error.message, error: true };
-        showToast('Akce se nezdařila, podrobnosti jsou nad seznamem rozhodčích.', true);
+        showToast('Akce se nezdařila, podrobnosti jsou na stránce.', true);
     }
     busy = false;
     draw();
     return done;
 }
 
+const dialog = () => element('referee-suspend-dialog');
+
 const actions = {
     open: referee => window.openRefereeCard(referee.id),
     suspend: referee => {
         suspendingId = referee.id;
-        draw();
-        document.getElementById('referee-suspend-form').scrollIntoView({ block: 'nearest' });
+        const form = element('referee-suspend-form');
+        form.reset();
+        form.querySelector('[data-name]').textContent = referee.robloxNick;
+        form.querySelector('[data-error]').classList.add('hidden');
+        form.elements.amount.disabled = false;
+        dialog().showModal();
     },
     unsuspend: referee => run(() => apiUnsuspendReferee(referee.id), 'Suspendace byla zrušena.'),
     roles: referee => run(() => apiSyncRefereeRoles(referee.id), 'Role byly srovnány.'),
@@ -146,10 +197,26 @@ const actions = {
     )
 };
 
+function showRegisterForm(visible) {
+    element('referee-register-form').classList.toggle('hidden', !visible);
+    element('referee-register-toggle').setAttribute('aria-expanded', String(visible));
+}
+
 function bind(panel) {
     panel.addEventListener('click', event => {
+        if (event.target.closest('#referee-register-toggle')) {
+            const visible = element('referee-register-form').classList.contains('hidden');
+            showRegisterForm(visible);
+            if (visible) element('referee-register-form').elements.robloxNick.focus();
+            return;
+        }
         if (event.target.closest('[data-cancel]')) {
-            suspendingId = null;
+            dialog().close();
+            return;
+        }
+        const tile = event.target.closest('button[data-filter]');
+        if (tile) {
+            filter = tile.dataset.filter;
             draw();
             return;
         }
@@ -157,11 +224,18 @@ function bind(panel) {
         const referee = button && byId(button.dataset.id);
         if (referee) actions[button.dataset.action](referee);
     });
+    panel.addEventListener('input', event => {
+        if (['referee-search', 'referee-license-filter'].includes(event.target.id)) draw();
+    });
     panel.addEventListener('change', event => {
-        const { license, delegate } = event.target.dataset;
+        const control = event.target;
+        if (control.name === 'unit') {
+            control.form.elements.amount.disabled = control.value === 'perm';
+            return;
+        }
+        const { license, delegate } = control.dataset;
         const referee = byId(license || delegate);
         if (!referee) return;
-        const control = event.target;
         control.blur();
         if (license) {
             const next = control.value;
@@ -179,7 +253,10 @@ function bind(panel) {
         const form = event.target;
         const values = Object.fromEntries(new FormData(form));
         if (form.id === 'referee-register-form') {
-            if (await run(() => apiRegisterReferee(values), 'Licence byla udělena.')) form.reset();
+            if (await run(() => apiRegisterReferee(values), 'Licence byla udělena.')) {
+                form.reset();
+                showRegisterForm(false);
+            }
             return;
         }
         const id = suspendingId;
@@ -188,33 +265,23 @@ function bind(panel) {
             'Rozhodčí byl suspendován.'
         );
         if (done) {
-            suspendingId = null;
-            form.reset();
-            draw();
+            dialog().close();
+        } else {
+            // Dialog zakrývá stránku, proto se chyba ukáže i v něm.
+            const error = form.querySelector('[data-error]');
+            error.textContent = notice?.text || 'Akci se nepodařilo dokončit.';
+            error.classList.remove('hidden');
         }
-    });
-    panel.querySelector('[name="unit"]').addEventListener('change', event => {
-        const amount = panel.querySelector('[name="amount"]');
-        amount.disabled = event.target.value === 'perm';
-    });
-    panel.querySelector('#referee-suspend-form').addEventListener('reset', () => {
-        panel.querySelector('[name="amount"]').disabled = false;
     });
 }
 
 export function renderRefereeDirectory() {
-    const panel = document.getElementById('referees-directory-panel');
-    if (!panel) return;
-    const visible = canSee();
-    panel.classList.toggle('hidden', !visible);
-    if (!visible) {
-        document.getElementById('referees-main-table').innerHTML = '';
-        return;
-    }
+    const panel = element('tab-referee-admin');
+    if (!panel || !canSee()) return;
     if (!panel.dataset.bound) {
         panel.dataset.bound = '1';
         bind(panel);
-    } else if (panel.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') {
+    } else if (document.activeElement?.tagName === 'SELECT' && element('referee-cards').contains(document.activeElement)) {
         return; // Nepřekreslovat rozbalený výběr.
     }
     draw();

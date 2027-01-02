@@ -129,6 +129,7 @@ app.get([
     '/oceneni',
     '/obchod',
     '/delegace',
+    '/sprava',
     '/rozhodci'
 ], (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));

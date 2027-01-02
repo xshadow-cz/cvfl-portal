@@ -9,7 +9,6 @@ import { apiSaveMatch, apiGetRobloxRefereeAvatar, apiGetRobloxRefereeAvatarByNam
 import { isRozhodciSite } from './navigation.js';
 import { showPlayerPage, getCompetitionLinkMarkup } from './teams.js';
 import { normalizeCardEvents } from './card-stats.js';
-import { renderRefereeDirectory } from './referee-admin.js';
 
 function canManageReferees() {
     return isRozhodciSite() && hasRole('Admin', 'Referee_Manager');
@@ -17,7 +16,6 @@ function canManageReferees() {
 
 export function renderRefereesTab() {
     renderDelegateAlerts();
-    renderRefereeDirectory();
     renderRefereeAssignments();
 }
 
@@ -280,7 +278,7 @@ function renderRefereePage(referee) {
                 ${statBox('Žluté karty', average('yellowCards'), 'text-yellow-300')}
                 ${statBox('Červené karty', average('redCards'), 'text-red-400')}
             </div>
-            ${isRozhodciSite() ? '<button type="button" onclick="switchTab(\'referees\')" class="font-bold text-gray-300 hover:underline">← Zpět na rozhodčí</button>' : ''}
+            ${isRozhodciSite() ? `<button type="button" onclick="switchTab('${hasRole('Admin', 'Referee_Manager', 'DK') ? 'referee-admin' : 'matches'}')" class="font-bold text-gray-300 hover:underline">← Zpět</button>` : ''}
         </div>
     `;
 

@@ -139,6 +139,8 @@ import {
     getRefereeIdFromPath
 } from './referees.js';
 
+import { renderRefereeDirectory } from './referee-admin.js';
+
 import { openMatchPage, getMatchSummaryIdFromPath } from './match-page.js';
 
 import {
@@ -585,6 +587,9 @@ function renderActiveSectionAfterSync() {
         case 'referees':
             renderRefereesTab();
             break;
+        case 'referee-admin':
+            renderRefereeDirectory();
+            break;
         case 'disciplinary':
             renderDisciplinary();
             break;
@@ -815,7 +820,7 @@ async function initializeApp() {
     document.body.classList.add('auth-gated');
     if (isSectionSite()) {
         document.body.classList.add(isAdminSite() ? 'admin-site' : isKomiseSite() ? 'komise-site' : 'rozhodci-site');
-        // Web rozhodčích má horní menu (Zápasy, Vedení), web komise ne.
+        // Web rozhodčích má horní menu (Zápasy, Delegace, Správa rozhodčích), web komise ne.
         // Web administrace má horní menu (Admin, Týmy, Majitelé), web rozhodčích má horní menu také.
         if (!isRozhodciSite() && !isAdminSite()) {
             document.getElementById('mobile-nav-toggle')?.classList.add('hidden');
@@ -835,9 +840,6 @@ async function initializeApp() {
             headerLogo.src = isAdminSite() ? '/assets/cvfl-admin-logo.webp' : isKomiseSite() ? '/assets/cvfl-komise-logo.webp' : '/assets/cvfl-rozhodci-logo.png';
             headerLogo.alt = isAdminSite() ? 'CVFL Administrace' : isKomiseSite() ? 'CVFL Disciplinární komise' : 'CVFL Rozhodčí';
         }
-        // Na portálu se záložka jmenuje Delegace, na webu rozhodčích Správa Rozhodčích.
-        const refereesHeading = document.getElementById('referees-heading');
-        if (isRozhodciSite() && refereesHeading) refereesHeading.textContent = 'Správa Rozhodčích';
         // Tlačítko PORTAL vedle účtu – návrat na portal.cvfl.cz.
         document.getElementById('header-portal-link')?.classList.replace('hidden', 'inline-flex');
         const footerBrand = document.getElementById('site-footer-brand');

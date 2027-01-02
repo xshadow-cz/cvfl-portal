@@ -121,6 +121,7 @@
                     <a href="/muj-klub" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('club'); }" id="nav-club" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Můj klub</a>
                     <a href="/kariera" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('career'); }" id="nav-career" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shirt mr-2"></i>Kariéra</a>
                     <a href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Delegace</a>
+                    <a href="/sprava" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referee-admin'); }" id="nav-referee-admin" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-users-gear mr-2"></i>Správa rozhodčích</a>
                 </nav>
 
                 <!-- Search & User Role Badge -->
@@ -150,6 +151,7 @@
         <a id="bottom-nav-club" href="/muj-klub" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('club'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-shield-halved"></i><span>Můj klub</span></a>
         <a id="bottom-nav-career" href="/kariera" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('career'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-shirt"></i><span>Kariéra</span></a>
         <a id="bottom-nav-referees" href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-user-ninja"></i><span>Delegace</span></a>
+        <a id="bottom-nav-referee-admin" href="/sprava" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referee-admin'); }" class="bottom-nav-item text-gray-300"><i class="fa-solid fa-users-gear"></i><span>Správa</span></a>
     </nav>
 
     <!-- Boční menu účtu (otevírá se kolečkem v hlavičce) -->
@@ -348,55 +350,66 @@
             <div class="bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-4 shadow-xl space-y-4">
                 <div id="referee-assignments-list" class="space-y-3"></div>
             </div>
+        </section>
 
-            <div id="referees-directory-panel" class="hidden bg-[#0e1a4f] border border-[#1e307d] rounded-xl p-4 shadow-xl space-y-3 text-xs">
-                <h3 class="font-bold text-sm text-white">Seznam Registrovaných Rozhodčích</h3>
-                <form id="referee-register-form" class="hidden grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_auto]">
-                    <input name="robloxNick" required maxlength="100" placeholder="Roblox username" aria-label="Roblox username" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
-                    <input name="discordNick" required maxlength="100" placeholder="Discord username nebo ID" aria-label="Discord username nebo ID" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
-                    <select name="license" aria-label="Licence" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
+        <!-- SPRÁVA ROZHODČÍCH (jen web rozhodčích) -->
+        <section id="tab-referee-admin" class="hidden space-y-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-[#0e1a4f] border border-[#1e307d] p-4 rounded-xl">
+                <h2 class="text-4xl font-bold text-white">Správa rozhodčích</h2>
+                <button type="button" id="referee-register-toggle" aria-expanded="false" aria-controls="referee-register-form" class="hidden rounded-xl bg-[#aefb12] px-5 py-3 text-sm font-black text-[#0d0f13]"><i class="fa-solid fa-plus mr-1"></i> Udělit licenci</button>
+            </div>
+
+            <form id="referee-register-form" class="hidden space-y-3 rounded-2xl border border-[#aefb12]/40 bg-[#0d0f13] p-4">
+                <p class="text-sm font-black text-white">Nová licence rozhodčího</p>
+                <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_auto]">
+                    <input name="robloxNick" required maxlength="100" placeholder="Roblox username" aria-label="Roblox username" class="w-full min-w-0 rounded-xl border border-white/10 bg-[#16181d] px-3 py-2.5 text-white focus:border-[#aefb12] focus:outline-none">
+                    <input name="discordNick" required maxlength="100" placeholder="Discord username nebo ID" aria-label="Discord username nebo ID" class="w-full min-w-0 rounded-xl border border-white/10 bg-[#16181d] px-3 py-2.5 text-white focus:border-[#aefb12] focus:outline-none">
+                    <select name="license" aria-label="Licence" class="w-full min-w-0 rounded-xl border border-white/10 bg-[#16181d] px-3 py-2.5 text-white focus:border-[#aefb12] focus:outline-none">
                         <option value="C">Licence C</option>
                         <option value="B">Licence B</option>
                         <option value="A">Licence A</option>
                     </select>
-                    <button type="submit" class="rounded-lg bg-[#aefb12] px-4 py-2 font-black text-[#13236b] disabled:opacity-50"><i class="fa-solid fa-plus mr-1"></i> Udělit licenci</button>
-                </form>
-                <div id="referee-admin-notices" class="space-y-2"></div>
-                <form id="referee-suspend-form" class="hidden space-y-2 rounded-lg border border-red-500/40 bg-red-500/10 p-3">
-                    <p class="font-black text-red-200">Suspendace: <span data-name></span></p>
-                    <div class="grid gap-2 sm:grid-cols-[6rem_9rem_minmax(0,1fr)]">
-                        <input name="amount" type="number" min="1" max="10000" step="1" value="7" required aria-label="Délka" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
-                        <select name="unit" aria-label="Jednotka délky" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
+                    <button type="submit" class="rounded-xl bg-[#aefb12] px-5 py-2.5 font-black text-[#0d0f13] disabled:opacity-50">Udělit</button>
+                </div>
+                <p class="text-gray-500">Rozhodčí musí mít na portálu propojený Roblox účet a být na obou Discord serverech.</p>
+            </form>
+
+            <div id="referee-filters" class="grid grid-cols-2 gap-2 sm:grid-cols-5"></div>
+            <div id="referee-admin-notices"></div>
+
+            <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
+                <input id="referee-search" type="search" placeholder="Hledat podle Roblox nebo Discord jména" aria-label="Hledat rozhodčího" class="w-full min-w-0 rounded-xl border border-white/10 bg-[#16181d] px-3 py-2.5 text-white focus:border-[#aefb12] focus:outline-none">
+                <select id="referee-license-filter" aria-label="Filtr licence" class="w-full min-w-0 rounded-xl border border-white/10 bg-[#16181d] px-3 py-2.5 text-white focus:border-[#aefb12] focus:outline-none">
+                    <option value="">Všechny licence</option>
+                    <option value="A">Licence A</option>
+                    <option value="B">Licence B</option>
+                    <option value="C">Licence C</option>
+                </select>
+            </div>
+
+            <div id="referee-cards" class="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
+            <p id="referee-check-time" class="text-gray-500"></p>
+
+            <dialog id="referee-suspend-dialog" class="!m-auto w-[min(28rem,92vw)] rounded-2xl border border-red-500/40 bg-[#0d0f13] p-0 text-xs text-gray-300 backdrop:bg-black/80">
+                <form id="referee-suspend-form" class="space-y-3 p-5">
+                    <p class="text-sm font-black text-white">Suspendace: <span data-name class="text-red-300"></span></p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input name="amount" type="number" min="1" max="10000" step="1" value="7" required aria-label="Délka" class="w-full min-w-0 rounded-xl border border-white/10 bg-[#16181d] px-3 py-2.5 text-white focus:border-[#aefb12] focus:outline-none">
+                        <select name="unit" aria-label="Jednotka délky" class="w-full min-w-0 rounded-xl border border-white/10 bg-[#16181d] px-3 py-2.5 text-white focus:border-[#aefb12] focus:outline-none">
                             <option value="h">hodin</option>
                             <option value="d" selected>dní</option>
                             <option value="m">měsíců</option>
                             <option value="perm">trvale</option>
                         </select>
-                        <input name="reason" required maxlength="500" placeholder="Důvod suspendace" aria-label="Důvod suspendace" class="w-full min-w-0 rounded-lg border border-[#1e307d] bg-[#13236b] p-2 text-white">
                     </div>
-                    <div class="flex gap-2">
-                        <button type="submit" class="rounded-lg bg-red-500 px-4 py-2 font-black text-white disabled:opacity-50">Suspendovat</button>
-                        <button type="button" data-cancel class="rounded-lg border border-[#1e307d] px-4 py-2 font-bold text-gray-300">Zrušit</button>
+                    <textarea name="reason" required maxlength="500" rows="3" placeholder="Důvod suspendace" aria-label="Důvod suspendace" class="w-full min-w-0 rounded-xl border border-white/10 bg-[#16181d] px-3 py-2.5 text-white focus:border-[#aefb12] focus:outline-none"></textarea>
+                    <p data-error role="alert" class="hidden rounded-lg bg-red-500/10 p-3 font-bold text-red-300"></p>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" data-cancel class="rounded-xl border border-white/10 px-4 py-2.5 font-bold text-gray-300">Zrušit</button>
+                        <button type="submit" class="rounded-xl bg-red-500 px-4 py-2.5 font-black text-white disabled:opacity-50">Suspendovat</button>
                     </div>
                 </form>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-xs text-left">
-                        <thead class="bg-[#13236b] text-gray-400 uppercase">
-                            <tr>
-                                <th class="p-3">Roblox Username</th>
-                                <th class="p-3">Discord Username</th>
-                                <th class="p-3">Přístup do portálu</th>
-                                <th class="p-3">Licence</th>
-                                <th class="p-3">Status Licence</th>
-                                <th class="p-3">Delegát</th>
-                                <th class="p-3" data-manage>Akce</th>
-                            </tr>
-                        </thead>
-                        <tbody id="referees-main-table" class="divide-y divide-[#1e307d]"></tbody>
-                    </table>
-                </div>
-                <p id="referee-check-time" class="text-gray-400"></p>
-            </div>
+            </dialog>
         </section>
 
         <!-- DISCIPLINARY TAB -->

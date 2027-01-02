@@ -9,6 +9,7 @@ import { renderCompetitions, getCompetitionTabFromPath, switchCompTab } from './
 import { renderMatches, onCompetitionFilterChange } from './matches.js';
 import { renderTeams, getTeamIdFromPath } from './teams.js';
 import { renderRefereesTab } from './referees.js';
+import { renderRefereeDirectory } from './referee-admin.js';
 import { renderDisciplinary } from './disciplinary.js';
 import { renderAdmin } from './admin.js';
 import { renderOwners } from './owners.js';
@@ -24,6 +25,7 @@ const tabPaths = {
     honours: '/oceneni',
     store: '/obchod',
     referees: '/delegace',
+    'referee-admin': '/sprava',
     disciplinary: '/komise',
     admin: '/admin',
     owners: '/majitele'
@@ -61,7 +63,7 @@ export function isPortalSite() {
 
 // Role, které smějí otevřít záložku Zápasy (na webu rozhodčích).
 const MATCHES_ROLES = ['Admin', 'Referee_Manager', 'DK', 'Delegate', 'Referee'];
-// Role, které vidí záložku Vedení (správa rozhodčích) na webu rozhodčích.
+// Role, které vidí záložky Delegace a Správa rozhodčích na webu rozhodčích.
 const REFEREE_MANAGEMENT_ROLES = ['Admin', 'Referee_Manager', 'DK'];
 
 export function getTabFromPath(pathname) {
@@ -75,7 +77,8 @@ export function getTabFromPath(pathname) {
     if (isKomiseSite()) return 'disciplinary';
     if (isRozhodciSite()) {
         if (normalizedPath.startsWith('/zapasy')) return 'matches';
-        // Bez přístupu k Vedení (např. rozhodčí nebo delegát) se web otevře na Zápasech.
+        if (normalizedPath === tabPaths['referee-admin'] && canAccessTab('referee-admin')) return 'referee-admin';
+        // Bez přístupu k Delegaci (např. rozhodčí nebo delegát) se web otevře na Zápasech.
         return canAccessTab('referees') ? 'referees' : 'matches';
     }
     if (normalizedPath.startsWith('/souteze/')) return 'competitions';
@@ -100,6 +103,7 @@ function canAccessTab(tabId) {
             ? roles.some(role => REFEREE_MANAGEMENT_ROLES.includes(role))
             : roles.length > 0;
     }
+    if (tabId === 'referee-admin') return isRozhodciSite() && roles.some(role => REFEREE_MANAGEMENT_ROLES.includes(role));
     if (tabId === 'disciplinary') return roles.includes('Admin') || roles.includes('DK');
     if (tabId === 'admin' || tabId === 'owners') return roles.includes('Admin');
     return false;
@@ -127,8 +131,8 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         window.location.assign('https://portal.cvfl.cz/tymy');
         return false;
     }
-    // Web rozhodčích má jen záložky Zápasy a Vedení.
-    if (isRozhodciSite() && !['matches', 'referees'].includes(tabId)) {
+    // Web rozhodčích má jen záložky Zápasy, Delegace a Správa rozhodčích.
+    if (isRozhodciSite() && !['matches', 'referees', 'referee-admin'].includes(tabId)) {
         tabId = 'matches';
     }
     // Web administrace má jen záložky Admin, Týmy a Majitelé.
@@ -143,6 +147,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         const sectionNames = {
             club: 'Můj klub',
             referees: 'Delegace',
+            'referee-admin': 'Správa rozhodčích',
             disciplinary: 'Disciplinárka',
             admin: 'Administrace',
             owners: 'Majitelé'
@@ -195,7 +200,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         }
     }
 
-    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'honours', 'store', 'referees', 'disciplinary', 'admin', 'owners', 'player', 'match'].forEach(tab => {
+    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'honours', 'store', 'referees', 'referee-admin', 'disciplinary', 'admin', 'owners', 'player', 'match'].forEach(tab => {
         const el = document.getElementById(`tab-${tab}`);
         const navItems = [document.getElementById(`nav-${tab}`), document.getElementById(`bottom-nav-${tab}`)];
         if (el) el.classList.add('hidden');
@@ -231,6 +236,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     if (tabId === 'teams') renderTeams();
     if (tabId === 'club') renderClub();
     if (tabId === 'referees') renderRefereesTab();
+    if (tabId === 'referee-admin') renderRefereeDirectory();
     if (tabId === 'disciplinary') renderDisciplinary();
     if (tabId === 'admin') renderAdmin();
     if (tabId === 'owners') renderOwners();
@@ -240,13 +246,13 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
 }
 
 // Na webu administrace zůstávají jen záložky Admin, Týmy a Majitelé.
-// Na webu rozhodčích skryje záložky, ke kterým účet nemá přístup, a přejmenuje Delegace na Vedení.
+// Na webu rozhodčích skryje záložky, ke kterým účet nemá přístup, a ukáže i Správu rozhodčích.
 export function setupSectionNavigation() {
     updateClubNavigation();
     if (isAdminSite()) {
         ['nav-competitions', 'bottom-nav-competitions', 'nav-matches', 'bottom-nav-matches',
             'nav-referees', 'bottom-nav-referees', 'bottom-nav-dashboard',
-            'nav-club', 'bottom-nav-club', 'nav-career', 'bottom-nav-career'].forEach(id => {
+            'nav-club', 'bottom-nav-club', 'nav-career', 'bottom-nav-career', 'bottom-nav-referee-admin'].forEach(id => {
             document.getElementById(id)?.remove();
         });
         document.getElementById('nav-admin')?.classList.remove('hidden');
@@ -254,6 +260,7 @@ export function setupSectionNavigation() {
         return;
     }
     if (!isRozhodciSite()) {
+        document.getElementById('bottom-nav-referee-admin')?.remove();
         // Delegace vidí jen účty s přidělenou rolí.
         if (!state.availableRoles.length) {
             document.getElementById('nav-referees')?.remove();
@@ -262,14 +269,18 @@ export function setupSectionNavigation() {
         return;
     }
     ['nav-competitions', 'bottom-nav-competitions', 'nav-teams', 'bottom-nav-teams',
-        'nav-club', 'bottom-nav-club', 'nav-career', 'bottom-nav-career'].forEach(id => {
+        'nav-club', 'bottom-nav-club', 'nav-career', 'bottom-nav-career', 'bottom-nav-dashboard'].forEach(id => {
         document.getElementById(id)?.remove();
+    });
+    // Spodní menu na mobilu: nepřístupné položky se odstraní.
+    ['referees', 'referee-admin'].forEach(tab => {
+        if (!canAccessTab(tab)) document.getElementById(`bottom-nav-${tab}`)?.remove();
     });
     const referees = document.getElementById('nav-referees');
     if (referees) {
-        referees.innerHTML = '<i class="fa-solid fa-user-ninja mr-2"></i>Vedení';
         referees.classList.toggle('hidden', !canAccessTab('referees'));
     }
+    document.getElementById('nav-referee-admin')?.classList.toggle('hidden', !canAccessTab('referee-admin'));
     document.getElementById('nav-matches')?.classList.toggle('hidden', !canAccessTab('matches'));
     // Kdo vidí jen své nominace, má záložku pojmenovanou podle toho.
     if (!state.availableRoles.some(role => ['Admin', 'Referee_Manager', 'DK'].includes(role))) {
