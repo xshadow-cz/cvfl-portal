@@ -12,6 +12,8 @@ import {
 } from './api.js';
 
 const LICENSES = ['A', 'B', 'C'];
+// Stejný text jako na serveru (lib/club-routes.js); s tímhle problémem doplnění rolí nepomůže.
+const NOT_LINKED = 'nemá na portálu propojený Roblox účet';
 const FILTERS = [
     ['all', 'Rozhodčích', 'text-white', () => true],
     ['active', 'Aktivních', 'text-[#aefb12]', referee => referee.status !== 'Suspended'],
@@ -54,7 +56,8 @@ function card(referee, manage) {
         ? `Zapsal ${escapeHtml(referee.registeredBy || 'neznámo')}${referee.registeredAt ? ` · ${formatTime(referee.registeredAt)}` : ''}`
         : '';
     // Při nalezeném problému je oprava rolí hlavní akcí karty, jinak jen vedlejší.
-    const roles = !manage ? '' : issues.length
+    const onlyUnlinked = issues.length > 0 && issues.every(issue => issue === NOT_LINKED);
+    const roles = !manage || onlyUnlinked ? '' : issues.length
         ? button('roles', 'Doplnit role', 'mt-2 w-full bg-amber-300 px-3 py-2 text-[#0d0f13] hover:bg-amber-200')
         : button('roles', 'Doplnit role', 'px-3 py-2 text-gray-400 hover:bg-white/5 hover:text-white');
     return `
