@@ -1797,6 +1797,7 @@ const AUDIT_ROUTES = [
     ['DELETE', /^\/api\/club\/(\d+)\/kits\/(\w+)\/(request|approved)\/[^/]+$/, (body, [, id, slot, part]) => [
         `Tým „${teamName(id)}“ ${part === 'approved' ? 'odstranil schválený' : 'stáhl žádost o'} ${KIT_SLOTS[slot] || ''} dres`
     ]],
+    ['DELETE', /^\/api\/admin\/kits\/(\d+)\/(\w+)\/[^/]+$/, (body, [, id, slot]) => [`Smazán ${KIT_SLOTS[slot] || ''} dres týmu „${teamName(id)}“`]],
     ['POST', /^\/api\/admin\/kits\/(\d+)\/(\w+)\/approve$/, (body, [, id, slot]) => [
         `Schválen ${KIT_SLOTS[slot] || ''} dres týmu „${teamName(id)}“`
     ]],

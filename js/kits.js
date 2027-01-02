@@ -5,7 +5,7 @@
 import { state, teamsData, hasRole } from './state.js';
 import { showToast, openConfirmModal } from './ui.js';
 import { getTeamLogoMarkup, escapeTeamName as escapeHtml } from './team-logo.js';
-import { apiGetClothingImage, apiDecideKit, loadInitialStateFromAPI } from './api.js';
+import { apiGetClothingImage, apiDecideKit, apiDeleteKit, loadInitialStateFromAPI } from './api.js';
 import { planMatchKits } from './kit-colors.js';
 
 export const KIT_SLOTS = [
@@ -196,7 +196,7 @@ function teamRow(team) {
             <div class="min-w-0 space-y-2">
                 <p class="flex items-center gap-2 text-xs font-bold text-gray-400">${colorDot(approved)}${label}</p>
                 ${kitImages(approved)}
-                ${approved ? `${copyButtons(approved, true)}${decisionButton(kit, 'approved', 'revoke', 'Zrušit schválení', 'w-full text-red-400 hover:bg-red-500/10')}` : ''}
+                ${approved ? `${copyButtons(approved, true)}${decisionButton(kit, 'approved', 'delete', 'Smazat dres', 'w-full text-red-400 hover:bg-red-500/10')}` : ''}
             </div>`;
     }).join('');
     const count = state.kits.filter(kit => kit.teamId === team.id && kit.approved).length;
@@ -230,12 +230,13 @@ function draw(panel) {
     fillClothing(panel);
 }
 
-async function decide(panel, { team, slot, part, version, decision }, reason) {
+async function decide(panel, { team, slot, version, decision }, reason) {
     notice = null;
     panel.querySelectorAll('[data-decision]').forEach(item => { item.disabled = true; });
     try {
-        await apiDecideKit(team, slot, decision === 'approve' ? 'approve' : 'reject', { part, version, reason });
-        showToast(decision === 'approve' ? 'Dres byl schválen.' : decision === 'reject' ? 'Dres byl zamítnut.' : 'Schválení bylo zrušeno.');
+        if (decision === 'delete') await apiDeleteKit(team, slot, version);
+        else await apiDecideKit(team, slot, decision, { version, reason });
+        showToast(decision === 'approve' ? 'Dres byl schválen.' : decision === 'reject' ? 'Dres byl zamítnut.' : 'Dres byl smazán.');
         await loadInitialStateFromAPI();
     } catch (error) {
         notice = error.message;
@@ -249,8 +250,8 @@ function bind(panel) {
         if (!button) return;
         const data = { ...button.dataset };
         if (data.decision === 'approve') decide(panel, data);
-        else openConfirmModal(data.decision === 'reject' ? 'Zamítnout dres?' : 'Zrušit schválení dresu?',
-            'Klub uvidí důvod.', reason => decide(panel, data, reason), true);
+        else if (data.decision === 'reject') openConfirmModal('Zamítnout dres?', 'Klub uvidí důvod.', reason => decide(panel, data, reason), true);
+        else openConfirmModal('Smazat dres?', 'Klub o schválený dres přijde a bude ho muset poslat znovu.', () => decide(panel, data), false);
     });
 }
 

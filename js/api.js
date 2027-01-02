@@ -583,6 +583,10 @@ export async function apiDecideKit(teamId, slot, decision, body) {
     return await requestJSON(`/admin/kits/${teamId}/${slot}/${decision}`, { method: 'POST', body: JSON.stringify(body) });
 }
 
+export async function apiDeleteKit(teamId, slot, version) {
+    return await requestJSON(`/admin/kits/${teamId}/${slot}/${encodeURIComponent(version)}`, { method: 'DELETE' });
+}
+
 export async function apiSetMaintenance(enabled, notice = state.maintenanceNotice) {
     await requestJSON('/maintenance', {
         method: 'PUT',
