@@ -100,7 +100,7 @@ function card(referee, manage) {
                 <div class="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
                     ${suspended
                         ? button('unsuspend', 'Zrušit suspendaci', 'bg-emerald-400 px-4 py-2 text-[#0d0f13] hover:bg-emerald-300')
-                        : button('suspend', 'Suspendovat', 'border border-amber-400/40 px-4 py-2 text-amber-300 hover:bg-amber-400/10')}
+                        : button('suspend', 'Suspendovat', 'border border-red-500/50 px-4 py-2 text-red-400 hover:bg-red-500/10')}
                     ${issues.length ? '' : roles}
                     ${button('remove', '<i class="fa-solid fa-trash mr-1"></i>Odebrat licenci', 'ml-auto py-2 text-[11px] text-red-400/70 hover:text-red-300 hover:underline')}
                 </div>` : ''}
