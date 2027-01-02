@@ -10,6 +10,7 @@ import { renderDashboard } from './dashboard.js';
 import { cancelForfeitWithConfirm } from './match-operations.js';
 import { renderRefereesTab } from './referees.js';
 import { apiSaveMatch } from './api.js';
+import { matchKitsMarkup, fillClothing } from './kits.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getMatchRoundLabel, getRoundFilterOptions, matchesRoundFilter } from './match-rounds.js';
 import { getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
@@ -273,6 +274,8 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
     }
 
     const modalContent = document.getElementById('match-protocol-content');
+    const kitsContent = match.status === 'Completed' ? '' : matchKitsMarkup(home, away);
+    const kitsOpen = Boolean(modalContent.querySelector('[data-match-kits][open]'));
     modalContent.innerHTML = `
         <div class="border-b border-[#1e307d] pb-4 mb-4">
             <div class="flex flex-wrap items-center justify-between gap-4">
@@ -300,6 +303,11 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
                 </div>
             </div>
             ${teamMgrNotice}
+            ${kitsContent ? `
+            <details data-match-kits ${kitsOpen || kitsContent.includes('role="alert"') ? 'open' : ''} class="mt-3 rounded-xl border border-[#1e307d] p-3">
+                <summary class="cursor-pointer text-xs font-bold text-white"><i class="fa-solid fa-shirt mr-2 text-[#aefb12]"></i>Dresy k zápasu</summary>
+                <div class="mt-3 space-y-3">${kitsContent}</div>
+            </details>` : ''}
 
             <!-- HORNÍ PANEL DETAILŮ UTKÁNÍ -->
             <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4 bg-[#13236b]/80 p-4 rounded-xl text-xs border border-[#1e307d]">
@@ -815,6 +823,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
             </button>` : ''}
         </div>
     `;
+    fillClothing(modalContent);
 
     openModal('modal-match-protocol');
     renderSubstitutionPlayerOptions(matchId);

@@ -71,7 +71,11 @@ Test login without Discord: run `npm start` and open `http://localhost:3000/api/
 - `bot/bot.py` runs on Wispbyte (not on Render) and handles capos and `/check-license`. It reads from `/api/bot/*` with `SITE_BOT_TOKEN`.
 ### Kits
 
-- `lib/kit-routes.js` (Můj klub → Dresy in `js/club.js`; approvals in `js/kits.js`, `admin.cvfl.cz/dresy`, `Admin` only). Owners and managers submit a Roblox Shirt asset ID for the home, away, third and goalkeeper kit; it counts only after approval, and the previous approved kit stays valid meanwhile. Stored in `site_settings.team_kits`. Preview images are fetched from Roblox on demand, only the ID, name and creator are stored.
+- `lib/kit-routes.js` (Můj klub → Dresy in `js/club.js`; approvals in `js/kits.js`, `admin.cvfl.cz/dresy`, `Admin` only). Owners and managers submit a Roblox Shirt ID, optional Pants ID and main colour for the home, away, third and goalkeeper kit; it counts only after approval, and the previous approved kit stays valid meanwhile. Stored in `site_settings.team_kits`. Preview images are fetched from Roblox on demand, only IDs, names and creators are stored. Approved kits are public (team profile, match page, match protocol); `js/kit-colors.js` picks the away kit and warns officials about similar colours.
+
+### Admin notices
+
+- `lib/admin-notify.js` posts to the Discord channel `ADMIN_CHANNEL_ID` (default in the file) whenever the admins have to do something, with a link. A new thing that waits for an admin should call `notifyAdmins`.
 
 ### Blacklist
 

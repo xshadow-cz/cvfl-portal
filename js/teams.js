@@ -10,6 +10,7 @@ import {
 import { apiGetRobloxPlayerAvatar } from './api.js';
 import { normalizeCardEvents } from './card-stats.js';
 import { isRozhodciSite, switchTab } from './navigation.js';
+import { teamKitsSection, fillClothing } from './kits.js';
 
 const CURRENT_SEASON = 'S4';
 const LEAGUES = {
@@ -299,6 +300,8 @@ export function renderSelectedTeamView() {
             </div>
         </section>
 
+        ${teamKitsSection(team.id)}
+
         <div>
             <h3 class="font-bold text-sm mb-3 text-white">Realizační tým (${trainers.length})</h3>
             <div class="overflow-x-auto">
@@ -362,6 +365,7 @@ export function renderSelectedTeamView() {
             </div>
         </div>
     `;
+    fillClothing(container);
 }
 
 export function getPlayerIdFromPath(pathname) {

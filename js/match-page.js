@@ -10,6 +10,7 @@ import { getTeamLogoMarkup, escapeTeamName } from './team-logo.js';
 import { isRozhodciSite } from './navigation.js';
 import { getCompetitionLinkMarkup, leaveMatchProtocol, showPlayerPage } from './teams.js';
 import { openRefereePage } from './referees.js';
+import { matchKitsMarkup, fillClothing } from './kits.js';
 
 const esc = value => escapeTeamName(String(value ?? ''));
 
@@ -150,6 +151,15 @@ function table(headers, rows, emptyText) {
         </div>`;
 }
 
+// Dresy se ukazují jen u neodehraných zápasů, u starých by mohly být už jiné.
+function kitsSection(match) {
+    const stored = matchesData.find(item => item.id === match.id);
+    if (stored?.status === 'Completed') return '';
+    const team = side => teamsData.find(item => item.id === match[side]?.id);
+    const content = matchKitsMarkup(team('home'), team('away'));
+    return content ? section('Dresy', `<div class="space-y-4">${content}</div>`) : '';
+}
+
 function renderMatch(match) {
     const homeScore = match.isPlayed ? match.homeScore : '—';
     const awayScore = match.isPlayed ? match.awayScore : '—';
@@ -243,6 +253,8 @@ function renderMatch(match) {
                     </div>`).join('')}
             </dl>`)}
 
+        ${kitsSection(match)}
+
         ${section('Sestavy týmů', `
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-x-12">
                 <div>
@@ -317,4 +329,5 @@ export async function openMatchPage(matchId, { updateHistory = true } = {}) {
         if (button) void openRefereePage(null, { name: button.dataset.refereeName });
     };
     content.innerHTML = html;
+    fillClothing(content);
 }

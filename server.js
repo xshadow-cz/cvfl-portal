@@ -14,6 +14,7 @@ const { isDeepStrictEqual } = require('util');
 require('dotenv').config();
 const { createClubFeature, INVITE_PATTERN } = require('./lib/club-routes');
 const { createKitFeature, KIT_SLOTS } = require('./lib/kit-routes');
+const { createAdminNotifier } = require('./lib/admin-notify');
 const { createRefereeFeature } = require('./lib/referee-routes');
 const { createBlacklist, findIn } = require('./lib/blacklist');
 
@@ -42,6 +43,7 @@ const playerSyncStatus = {
     archivedPlayers: 0
 };
 let playerSyncInProgress = false;
+const notifyAdmins = createAdminNotifier();
 const blacklist = createBlacklist({
     dbAll: (...args) => dbAll(...args),
     dbGet: (...args) => dbGet(...args),
@@ -62,6 +64,7 @@ const blacklist = createBlacklist({
 });
 const clubFeature = createClubFeature({
     blacklist,
+    notifyAdmins,
     dbGet: (...args) => dbGet(...args),
     dbRun: (...args) => dbRun(...args),
     withDatabaseTransaction: callback => withDatabaseTransaction(callback),
@@ -71,6 +74,7 @@ const clubFeature = createClubFeature({
 });
 const refereeFeature = createRefereeFeature({
     clubFeature,
+    notifyAdmins,
     blacklist,
     dbAll: (...args) => dbAll(...args),
     dbGet: (...args) => dbGet(...args),
@@ -81,6 +85,7 @@ const refereeFeature = createRefereeFeature({
 });
 
 const kitFeature = createKitFeature({
+    notifyAdmins,
     dbRun: (...args) => dbRun(...args),
     loadRows: key => loadRows(key)
 });
@@ -1787,16 +1792,16 @@ const AUDIT_ROUTES = [
     ['DELETE', /^\/api\/club\/(\d+)\/managers\/(\d+)$/, (body, [, id]) => [`Majitel odvolal trenéra týmu „${teamName(id)}“`]],
     ['PUT', /^\/api\/club\/(\d+)\/discord$/, (body, [, id]) => [`Upraven Discord klubu „${teamName(id)}“`, auditText(body.link)]],
     ['PUT', /^\/api\/club\/(\d+)\/kits\/(\w+)$/, (body, [, id, slot]) => [
-        `Tým „${teamName(id)}“ poslal ${KIT_SLOTS[slot] || ''} dres ke schválení`, `ID trička ${auditText(body.assetId, 20)}`
+        `Tým „${teamName(id)}“ poslal ${KIT_SLOTS[slot] || ''} dres ke schválení`, `ID trička ${auditText(body.assetId, 20)} · kalhoty ${auditText(body.pantsId, 20) || 'beze změny'}`
     ]],
-    ['DELETE', /^\/api\/club\/(\d+)\/kits\/(\w+)\/(\d+)$/, (body, [, id, slot, assetId]) => [
-        `Tým „${teamName(id)}“ odstranil ${KIT_SLOTS[slot] || ''} dres`, `ID trička ${assetId}`
+    ['DELETE', /^\/api\/club\/(\d+)\/kits\/(\w+)\/(request|approved)\/[^/]+$/, (body, [, id, slot, part]) => [
+        `Tým „${teamName(id)}“ ${part === 'approved' ? 'odstranil schválený' : 'stáhl žádost o'} ${KIT_SLOTS[slot] || ''} dres`
     ]],
     ['POST', /^\/api\/admin\/kits\/(\d+)\/(\w+)\/approve$/, (body, [, id, slot]) => [
-        `Schválen ${KIT_SLOTS[slot] || ''} dres týmu „${teamName(id)}“`, `ID trička ${auditText(body.assetId, 20)}`
+        `Schválen ${KIT_SLOTS[slot] || ''} dres týmu „${teamName(id)}“`
     ]],
     ['POST', /^\/api\/admin\/kits\/(\d+)\/(\w+)\/reject$/, (body, [, id, slot]) => [
-        `Zamítnut ${KIT_SLOTS[slot] || ''} dres týmu „${teamName(id)}“`, `ID trička ${auditText(body.assetId, 20)} · ${auditText(body.reason, 300)}`
+        `Zamítnut ${KIT_SLOTS[slot] || ''} dres týmu „${teamName(id)}“`, auditText(body.reason, 300)
     ]],
     ['POST', /^\/api\/stadiums$/, body => [`Přidán stadion „${auditText(body.name)}“`]],
     ['DELETE', /^\/api\/stadiums\/(\d+)$/, (body, [, id]) => [`Odebrán stadion (ID ${id})`]],

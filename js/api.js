@@ -563,20 +563,20 @@ export async function apiSetClubDiscord(teamId, link) {
     return await requestJSON(`/club/${teamId}/discord`, { method: 'PUT', body: JSON.stringify({ link }) });
 }
 
-export async function apiGetShirtImage(assetId) {
-    return (await requestJSON(`/roblox/shirt-image/${encodeURIComponent(assetId)}`)).imageUrl;
+export async function apiGetClothingImage(assetId) {
+    return (await requestJSON(`/roblox/clothing-image/${encodeURIComponent(assetId)}`)).imageUrl;
 }
 
-export async function apiGetShirt(assetId) {
-    return await requestJSON(`/roblox/shirt/${encodeURIComponent(assetId)}`);
+export async function apiGetClothing(kind, assetId) {
+    return await requestJSON(`/roblox/clothing/${kind}/${encodeURIComponent(assetId)}`);
 }
 
-export async function apiSubmitKit(teamId, slot, assetId) {
-    return await requestJSON(`/club/${teamId}/kits/${slot}`, { method: 'PUT', body: JSON.stringify({ assetId }) });
+export async function apiSubmitKit(teamId, slot, kit) {
+    return await requestJSON(`/club/${teamId}/kits/${slot}`, { method: 'PUT', body: JSON.stringify(kit) });
 }
 
-export async function apiRemoveKit(teamId, slot, assetId) {
-    return await requestJSON(`/club/${teamId}/kits/${slot}/${encodeURIComponent(assetId)}`, { method: 'DELETE' });
+export async function apiRemoveKit(teamId, slot, part, version) {
+    return await requestJSON(`/club/${teamId}/kits/${slot}/${part}/${encodeURIComponent(version)}`, { method: 'DELETE' });
 }
 
 export async function apiDecideKit(teamId, slot, decision, body) {
