@@ -75,7 +75,7 @@ Test login without Discord: run `npm start` and open `http://localhost:3000/api/
 
 ### Admin notices
 
-- `lib/admin-notify.js` posts to the Discord channel `ADMIN_CHANNEL_ID` (default in the file) whenever the admins have to do something, with a link. A new thing that waits for an admin should call `notifyAdmins`.
+- `lib/admin-notify.js` posts to the Discord channel `ADMIN_CHANNEL_ID` (default in the file) whenever the admins have to do something, with a link. A new thing that waits for an admin should call `adminNotices.post` (or `update` for a lasting condition) under a unique key and `resolve` that key when it is sorted; the bot then edits the original message. Open message IDs live in `site_settings.admin_notices`. Leftover-role notices cannot be detected as fixed and stay open.
 
 ### Blacklist
 

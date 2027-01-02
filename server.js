@@ -43,7 +43,10 @@ const playerSyncStatus = {
     archivedPlayers: 0
 };
 let playerSyncInProgress = false;
-const notifyAdmins = createAdminNotifier();
+const adminNotices = createAdminNotifier({
+    dbRun: (...args) => dbRun(...args),
+    loadRows: key => loadRows(key)
+});
 const blacklist = createBlacklist({
     dbAll: (...args) => dbAll(...args),
     dbGet: (...args) => dbGet(...args),
@@ -64,7 +67,7 @@ const blacklist = createBlacklist({
 });
 const clubFeature = createClubFeature({
     blacklist,
-    notifyAdmins,
+    adminNotices,
     dbGet: (...args) => dbGet(...args),
     dbRun: (...args) => dbRun(...args),
     withDatabaseTransaction: callback => withDatabaseTransaction(callback),
@@ -74,7 +77,7 @@ const clubFeature = createClubFeature({
 });
 const refereeFeature = createRefereeFeature({
     clubFeature,
-    notifyAdmins,
+    adminNotices,
     blacklist,
     dbAll: (...args) => dbAll(...args),
     dbGet: (...args) => dbGet(...args),
@@ -85,7 +88,7 @@ const refereeFeature = createRefereeFeature({
 });
 
 const kitFeature = createKitFeature({
-    notifyAdmins,
+    adminNotices,
     dbRun: (...args) => dbRun(...args),
     loadRows: key => loadRows(key)
 });
