@@ -118,6 +118,7 @@
                     <a href="/" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('admin'); }" id="nav-admin" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-gear mr-2"></i>Admin</a>
                     <a href="/tymy" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('teams'); }" id="nav-teams" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Týmy</a>
                     <a href="/majitele" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('owners'); }" id="nav-owners" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-tie mr-2"></i>Majitelé</a>
+                    <a href="/blacklist" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('blacklist'); }" id="nav-blacklist" class="hidden px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-ban mr-2"></i>Blacklist</a>
                     <a href="/muj-klub" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('club'); }" id="nav-club" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shield-halved mr-2"></i>Můj klub</a>
                     <a href="/kariera" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('career'); }" id="nav-career" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-shirt mr-2"></i>Kariéra</a>
                     <a href="/delegace" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchTab('referees'); }" id="nav-referees" class="px-4 py-3 text-gray-300 transition-colors hover:text-white"><i class="fa-solid fa-user-ninja mr-2"></i>Delegace</a>
@@ -634,6 +635,48 @@
                 <div id="admin-matches-delete-list" class="space-y-2"></div>
             </section>
 
+        </section>
+
+        <!-- BLACKLIST (web administrace) -->
+        <section id="tab-blacklist" class="hidden">
+            <header class="admin-page-heading">
+                <p class="admin-eyebrow">CVFL / ADMINISTRACE</p>
+                <h1>Blacklist</h1>
+                <p>Zákaz funkce rozhodčího, trenéra, majitele nebo přístupu na celý portál, natrvalo nebo na určitou dobu. Funkci, kterou už člověk má, blacklist neodebere.</p>
+            </header>
+            <section class="admin-section">
+                <form id="blacklist-form" class="space-y-3 text-xs">
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        <input name="robloxNick" maxlength="100" placeholder="Roblox username" aria-label="Roblox username" class="min-w-0 px-3 py-2.5 disabled:opacity-40">
+                        <input name="discordNick" maxlength="100" placeholder="Discord username nebo ID" aria-label="Discord username nebo ID" class="min-w-0 px-3 py-2.5 disabled:opacity-40">
+                    </div>
+                    <fieldset>
+                        <legend class="mb-2 font-bold text-gray-400">Na co se blacklist vztahuje</legend>
+                        <div class="flex flex-wrap gap-2 font-bold text-white">
+                            <label class="admin-role-option flex cursor-pointer items-center gap-2"><input type="checkbox" name="scopes" value="referee" class="h-4 w-4 accent-[#aefb12]"> Rozhodčí</label>
+                            <label class="admin-role-option flex cursor-pointer items-center gap-2"><input type="checkbox" name="scopes" value="manager" class="h-4 w-4 accent-[#aefb12]"> Trenér</label>
+                            <label class="admin-role-option flex cursor-pointer items-center gap-2"><input type="checkbox" name="scopes" value="owner" class="h-4 w-4 accent-[#aefb12]"> Majitel</label>
+                            <label class="admin-role-option flex cursor-pointer items-center gap-2"><input type="checkbox" name="scopes" value="portal" class="h-4 w-4 accent-[#aefb12]"> Celý portál</label>
+                        </div>
+                    </fieldset>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input name="amount" type="number" min="1" max="10000" step="1" value="7" disabled required aria-label="Délka" class="min-w-0 px-3 py-2.5 disabled:opacity-40">
+                        <select name="unit" aria-label="Jednotka délky" class="min-w-0 px-3 py-2.5 disabled:opacity-40">
+                            <option value="perm" selected>natrvalo</option>
+                            <option value="h">hodin</option>
+                            <option value="d">dní</option>
+                            <option value="m">měsíců</option>
+                        </select>
+                    </div>
+                    <textarea name="reason" required maxlength="500" rows="2" placeholder="Důvod" aria-label="Důvod" class="w-full px-3 py-2.5"></textarea>
+                    <button type="submit" class="rounded-xl bg-red-500 px-5 py-2.5 font-black text-white disabled:opacity-50">Přidat na blacklist</button>
+                </form>
+            </section>
+            <section class="admin-section space-y-3 text-xs">
+                <div id="blacklist-notice"></div>
+                <input id="blacklist-search" type="search" placeholder="Hledat podle Roblox nebo Discord jména" aria-label="Hledat na blacklistu" class="w-full px-3 py-2.5">
+                <div id="blacklist-list" class="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
+            </section>
         </section>
 
         <!-- MAJITELÉ A TRENÉŘI (web administrace) -->

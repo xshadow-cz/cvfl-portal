@@ -296,6 +296,7 @@ function applyStateData(data) {
     state.playerSyncEnabled = Boolean(data.playerSyncEnabled);
     state.roleCheck = data.roleCheck || null;
     state.managerRequests = data.managerRequests || [];
+    state.blacklist = data.blacklist || [];
     state.refereeRoleCheck = data.refereeRoleCheck || null;
     if (data.competitionVisibility && typeof data.competitionVisibility === 'object') {
         state.competitionVisibility = {
@@ -543,6 +544,14 @@ export async function apiDecideManagerRequest(requestId, decision, reason) {
         method: 'POST',
         body: JSON.stringify({ reason })
     });
+}
+
+export async function apiAddBlacklist(entry) {
+    return await requestJSON('/admin/blacklist', { method: 'POST', body: JSON.stringify(entry) });
+}
+
+export async function apiRemoveBlacklist(entryId) {
+    return await requestJSON(`/admin/blacklist/${encodeURIComponent(entryId)}`, { method: 'DELETE' });
 }
 
 export async function apiSackManager(teamId, trainerId) {

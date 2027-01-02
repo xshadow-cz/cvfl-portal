@@ -200,6 +200,7 @@ import {
 } from './admin.js';
 
 import { renderOwners } from './owners.js';
+import { renderBlacklist } from './blacklist.js';
 import { renderClub, updateClubNavigation } from './club.js';
 
 import {
@@ -596,6 +597,9 @@ function renderActiveSectionAfterSync() {
         case 'admin':
             renderAdmin();
             break;
+        case 'blacklist':
+            renderBlacklist();
+            break;
         case 'owners':
             renderOwners();
             break;
@@ -848,6 +852,7 @@ async function initializeApp() {
         document.body.classList.add('portal-site');
         document.getElementById('tab-admin')?.remove();
         document.getElementById('tab-owners')?.remove();
+        document.getElementById('tab-blacklist')?.remove();
         document.getElementById('tab-disciplinary')?.remove();
         document.getElementById('nav-matches')?.remove();
         document.getElementById('bottom-nav-matches')?.remove();
@@ -861,6 +866,7 @@ async function initializeApp() {
     if (!isAdminSite()) {
         document.getElementById('nav-admin')?.remove();
         document.getElementById('nav-owners')?.remove();
+        document.getElementById('nav-blacklist')?.remove();
         document.getElementById('bottom-nav-admin')?.remove();
     }
     authGate.classList.remove('hidden');
@@ -873,7 +879,8 @@ async function initializeApp() {
     loginLink.href = getLoginUrl();
     const authErrors = {
         discord_state: 'Ověření přihlášení se nezdařilo. Zkuste odkaz otevřít znovu.',
-        discord_login: 'Přihlášení přes Discord se nezdařilo. Zkuste to znovu.'
+        discord_login: 'Přihlášení přes Discord se nezdařilo. Zkuste to znovu.',
+        blacklisted: 'Váš účet má zákaz vstupu na portál.'
     };
     const urlParams = new URLSearchParams(window.location.search);
     const authErrorCode = urlParams.get('authError');

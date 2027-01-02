@@ -15,6 +15,7 @@ export const state = {
     playerSyncEnabled: false,
     roleCheck: null,
     managerRequests: [],
+    blacklist: [],
     refereeRoleCheck: null,
     refereeCount: 0,
     competitionVisibility: {

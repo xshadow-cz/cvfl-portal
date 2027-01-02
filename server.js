@@ -14,6 +14,7 @@ const { isDeepStrictEqual } = require('util');
 require('dotenv').config();
 const { createClubFeature, INVITE_PATTERN } = require('./lib/club-routes');
 const { createRefereeFeature } = require('./lib/referee-routes');
+const { createBlacklist, findIn } = require('./lib/blacklist');
 
 const app = express();
 
@@ -40,7 +41,21 @@ const playerSyncStatus = {
     archivedPlayers: 0
 };
 let playerSyncInProgress = false;
+const blacklist = createBlacklist({
+    dbAll: (...args) => dbAll(...args),
+    dbGet: (...args) => dbGet(...args),
+    dbRun: (...args) => dbRun(...args),
+    loadRows: key => loadRows(key),
+    normalizeDiscordUsername: value => normalizeDiscordUsername(value),
+    ownerId: OWNER_DISCORD_ID,
+    // Zákaz platí hned: přepočítají se role přihlášených a zruší se neplatné nominace.
+    onChange: () => {
+        authVersion++;
+        return refereeFeature.pruneNominations();
+    }
+});
 const clubFeature = createClubFeature({
+    blacklist,
     dbGet: (...args) => dbGet(...args),
     dbRun: (...args) => dbRun(...args),
     withDatabaseTransaction: callback => withDatabaseTransaction(callback),
@@ -50,6 +65,7 @@ const clubFeature = createClubFeature({
 });
 const refereeFeature = createRefereeFeature({
     clubFeature,
+    blacklist,
     dbAll: (...args) => dbAll(...args),
     dbGet: (...args) => dbGet(...args),
     dbRun: (...args) => dbRun(...args),
@@ -124,6 +140,7 @@ app.get([
     '/zapasy',
     '/tymy',
     '/majitele',
+    '/blacklist',
     '/muj-klub',
     '/kariera',
     '/oceneni',
@@ -1154,26 +1171,30 @@ async function loadRoleSources() {
     const [teams, referees, trainers] = await Promise.all(
         ['teamsRaw', 'refereesRaw', 'trainersRaw'].map(loadRows)
     );
-    return { teams, referees, trainers };
+    return { teams, referees, trainers, banned: await blacklist.entries() };
 }
 
 // Bez propojeného Roblox účtu nemá nikdo kromě vlastníka žádnou roli.
-function resolveRoles({ discordId, robloxUsername, assigned }, { teams, referees, trainers }) {
+function resolveRoles({ discordId, robloxUsername, assigned }, { teams, referees, trainers, banned }) {
     if (discordId === OWNER_DISCORD_ID) {
         return [...STAFF_ROLES, 'Delegate', 'Referee', ...teams.map(team => `Team_Manager_${team.id}`)];
     }
     const name = robloxNameKey(robloxUsername);
     if (!name) return [];
+    const person = { discordId, robloxNick: robloxUsername };
+    // Kdo má zákaz portálu, nemá žádnou roli.
+    if (findIn(banned, person, 'portal')) return [];
     const roles = new Set(STAFF_ROLES.filter(role => assigned.includes(role)));
     // Suspendovaný rozhodčí po dobu suspendace nemá ani roli na portálu.
     const referee = referees.find(row => robloxNameKey(row.roblox_nick) === name);
-    if (referee && referee.status !== 'Suspended') {
+    if (referee && referee.status !== 'Suspended' && !findIn(banned, person, 'referee')) {
         roles.add('Referee');
         if (referee.is_delegate) roles.add('Delegate');
     }
     for (const trainer of trainers) {
         if (trainer.team_id && TEAM_MANAGER_TRAINER_ROLES.includes(trainer.role) &&
-            robloxNameKey(trainer.roblox_nick) === name) {
+            robloxNameKey(trainer.roblox_nick) === name &&
+            !findIn(banned, person, trainer.role === 'Owner' ? 'owner' : 'manager')) {
             roles.add(`Team_Manager_${trainer.team_id}`);
         }
     }
@@ -1200,7 +1221,7 @@ async function resolveAuthenticatedUser(req) {
     if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     return await dbGet(
-        `SELECT auth_sessions.discord_id, auth_sessions.expires_at, discord_users.username, discord_users.avatar_hash, discord_users.roblox_username, discord_users.roblox_avatar_url
+        `SELECT auth_sessions.discord_id, auth_sessions.expires_at, discord_users.username, discord_users.avatar_hash, discord_users.roblox_id, discord_users.roblox_username, discord_users.roblox_avatar_url
          FROM auth_sessions
          JOIN discord_users ON discord_users.discord_id = auth_sessions.discord_id
          WHERE auth_sessions.token_hash = ? AND auth_sessions.expires_at > CURRENT_TIMESTAMP`,
@@ -1235,6 +1256,15 @@ async function requireAuthenticated(req, res, next) {
             if (!user) {
                 authCache.delete(tokenHash);
                 return res.status(401).json({ success: false, error: 'Přihlášení přes Discord je vyžadováno.' });
+            }
+            const ban = user.discord_id !== OWNER_DISCORD_ID && await blacklist.find(
+                { discordId: user.discord_id, robloxId: user.roblox_id, robloxNick: user.roblox_username }, 'portal'
+            );
+            if (ban) {
+                await blacklist.remember(ban.id, user.discord_id);
+                await dbRun('DELETE FROM auth_sessions WHERE token_hash = ?', [tokenHash]);
+                authCache.delete(tokenHash);
+                return res.status(401).json({ success: false, error: 'Váš účet má zákaz vstupu na portál.' });
             }
             const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
                 .toISOString().replace('T', ' ').slice(0, 19);
@@ -1422,6 +1452,16 @@ app.get('/api/auth/discord/callback', async (req, res) => {
                 updated_at = CURRENT_TIMESTAMP`,
             [profile.id, discordUsername, profile.avatar || null]
         );
+        const linked = await dbGet('SELECT roblox_id, roblox_username FROM discord_users WHERE discord_id = ?', [profile.id]);
+        const ban = profile.id !== OWNER_DISCORD_ID && await blacklist.find({
+            discordId: profile.id, discordNick: normalizeDiscordUsername(profile.username),
+            robloxId: linked?.roblox_id, robloxNick: linked?.roblox_username
+        }, 'portal');
+        if (ban) {
+            await blacklist.remember(ban.id, profile.id);
+            await dbRun('DELETE FROM auth_sessions WHERE discord_id = ?', [profile.id]);
+            return res.redirect(authErrorUrl('blacklisted', returnTo));
+        }
         await dbRun('DELETE FROM auth_sessions WHERE expires_at <= CURRENT_TIMESTAMP');
         const sessionToken = crypto.randomBytes(32).toString('hex');
         const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
@@ -1710,6 +1750,11 @@ const rolesText = roles => Array.isArray(roles)
 
 // [metoda, cesta, funkce(tělo, shody v cestě) → [nadpis, popis]]
 const AUDIT_ROUTES = [
+    ['POST', /^\/api\/admin\/blacklist$/, body => [
+        `Přidán blacklist: ${auditText([body.robloxNick, body.discordNick].filter(Boolean).join(' / '))}`,
+        auditText(`${(Array.isArray(body.scopes) ? body.scopes : []).join(', ')} · ${body.unit === 'perm' ? 'natrvalo' : `${body.amount} ${body.unit}`} · ${body.reason}`, 700)
+    ]],
+    ['DELETE', /^\/api\/admin\/blacklist\/[^/]+$/, () => ['Zrušen blacklist']],
     ['POST', /^\/api\/teams$/, body => [`Přidán tým „${auditText(body.name)}“`]],
     ['PUT', /^\/api\/teams\/(\d+)$/, (body, [, id]) => [`Upraven tým „${auditText(body.name) || teamName(id)}“`]],
     ['DELETE', /^\/api\/teams\/(\d+)$/, (body, [, id]) => [`Smazán tým „${teamName(id)}“`]],
@@ -2828,6 +2873,7 @@ app.get('/api/state', async (req, res) => {
                 ? JSON.parse(settings.get('role_check'))
                 : null,
             managerRequests: clubFeature.requestsFor(req.auth, settings, trainersRaw),
+            blacklist: req.auth.roles.includes('Admin') ? await blacklist.listFor() : [],
             refereeRoleCheck: req.auth.roles.some(role => ['Admin', 'Referee_Manager', 'DK'].includes(role)) && settings.has('referee_role_check')
                 ? JSON.parse(settings.get('referee_role_check'))
                 : null,
@@ -3162,6 +3208,7 @@ app.get('/api/referees', requireRoles('Admin', 'Referee_Manager', 'DK', 'Delegat
 });
 
 refereeFeature.registerRoutes(app, requireRoles);
+blacklist.registerRoutes(app, requireRoles);
 
 app.get('/api/matches', requireRoles('Admin', 'DK', 'Referee_Manager'), async (req, res) => {
     try {

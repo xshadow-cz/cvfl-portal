@@ -13,6 +13,7 @@ import { renderRefereeDirectory } from './referee-admin.js';
 import { renderDisciplinary } from './disciplinary.js';
 import { renderAdmin } from './admin.js';
 import { renderOwners } from './owners.js';
+import { renderBlacklist } from './blacklist.js';
 import { renderClub, updateClubNavigation } from './club.js';
 
 const tabPaths = {
@@ -28,7 +29,8 @@ const tabPaths = {
     'referee-admin': '/sprava',
     disciplinary: '/komise',
     admin: '/admin',
-    owners: '/majitele'
+    owners: '/majitele',
+    blacklist: '/blacklist'
 };
 
 const pathTabs = Object.fromEntries(
@@ -72,6 +74,7 @@ export function getTabFromPath(pathname) {
     const isTeamPath = normalizedPath === '/tymy' || getTeamIdFromPath(normalizedPath) !== null;
     if (isAdminSite()) {
         if (normalizedPath === tabPaths.owners) return 'owners';
+        if (normalizedPath === tabPaths.blacklist) return 'blacklist';
         return isTeamPath ? 'teams' : 'admin';
     }
     if (isKomiseSite()) return 'disciplinary';
@@ -105,7 +108,7 @@ function canAccessTab(tabId) {
     }
     if (tabId === 'referee-admin') return isRozhodciSite() && roles.some(role => REFEREE_MANAGEMENT_ROLES.includes(role));
     if (tabId === 'disciplinary') return roles.includes('Admin') || roles.includes('DK');
-    if (tabId === 'admin' || tabId === 'owners') return roles.includes('Admin');
+    if (tabId === 'admin' || tabId === 'owners' || tabId === 'blacklist') return roles.includes('Admin');
     return false;
 }
 
@@ -116,6 +119,10 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     }
     if (isPortalSite() && tabId === 'owners') {
         window.location.assign('https://admin.cvfl.cz/majitele');
+        return false;
+    }
+    if (isPortalSite() && tabId === 'blacklist') {
+        window.location.assign('https://admin.cvfl.cz/blacklist');
         return false;
     }
     if (isPortalSite() && tabId === 'disciplinary') {
@@ -136,7 +143,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         tabId = 'matches';
     }
     // Web administrace má jen záložky Admin, Týmy a Majitelé.
-    if (isAdminSite() && !['admin', 'teams', 'owners'].includes(tabId)) {
+    if (isAdminSite() && !['admin', 'teams', 'owners', 'blacklist'].includes(tabId)) {
         tabId = 'admin';
     }
     if (isKomiseSite() && tabId !== 'disciplinary') {
@@ -150,7 +157,8 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
             'referee-admin': 'Správa rozhodčích',
             disciplinary: 'Disciplinárka',
             admin: 'Administrace',
-            owners: 'Majitelé'
+            owners: 'Majitelé',
+            blacklist: 'Blacklist'
         };
         showToast(
             `K sekci ${sectionNames[tabId] || 'portálu'} nemáte přidělený přístup.`,
@@ -200,7 +208,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
         }
     }
 
-    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'honours', 'store', 'referees', 'referee-admin', 'disciplinary', 'admin', 'owners', 'player', 'match'].forEach(tab => {
+    ['dashboard', 'competitions', 'matches', 'teams', 'club', 'career', 'honours', 'store', 'referees', 'referee-admin', 'disciplinary', 'admin', 'owners', 'blacklist', 'player', 'match'].forEach(tab => {
         const el = document.getElementById(`tab-${tab}`);
         const navItems = [document.getElementById(`nav-${tab}`), document.getElementById(`bottom-nav-${tab}`)];
         if (el) el.classList.add('hidden');
@@ -240,6 +248,7 @@ export function switchTab(tabId, { updateHistory = true } = {}) {
     if (tabId === 'disciplinary') renderDisciplinary();
     if (tabId === 'admin') renderAdmin();
     if (tabId === 'owners') renderOwners();
+    if (tabId === 'blacklist') renderBlacklist();
     // Po kliknutí na tlačítko nebo odkaz se stránka vždy otevře od začátku
     window.scrollTo({ top: 0, behavior: 'instant' });
     return true;
@@ -257,6 +266,7 @@ export function setupSectionNavigation() {
         });
         document.getElementById('nav-admin')?.classList.remove('hidden');
         document.getElementById('nav-owners')?.classList.remove('hidden');
+        document.getElementById('nav-blacklist')?.classList.remove('hidden');
         return;
     }
     if (!isRozhodciSite()) {

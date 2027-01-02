@@ -67,7 +67,7 @@ function card(referee, manage) {
             </div>
             <div class="flex flex-wrap gap-1.5">
                 ${suspended ? pill('<i class="fa-solid fa-ban mr-1"></i>Suspendován', 'bg-red-500/20 text-red-300') : pill('Aktivní', 'bg-emerald-500/15 text-emerald-300')}
-                ${referee.isRegistered ? pill('Přihlášen na portálu', 'bg-white/10 text-gray-300') : pill('Nepřihlášen na portálu', 'bg-amber-400/10 text-amber-300')}
+                ${referee.isRegistered ? '' : pill('Nepřihlášen na portálu', 'bg-amber-400/10 text-amber-300')}
                 ${referee.isDelegate ? pill('Delegát', 'bg-purple-500/20 text-purple-300') : ''}
             </div>
             ${suspended ? `<div class="rounded-xl bg-red-500/10 p-3">
