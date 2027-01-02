@@ -296,7 +296,7 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
             <div class="flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs text-gray-300">
                 <span><i class="fa-solid fa-calendar-days mr-2 text-gray-500"></i>${dateOnlyFormatted} · ${timeOnlyFormatted}</span>
                 <span><i class="fa-solid fa-user-ninja mr-2 text-gray-500"></i>${escapeTeamName(match.referee || 'Rozhodčí nenominován')}</span>
-                <span class="text-gray-500">Zápis o utkání</span>
+                <span class="text-white">Zápis o utkání</span>
             </div>
         </div>
         ${teamMgrNotice}
