@@ -68,7 +68,7 @@ function card(referee, manage) {
                     <p class="truncate text-gray-500"><i class="fa-brands fa-discord mr-1"></i>${escapeHtml(referee.discordNick)}</p>
                     ${pills ? `<div class="mt-1.5 flex flex-wrap gap-1">${pills}</div>` : ''}
                 </div>
-                <span title="Licence ${escapeHtml(referee.license)}" class="flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl ${suspended ? 'bg-white/10 text-gray-400' : 'bg-[#aefb12] text-[#0d0f13]'}">
+                <span title="Licence ${escapeHtml(referee.license)}" class="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl ${suspended ? 'bg-white/10 text-gray-400' : 'bg-[#aefb12] text-[#0d0f13]'}">
                     <span class="text-2xl font-black leading-none">${escapeHtml(referee.license)}</span>
                     <span class="text-[8px] font-black uppercase">licence</span>
                 </span>
