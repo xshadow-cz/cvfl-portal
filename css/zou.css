@@ -1,0 +1,178 @@
+/* Zápis o utkání (ZOU). Vše je pod #match-protocol-content, aby to přebilo obecné třídy. */
+#match-protocol-content {
+    font-size: 0.875rem;
+}
+
+/* Hlavička s výsledkem: po stranách prosvítají barvy týmů */
+#match-protocol-content .zou-hero {
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 1.25rem;
+    padding: 1.25rem;
+    background:
+        linear-gradient(105deg, color-mix(in srgb, var(--home) 38%, transparent), transparent 42%, transparent 58%, color-mix(in srgb, var(--away) 38%, transparent)),
+        #0d0f13;
+}
+
+#match-protocol-content .zou-side {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: center;
+    font-size: clamp(1rem, 3vw, 1.75rem);
+    font-weight: 900;
+    line-height: 1.1;
+    color: #fff;
+}
+
+#match-protocol-content .zou-side img {
+    width: clamp(3.5rem, 9vw, 6rem);
+    height: clamp(3.5rem, 9vw, 6rem);
+    object-fit: contain;
+}
+
+#match-protocol-content #zou-scoreboard {
+    display: block;
+    font-size: clamp(2.5rem, 8vw, 4.5rem);
+    font-weight: 900;
+    line-height: 1;
+    color: #fff;
+}
+
+/* Záložky jako jedna lišta */
+#match-protocol-content .zou-tabs {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    margin-bottom: 1rem;
+    padding: 0.3rem;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 0.9rem;
+    background: #0d0f13;
+    scrollbar-width: none;
+}
+
+#match-protocol-content .zou-tabs .fis-tab-btn {
+    flex: 1 0 auto;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.65rem;
+    border: 0;
+    border-radius: 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#match-protocol-content .zou-tabs .fis-tab-btn:hover {
+    background: rgb(255 255 255 / 0.06);
+}
+
+#match-protocol-content .zou-tabs .fis-tab-btn.active {
+    background: #aefb12;
+    color: #0d0f13;
+}
+
+/* Karty sekcí */
+#match-protocol-content [id^="fis-sec-"] .rounded-xl {
+    border-radius: 1rem;
+}
+
+#match-protocol-content [id^="fis-sec-"] > .grid > div,
+#match-protocol-content [id^="fis-sec-"] > div.rounded-xl {
+    padding: 1.25rem;
+}
+
+#match-protocol-content h3,
+#match-protocol-content h4 {
+    font-size: 1rem;
+    font-weight: 900;
+}
+
+#match-protocol-content [id^="fis-sec-"] h3 img {
+    width: 2rem;
+    height: 2rem;
+}
+
+/* Pole a tlačítka */
+#match-protocol-content input:not([type="checkbox"]),
+#match-protocol-content select,
+#match-protocol-content textarea {
+    min-height: 2.5rem;
+    border-radius: 0.6rem;
+    font-size: 0.875rem;
+}
+
+#match-protocol-content input:focus,
+#match-protocol-content select:focus,
+#match-protocol-content textarea:focus {
+    border-color: #aefb12;
+    outline: none;
+}
+
+#match-protocol-content [id$="-roster-container"] input[type="number"] {
+    min-height: 2rem;
+}
+
+#match-protocol-content button[onclick^="openAdd"],
+#match-protocol-content button[onclick^="openGoalForm"],
+#match-protocol-content button[onclick^="openCardForm"] {
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0.6rem;
+    font-size: 0.75rem;
+}
+
+/* Zaškrtávací volby jako dlaždice */
+#match-protocol-content :is(#fis-sec-hraci-casti, #fis-sec-rozhodci, #fis-sec-kontrola) label:has(> input[type="checkbox"]) {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 0.6rem;
+}
+
+#match-protocol-content label:has(> input[type="checkbox"]:checked) {
+    border-color: #aefb12;
+}
+
+#match-protocol-content label:has(> input:disabled) {
+    cursor: default;
+    opacity: 0.5;
+}
+
+/* Tabulky událostí */
+#match-protocol-content .overflow-x-auto:has(> table) {
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 1rem;
+    background: #0d0f13;
+}
+
+#match-protocol-content th,
+#match-protocol-content td {
+    padding: 0.75rem 1rem;
+}
+
+#match-protocol-content th {
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+}
+
+#match-protocol-content tbody tr:hover {
+    background: rgb(255 255 255 / 0.03);
+}
+
+#match-protocol-content td.zou-empty {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: #6b7280;
+}
+
+/* Nadpisy skupin v soupisce (základ, střídačka) zůstávají drobné */
+#match-protocol-content [id$="-roster-container"] h4 {
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+}

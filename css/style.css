@@ -1,5 +1,6 @@
 @import 'base.css';
 @import 'components.css';
+@import 'zou.css';
 
 :is(#tab-admin, #tab-owners, #tab-blacklist, #tab-kits, #tab-finance) {
     color: #f3f4f6;

@@ -13,7 +13,7 @@ import { apiSaveMatch } from './api.js';
 import { matchKitsMarkup, fillClothing } from './kits.js';
 import { getMatchStatusLabel } from './match-status.js';
 import { getMatchRoundLabel, getRoundFilterOptions, matchesRoundFilter } from './match-rounds.js';
-import { getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
+import { getTeamColor, getTeamLogoMarkup, getTeamNameMarkup, getTeamProfileLinkMarkup, getTeamShortName, escapeTeamName } from './team-logo.js';
 import { isPromotionPlayoffSecondLeg, getPromotionPlayoffAggregate } from './playoff-utils.js';
 
 export function onCompetitionFilterChange() {
@@ -282,78 +282,56 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
     const kitsContent = match.status === 'Completed' ? '' : matchKitsMarkup(home, away);
     const kitsOpen = Boolean(modalContent.querySelector('[data-match-kits][open]'));
     modalContent.innerHTML = `
-        <div class="border-b border-[#1e307d] pb-4 mb-4">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <span class="text-xs font-mono text-[#aefb12] uppercase tracking-wider">Oficiální Elektronický Zápis O Utkání (ZOU)</span>
-                    <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-5">
-                        <div class="min-w-0 overflow-x-auto font-black text-white">
-                            <div class="inline-flex min-w-max justify-center">
-                                ${home ? getTeamNameMarkup(home, { useShortName: true }) : '<span class="whitespace-nowrap">Domácí</span>'}
-                            </div>
-                        </div>
-                        <strong id="zou-scoreboard" class="shrink-0 whitespace-nowrap rounded-xl border border-[#1e307d] bg-[#13236b] px-2 py-2 text-center text-lg font-black text-[#aefb12] sm:px-4 sm:text-2xl">${match.homeScore}:${match.awayScore}</strong>
-                        <div class="min-w-0 overflow-x-auto text-right font-black text-white">
-                            <div class="inline-flex min-w-max justify-center">
-                                ${away ? getTeamNameMarkup(away, { useShortName: true }) : '<span class="whitespace-nowrap">Hosté</span>'}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-3">
-                    <span class="px-3 py-1 bg-amber-500/20 text-amber-400 border border-amber-500/30 text-xs font-bold rounded-lg">
-                        Stav: ${match.isLocked ? 'Uzamčeno' : getMatchStatusLabel(match.status)}
-                    </span>
-                </div>
+        <div class="zou-hero mb-4" style="--home:${home ? getTeamColor(home) : '#6b7280'};--away:${away ? getTeamColor(away) : '#6b7280'}">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-black uppercase tracking-wider">
+                <span class="text-[#aefb12]">${escapeTeamName(match.competition)} · ${escapeTeamName(getMatchRoundLabel(match))}</span>
+                <span class="rounded-full border border-amber-500/30 bg-amber-500/20 px-3 py-1 text-amber-400">${match.isLocked ? 'Uzamčeno' : getMatchStatusLabel(match.status)}</span>
             </div>
-            ${teamMgrNotice}
-            ${kitsContent ? `
-            <details data-match-kits ${kitsOpen || kitsContent.includes('role="alert"') ? 'open' : ''} class="mt-3 rounded-xl border border-[#1e307d] p-3">
-                <summary class="cursor-pointer text-xs font-bold text-white"><i class="fa-solid fa-shirt mr-2 text-[#aefb12]"></i>Dresy k zápasu</summary>
-                <div class="mt-3 space-y-3">${kitsContent}</div>
-            </details>` : ''}
-
-            <!-- HORNÍ PANEL DETAILŮ UTKÁNÍ -->
-            <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-4 bg-[#13236b]/80 p-4 rounded-xl text-xs border border-[#1e307d]">
-                <div>
-                    <label class="text-gray-400 block mb-1">Stadion</label>
-                    <select id="zou-stadium-input" ${!hasRole('Admin') ? 'disabled' : ''} onchange="updateMatchDetails(${match.id})" class="w-full bg-[#0e1a4f] border border-[#1e307d] p-1.5 rounded text-white font-semibold disabled:opacity-60">
-                        ${renderMatchStadiumOptions(match)}
-                    </select>
-                </div>
-                <div>
-                    <label class="text-gray-400 block mb-1">Datum a Čas</label>
-                    <div class="flex space-x-1">
-                        <input type="text" id="zou-date-input" value="${dateOnlyFormatted}" disabled class="w-1/2 bg-[#0e1a4f] border border-[#1e307d] p-1.5 rounded text-white font-mono opacity-60">
-                        <input type="text" id="zou-time-input" value="${timeOnlyFormatted}" disabled class="w-1/2 bg-[#0e1a4f] border border-[#1e307d] p-1.5 rounded text-white font-mono opacity-60">
-                    </div>
-                </div>
-                <div>
-                    <label class="text-gray-400 block mb-1">Hlavní Rozhodčí</label>
-                    <input type="text" id="zou-referee-input" value="${escapeTeamName(match.referee || 'Nenominován')}" disabled class="w-full bg-[#0e1a4f] border border-[#1e307d] p-1.5 rounded text-white font-semibold opacity-60">
-                </div>
-                <div>
-                    <label class="text-gray-400 block mb-1">Hlavní Pořadatel</label>
-                    <input type="text" id="zou-recorder-input" value="${escapeTeamName(match.recorder || '')}" ${!canEditEverything || match.isLocked ? 'disabled' : ''} onchange="updateMatchDetails(${match.id})" class="w-full bg-[#0e1a4f] border border-[#1e307d] p-1.5 rounded text-white font-semibold disabled:opacity-60">
-                </div>
-                <div>
-                    <label class="text-gray-400 block mb-1">Diváci</label>
-                    <input type="number" id="zou-spectators-input" value="${match.spectators || 120}" ${!canEditEverything || match.isLocked ? 'disabled' : ''} onchange="updateMatchDetails(${match.id})" class="w-full bg-[#0e1a4f] border border-[#1e307d] p-1.5 rounded text-white font-mono disabled:opacity-60">
-                </div>
+            <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 py-6 sm:gap-8">
+                ${[[home, 'Domácí'], [away, 'Hosté']].map(([team, fallback]) => `<div class="zou-side">
+                    ${team ? getTeamLogoMarkup(team, '') : ''}
+                    <span class="max-w-full break-words">${escapeTeamName(getTeamShortName(team) || fallback)}</span>
+                </div>`).join('<strong id="zou-scoreboard" class="shrink-0 whitespace-nowrap">' + `${match.homeScore}:${match.awayScore}` + '</strong>')}
+            </div>
+            <div class="flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs text-gray-300">
+                <span><i class="fa-solid fa-calendar-days mr-2 text-gray-500"></i>${dateOnlyFormatted} · ${timeOnlyFormatted}</span>
+                <span><i class="fa-solid fa-user-ninja mr-2 text-gray-500"></i>${escapeTeamName(match.referee || 'Rozhodčí nenominován')}</span>
+                <span class="text-gray-500">Oficiální zápis o utkání</span>
             </div>
         </div>
+        ${teamMgrNotice}
+        ${kitsContent ? `
+        <details data-match-kits ${kitsOpen || kitsContent.includes('role="alert"') ? 'open' : ''} class="mt-3 rounded-xl border border-[#1e307d] p-3">
+            <summary class="cursor-pointer text-xs font-bold text-white"><i class="fa-solid fa-shirt mr-2 text-[#aefb12]"></i>Dresy k zápasu</summary>
+            <div class="mt-3 space-y-3">${kitsContent}</div>
+        </details>` : ''}
 
-        <div class="flex flex-nowrap gap-1 overflow-x-auto sm:flex-wrap sm:overflow-visible border-b border-[#1e307d] mb-4 font-semibold text-xs text-gray-300 custom-scrollbar">
-            <button onclick="switchFISTab('sestavy')" id="fistab-sestavy" class="fis-tab-btn active whitespace-nowrap px-2.5 py-2">Sestavy týmů</button>
-            <button onclick="switchFISTab('realizacni')" id="fistab-realizacni" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Realizační tým</button>
-            <button onclick="switchFISTab('hraci-casti')" id="fistab-hraci-casti" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Hrací části</button>
-            <button onclick="switchFISTab('stridani')" id="fistab-stridani" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Střídání</button>
-            <button onclick="switchFISTab('branky')" id="fistab-branky" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Branky a Asistence</button>
-            <button onclick="switchFISTab('vylouceni')" id="fistab-vylouceni" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Karty</button>
-            <button onclick="switchFISTab('online')" id="fistab-online" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Komentář k utkání</button>
-            <button onclick="switchFISTab('rozhodci')" id="fistab-rozhodci" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Rozhodčí</button>
-            <button onclick="switchFISTab('kontrola')" id="fistab-kontrola" class="fis-tab-btn whitespace-nowrap px-2.5 py-2">Kontrola ZOU</button>
-            ${canViewDelegateTab ? `<button onclick="openDelegateComingSoon(${match.id})" id="fistab-delegat" class="fis-tab-btn whitespace-nowrap px-2.5 py-2 text-purple-400 font-bold"><i class="fa-solid fa-user-tie mr-1"></i> Hodnocení delegáta</button>` : ''}
+        <!-- HORNÍ PANEL DETAILŮ UTKÁNÍ -->
+        <div class="my-4 grid gap-3 text-xs sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)]">
+            <label class="text-gray-400">Stadion
+                <select id="zou-stadium-input" ${!hasRole('Admin') ? 'disabled' : ''} onchange="updateMatchDetails(${match.id})" class="mt-1 w-full bg-[#0e1a4f] border border-[#1e307d] px-2 text-white font-semibold disabled:opacity-60">
+                    ${renderMatchStadiumOptions(match)}
+                </select>
+            </label>
+            <label class="text-gray-400">Hlavní pořadatel
+                <input type="text" id="zou-recorder-input" value="${escapeTeamName(match.recorder || '')}" ${!canEditEverything || match.isLocked ? 'disabled' : ''} onchange="updateMatchDetails(${match.id})" class="mt-1 w-full bg-[#0e1a4f] border border-[#1e307d] px-3 text-white font-semibold disabled:opacity-60">
+            </label>
+            <label class="text-gray-400">Diváci
+                <input type="number" id="zou-spectators-input" value="${match.spectators || 120}" ${!canEditEverything || match.isLocked ? 'disabled' : ''} onchange="updateMatchDetails(${match.id})" class="mt-1 w-full bg-[#0e1a4f] border border-[#1e307d] px-3 text-white disabled:opacity-60">
+            </label>
+        </div>
+
+        <div class="zou-tabs">
+            <button onclick="switchFISTab('sestavy')" id="fistab-sestavy" class="fis-tab-btn active">Sestavy týmů</button>
+            <button onclick="switchFISTab('realizacni')" id="fistab-realizacni" class="fis-tab-btn">Realizační tým</button>
+            <button onclick="switchFISTab('hraci-casti')" id="fistab-hraci-casti" class="fis-tab-btn">Hrací části</button>
+            <button onclick="switchFISTab('stridani')" id="fistab-stridani" class="fis-tab-btn">Střídání</button>
+            <button onclick="switchFISTab('branky')" id="fistab-branky" class="fis-tab-btn">Branky a Asistence</button>
+            <button onclick="switchFISTab('vylouceni')" id="fistab-vylouceni" class="fis-tab-btn">Karty</button>
+            <button onclick="switchFISTab('online')" id="fistab-online" class="fis-tab-btn">Komentář k utkání</button>
+            <button onclick="switchFISTab('rozhodci')" id="fistab-rozhodci" class="fis-tab-btn">Rozhodčí</button>
+            <button onclick="switchFISTab('kontrola')" id="fistab-kontrola" class="fis-tab-btn">Kontrola ZOU</button>
+            ${canViewDelegateTab ? `<button onclick="openDelegateComingSoon(${match.id})" id="fistab-delegat" class="fis-tab-btn text-purple-400"><i class="fa-solid fa-user-tie mr-1"></i> Hodnocení delegáta</button>` : ''}
         </div>
 
         <!-- TAB 1: SESTAVY -->
@@ -824,6 +802,10 @@ export function openMatchProtocol(matchId, { updateHistory = true } = {}) {
         </div>` : ''}
     `;
     fillClothing(modalContent);
+    // Prázdná tabulka by jinak byla jen řádek nadpisů.
+    for (const body of modalContent.querySelectorAll('tbody')) {
+        if (!body.rows.length) body.innerHTML = `<tr><td class="zou-empty" colspan="${body.parentElement.tHead.rows[0].cells.length}">Zatím žádné záznamy.</td></tr>`;
+    }
 
     openModal('modal-match-protocol');
     renderSubstitutionPlayerOptions(matchId);
